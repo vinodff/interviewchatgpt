@@ -22,8 +22,17 @@ type Props = {
   /** Which global shortcuts the desktop app registered for this session; null in a browser preview. */
   shortcutStatus: ShortcutStatus | null;
   platform: string;
+  /** The home page preview: it opens with these and never reads or saves the app's overlay sizes. */
+  preview?: OverlayPreview;
 };
 type OverlayPrefs = { bodyHeight: number; opacity: number; textScale: number };
+export type OverlayPreview = {
+  transcriptOpen: boolean; bodyHeight: number; textScale: number;
+  /** The answer card's starting opacity, in percent (the Opacity slider). */
+  opacity?: number;
+  /** How much the page scales the window (CSS transform), so the resize handle keeps up with the pointer. */
+  scale?: number;
+};
 
 const OVERLAY_KEY = "iw.desktop.overlay.v1";
 const END_CONFIRM_MS = 3000;
@@ -34,6 +43,8 @@ const MIN_SCROLL_PX = 80;
 const WINDOW_SHORTCUTS: ReadonlySet<ShortcutName> = new Set(["toggle-window", "click-through"]);
 export const OVERLAY_WIDTH = { min: 520, max: 1100, initial: 720 } as const;
 const BODY_HEIGHT = { min: 140, max: 720, initial: 300 } as const;
+/** The Opacity slider's lowest setting (desktop-answer-card.tsx). */
+const MIN_OPACITY = 35;
 const DEFAULT_PREFS: OverlayPrefs = { bodyHeight: BODY_HEIGHT.initial, opacity: 100, textScale: TEXT_SCALE.initial };
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, Math.round(value)));
 
@@ -42,18 +53,30 @@ function readOverlayPrefs(): OverlayPrefs {
     const saved = JSON.parse(window.localStorage.getItem(OVERLAY_KEY) || "{}") as Record<string, unknown>;
     return {
       bodyHeight: clamp(Number(saved.bodyHeight) || BODY_HEIGHT.initial, BODY_HEIGHT.min, BODY_HEIGHT.max),
-      opacity: clamp(Number(saved.opacity) || 100, 35, 100),
+      opacity: clamp(Number(saved.opacity) || 100, MIN_OPACITY, 100),
       textScale: clamp(Number(saved.textScale) || TEXT_SCALE.initial, TEXT_SCALE.min, TEXT_SCALE.max),
     };
   } catch { return DEFAULT_PREFS; }
 }
 
-export function DesktopLiveOverlay({ live, user, setup, overlayWidth, onOverlayWidth, shortcutStatus, platform }: Props) {
+function previewPrefs(preview: OverlayPreview): OverlayPrefs {
+  return {
+    bodyHeight: clamp(preview.bodyHeight, BODY_HEIGHT.min, BODY_HEIGHT.max),
+    opacity: clamp(preview.opacity ?? DEFAULT_PREFS.opacity, MIN_OPACITY, 100),
+    textScale: clamp(preview.textScale, TEXT_SCALE.min, TEXT_SCALE.max),
+  };
+}
+
+export function DesktopLiveOverlay({ live, user, setup, overlayWidth, onOverlayWidth, shortcutStatus, platform, preview }: Props) {
   const bridge = useMemo(() => desktopBridge(), []);
   // The overlay only mounts in the browser (after sign-in), so reading the window and storage here is safe.
   const inApp = useMemo(() => isDesktopApp(), []);
-  const [prefs, setPrefs] = useState<OverlayPrefs>(readOverlayPrefs);
-  useEffect(() => { try { window.localStorage.setItem(OVERLAY_KEY, JSON.stringify(prefs)); } catch { /* A per-device convenience only. */ } }, [prefs]);
+  const isPreview = preview !== undefined;
+  const [prefs, setPrefs] = useState<OverlayPrefs>(() => preview ? previewPrefs(preview) : readOverlayPrefs());
+  useEffect(() => {
+    if (isPreview) return;
+    try { window.localStorage.setItem(OVERLAY_KEY, JSON.stringify(prefs)); } catch { /* A per-device convenience only. */ }
+  }, [prefs, isPreview]);
   const [glance, setGlance] = useState(setup.glance);
   const [autoAnswer, setAutoAnswer] = useState(setup.autoAnswer);
   const [held, setHeld] = useState(false);
@@ -61,7 +84,7 @@ export function DesktopLiveOverlay({ live, user, setup, overlayWidth, onOverlayW
   const [collapsed, setCollapsed] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [chatText, setChatText] = useState("");
-  const [transcriptOpen, setTranscriptOpen] = useState(false);
+  const [transcriptOpen, setTranscriptOpen] = useState(preview?.transcriptOpen ?? false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
@@ -70,6 +93,7 @@ export function DesktopLiveOverlay({ live, user, setup, overlayWidth, onOverlayW
   const [dismissedError, setDismissedError] = useState("");
   const [sources, setSources] = useState({ microphone: true, system: true });
   const [clickThrough, setClickThrough] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const resize = useRef<{ id: number; x: number; y: number; width: number; height: number } | null>(null);
@@ -144,10 +168,14 @@ export function DesktopLiveOverlay({ live, user, setup, overlayWidth, onOverlayW
   useEffect(() => bridge.onShortcut(name => onShortcut(name)), [bridge]);
   useEffect(() => {
     if (inApp) return;
-    const key = (event: KeyboardEvent) => { const name = shortcutFromKey(event); if (!name) return; event.preventDefault(); onShortcut(name); };
+    const key = (event: KeyboardEvent) => {
+      // On the home page, the preview must not take keys (Ctrl+G is the browser's Find next) from the rest of the page.
+      if (isPreview && !root.current?.contains(event.target as Node)) return;
+      const name = shortcutFromKey(event); if (!name) return; event.preventDefault(); onShortcut(name);
+    };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [inApp]);
+  }, [inApp, isPreview]);
   // Click-through is toggled by its shortcut in the app; the page only shows the state.
   useEffect(() => bridge.onWindowState(windowState => setClickThrough(windowState.clickThrough)), [bridge]);
   useEffect(() => { if (!confirmEnd) return; const timer = setTimeout(() => setConfirmEnd(false), END_CONFIRM_MS); return () => clearTimeout(timer); }, [confirmEnd]);
@@ -165,11 +193,12 @@ export function DesktopLiveOverlay({ live, user, setup, overlayWidth, onOverlayW
     resize.current = { id: event.pointerId, x: event.clientX, y: event.clientY, width: overlayWidth, height: prefs.bodyHeight };
     event.currentTarget.setPointerCapture(event.pointerId);
     const target = event.currentTarget;
+    const pointerScale = preview?.scale && preview.scale > 0 ? preview.scale : 1;
     const move = (moveEvent: PointerEvent) => {
       const drag = resize.current;
       if (!drag || drag.id !== moveEvent.pointerId) return;
-      onOverlayWidth(clamp(drag.width + moveEvent.clientX - drag.x, OVERLAY_WIDTH.min, OVERLAY_WIDTH.max));
-      setPrefs(current => ({ ...current, bodyHeight: clamp(drag.height + moveEvent.clientY - drag.y, BODY_HEIGHT.min, BODY_HEIGHT.max) }));
+      onOverlayWidth(clamp(drag.width + (moveEvent.clientX - drag.x) / pointerScale, OVERLAY_WIDTH.min, OVERLAY_WIDTH.max));
+      setPrefs(current => ({ ...current, bodyHeight: clamp(drag.height + (moveEvent.clientY - drag.y) / pointerScale, BODY_HEIGHT.min, BODY_HEIGHT.max) }));
     };
     const up = () => { resize.current = null; target.removeEventListener("pointermove", move); target.removeEventListener("pointerup", up); target.removeEventListener("pointercancel", up); };
     target.addEventListener("pointermove", move); target.addEventListener("pointerup", up); target.addEventListener("pointercancel", up);
@@ -178,7 +207,7 @@ export function DesktopLiveOverlay({ live, user, setup, overlayWidth, onOverlayW
   const caption = latestSpeech || (state.phase === "reconnecting" ? "Reconnecting…" : listening ? "Listening…" : state.detail || "Starting your audio…");
   const error = state.error && state.error !== dismissedError ? state.error : "";
   const message = error || notice || audio.problem;
-  return <div className={`iwd-overlay ${clickThrough ? "is-click-through" : ""}`} style={{ width: overlayWidth }}>
+  return <div ref={root} className={`iwd-overlay ${clickThrough ? "is-click-through" : ""}`} style={{ width: overlayWidth }}>
     <div className="iwd-toolbar" role="toolbar" aria-label="Live session controls">
       <span className="iwd-toolbar-brand"><BrandMark size={22} /><span>InterviewWin</span></span>
       <LiveWave readLevels={live.levels} active={listening} />

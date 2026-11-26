@@ -1,0 +1,5 @@
+/* The page behind the desktop window must stay see-through. Only /desktop loads this: on any
+   other page these rules would hide its background and stop it scrolling. */
+html:has(.iwd), html:has(.iwd) body { background: transparent !important; margin: 0; overflow: hidden; }
+html[data-iwd-shell="browser"]:has(.iwd), html[data-iwd-shell="browser"]:has(.iwd) body { background: #3a4540 !important; overflow: auto; }
+html[data-iwd-shell="browser"] .iwd-frame { position: relative; margin: 32px auto; }

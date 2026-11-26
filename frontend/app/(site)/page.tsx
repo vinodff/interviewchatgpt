@@ -2,8 +2,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { ArrowRight, AudioLines, FileText, ShieldCheck, SlidersHorizontal } from "lucide-react";
-import { HomeDemo } from "@/components/home-demo";
-import { HomeHero3D } from "@/components/home-hero-3d";
+import { DesktopDemo } from "@/components/desktop-demo/desktop-demo";
 import { HomeHeroIntro } from "@/components/home-hero-intro";
 import { HomeCompanies, HomeMoments, HomePlatforms } from "@/components/home-proof/home-proof";
 import { HomeShowcase } from "@/components/home-showcase";
@@ -32,7 +31,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     <section className="home-hero landing-container" data-scroll-scene>
       <HomeHeroIntro platform={platform} />
       <InterviewScene />
-      <div className="home-product-scroll" data-scroll-layer="hero"><HomeHero3D><div className="home-product-stage" data-reveal data-reveal-delay="100"><div className="home-stage-label"><span>YOUR EXPERIENCE → YOUR ANSWERS</span><span>Try a question below <ArrowRight size={14} /></span></div><HomeDemo /></div></HomeHero3D></div>
+      <div className="home-product-scroll" data-scroll-layer="hero"><div className="home-product-stage" data-reveal data-reveal-delay="100"><div className="home-stage-label"><span>THE DESKTOP APP · LIVE PREVIEW</span><span>Plays on its own · click to take over <ArrowRight size={14} /></span></div><DesktopDemo /></div></div>
     </section>
     <HomePlatforms />
     <HomeShowcase />

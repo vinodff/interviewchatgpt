@@ -1,0 +1,109 @@
+/* Home page preview of the desktop app. A fixed-size design canvas (sample call + the app's real
+   window) is scaled to the stage's width; the window itself is styled by components/desktop/desktop.css. */
+
+.dw {
+  --dw-night: #0d1412; --dw-tile: #18211e;
+  --dw-text: #e9f1ec; --dw-muted: #9db0a6; --dw-speak: #8fe0bd; --dw-leave: #d4483a;
+  --dw-bar-ink: #5c7463; --dw-bar-line: #cbdac8; --dw-bar-strong: #17543b; --dw-cta: #173d31; --dw-cta-ink: #eef5ea;
+  --dw-ease: cubic-bezier(.2, .8, .2, 1);
+  display: flex; flex-direction: column; gap: 12px;
+}
+
+.dw-stage {
+  position: relative; width: 100%; overflow: hidden; border-radius: 16px; background: var(--dw-night);
+  box-shadow: 0 30px 60px -38px rgb(15 42 34 / .75), 0 0 0 1px rgb(15 42 34 / .12);
+}
+/* Matches the WIDE and COMPACT design sizes in desktop-demo.tsx, which takes over once measured. */
+.dw-stage { aspect-ratio: 1180 / 780; }
+@media (max-width: 760px) { .dw-stage { aspect-ratio: 640 / 860; } }
+.dw-canvas { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+
+/* ---------- The sample call (speaker view) ---------- */
+.dw-call {
+  position: absolute; inset: 0; display: grid; grid-template-rows: 46px minmax(0, 1fr) 72px;
+  background: radial-gradient(ellipse at 70% 0%, #1c2a25, transparent 60%), var(--dw-night);
+  color: var(--dw-text); font: 500 13px/1.4 "Segoe UI", system-ui, -apple-system, sans-serif; user-select: none;
+  transition: filter .7s var(--dw-ease), transform .7s var(--dw-ease);
+}
+/* While live, the call softens behind the app so the see-through window reads clearly. */
+.dw-stage.is-live .dw-call { filter: blur(5px) brightness(.8) saturate(.9); transform: scale(1.015); }
+.dw-call-top { display: flex; align-items: center; justify-content: flex-end; gap: 9px; padding: 0 22px; color: var(--dw-muted); }
+.dw-call-rec { width: 8px; height: 8px; border-radius: 50%; background: #ef4b3f; box-shadow: 0 0 0 3px rgb(239 75 63 / .2); }
+.dw-call-tiles { position: relative; display: grid; padding: 0 12px; min-height: 0; }
+.dw-tile { position: relative; margin: 0; border-radius: 14px; overflow: hidden; background: var(--dw-tile); }
+.dw-tile img { object-fit: cover; }
+.dw-tile::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 3px transparent; transition: box-shadow .25s ease; }
+.dw-tile.is-speaking::after { box-shadow: inset 0 0 0 3px var(--dw-speak); }
+.dw-tile-you { position: absolute; right: 26px; bottom: 14px; z-index: 1; width: 240px; height: 150px; box-shadow: 0 12px 28px rgb(0 0 0 / .5); }
+.dw-stage.is-compact .dw-tile-you { width: 200px; height: 140px; }
+.dw-tile figcaption {
+  position: absolute; left: 12px; bottom: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;
+  border-radius: 8px; background: rgb(0 0 0 / .55); color: #fff; font-size: 12.5px; font-weight: 600;
+}
+.dw-tile-you figcaption { left: 8px; bottom: 8px; }
+.dw-call-controls { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.dw-call-controls span { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: rgb(255 255 255 / .1); color: var(--dw-text); }
+.dw-call-controls .is-leave { width: 62px; border-radius: 22px; background: var(--dw-leave); color: #fff; }
+
+/* ---------- The app window, centred on the call ---------- */
+.dw-window { position: absolute; z-index: 2; }
+/* The app's card window is 460px including its transparent frame padding. */
+.dw-card { width: 436px; }
+.dw-window-card { left: 50%; top: 62%; translate: -50% -50%; }
+.dw-window-card .iwd-card { animation: dw-open .5s var(--dw-ease) both; }
+@keyframes dw-open { from { opacity: 0; transform: translateY(14px) scale(.96); } }
+/* The live window's panels arrive one after another. */
+.dw-window-live .iwd-overlay > * { animation: dw-enter .55s var(--dw-ease) both; }
+.dw-window-live .iwd-overlay > :nth-child(2) { animation-delay: 60ms; }
+.dw-window-live .iwd-overlay > :nth-child(3) { animation-delay: 120ms; }
+.dw-window-live .iwd-overlay > :nth-child(4) { animation-delay: 180ms; }
+.dw-window-live .iwd-overlay > :nth-child(n+5) { animation-delay: 240ms; }
+@keyframes dw-enter { from { opacity: 0; transform: translateY(12px) scale(.985); } }
+.dw-window-live .iwd-answer { backdrop-filter: blur(6px) saturate(1.1); }
+/* The phone layout's window is narrower than the app allows; the wordmark goes so the toolbar fits. */
+.dw-stage.is-compact .iwd-toolbar-brand > span:last-child { display: none; }
+
+/* Invite the first click on Start session; the autoplay pointer "presses" it. */
+.dw-window .iwd-choice:not(.iwd-choice-dark):not(:disabled) { animation: dw-invite 2.2s ease-in-out infinite; }
+@keyframes dw-invite { 50% { border-color: var(--iwd-green); box-shadow: 0 0 0 6px rgb(21 103 91 / .2); } }
+.dw-stage.is-pressing .iwd-choice:not(.iwd-choice-dark) { transform: translateY(1px) scale(.97); background: var(--iwd-paper-2); border-color: var(--iwd-green); }
+
+/* ---------- Autoplay pointer ---------- */
+.dw-pointer {
+  position: absolute; left: 0; top: 0; z-index: 6; margin: -4px 0 0 -6px; pointer-events: none;
+  filter: drop-shadow(0 3px 5px rgb(0 0 0 / .45));
+  animation: dw-pointer 1.5s cubic-bezier(.45, 0, .2, 1) both;
+}
+.dw-pointer svg { display: block; transition: transform .12s ease; transform-origin: 6px 4px; }
+.dw-pointer.is-pressing svg { transform: scale(.84); }
+@keyframes dw-pointer {
+  0% { opacity: 0; transform: translate(var(--from-x), var(--from-y)); }
+  15% { opacity: 1; }
+  72%, 100% { opacity: 1; transform: translate(var(--to-x), var(--to-y)); }
+}
+.dw-pointer-ripple { position: absolute; left: 6px; top: 4px; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; background: rgb(143 224 189 / .55); opacity: 0; }
+.dw-pointer.is-pressing .dw-pointer-ripple { animation: dw-ripple .45s ease-out both; }
+@keyframes dw-ripple { from { opacity: .9; transform: scale(.3); } to { opacity: 0; transform: scale(1.4); } }
+
+.dw-reopen {
+  position: absolute; top: 24px; left: 50%; translate: -50% 0; z-index: 2; display: inline-flex; align-items: center; gap: 9px; height: 46px; padding: 0 18px 0 14px;
+  border: 1px solid rgb(255 255 255 / .12); border-radius: 999px; background: #15675b; color: #fff; font: 650 15px/1 "Segoe UI", system-ui, sans-serif;
+  box-shadow: 0 14px 30px -12px rgb(0 0 0 / .6); cursor: pointer;
+}
+.dw-reopen:hover { background: #0f2a22; }
+.dw-reopen:focus-visible { outline: 2px solid var(--dw-speak); outline-offset: 3px; }
+
+/* ---------- Under the stage ---------- */
+.dw-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; padding: 0 4px; font-size: 11px; color: var(--dw-bar-ink); }
+.dw-bar-actions { display: inline-flex; flex-wrap: wrap; gap: 8px; }
+.dw-bar button, .dw-bar a { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 14px; border-radius: 8px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.dw-bar button { border: 1px solid var(--dw-bar-line); background: #fff; color: var(--dw-bar-strong); cursor: pointer; }
+.dw-bar button:hover { border-color: var(--dw-bar-strong); }
+.dw-bar a { background: var(--dw-cta); color: var(--dw-cta-ink); }
+.dw-bar a:hover { background: #12614a; }
+
+@media (prefers-reduced-motion: reduce) {
+  .dw-pointer { display: none; }
+  .dw-window .iwd-choice, .dw-window-card .iwd-card, .dw-window-live .iwd-overlay > * { animation: none !important; }
+  .dw-call, .dw-tile::after { transition: none; }
+}

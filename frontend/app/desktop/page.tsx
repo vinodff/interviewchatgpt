@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { preconnect } from "react-dom";
 import { DesktopApp } from "@/components/desktop/desktop-app";
-import "./desktop.css";
+import "@/components/desktop/desktop.css";
+import "./window.css";
 
 export const metadata: Metadata = { title: "InterviewWin Desktop", robots: { index: false, follow: false } };
 

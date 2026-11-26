@@ -1,5 +1,7 @@
 /* InterviewWin desktop window: a warm paper setup card, and a dark instrument overlay while live.
-   The Electron window is transparent; every surface and shadow is drawn here, inside .iwd-frame's padding. */
+   The Electron window is transparent; every surface and shadow is drawn here, inside .iwd-frame's padding.
+   Everything here is scoped to .iwd, so the home page preview can load it too. Rules for the page
+   behind the window live in app/desktop/window.css. */
 
 .iwd {
   --iwd-paper: #fbfaf5; --iwd-paper-2: #f1f0e7; --iwd-paper-3: #e8e7dc; --iwd-line: #e0dfd3;
@@ -26,11 +28,6 @@
   --iwd-ink: #edf3ef; --iwd-muted: #a8b8af; --iwd-faint: #7f9088; --iwd-green: #57c49b; --iwd-green-deep: #e7f3ec;
   color-scheme: dark;
 }
-
-/* The page behind the window must stay see-through. */
-html:has(.iwd), html:has(.iwd) body { background: transparent !important; margin: 0; overflow: hidden; }
-html[data-iwd-shell="browser"]:has(.iwd), html[data-iwd-shell="browser"]:has(.iwd) body { background: #3a4540 !important; overflow: auto; }
-html[data-iwd-shell="browser"] .iwd-frame { position: relative; margin: 32px auto; }
 
 .iwd *, .iwd *::before, .iwd *::after { box-sizing: border-box; }
 /* Zero-specificity resets, so component classes (.iwd-btn-primary etc.) always win. */
