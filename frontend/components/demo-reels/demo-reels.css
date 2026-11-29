@@ -1,0 +1,176 @@
+/* Home page clip gallery (demo-reels.tsx). Pinned: the section is tall, its stage sticks, and the cards
+   stand on the inside of a cylinder that turns with the scroll (transforms set per frame in JS): the card
+   in focus is farthest away, its neighbours curve toward you. Static (reduced motion, or a screen too
+   short to pin): a flat row that scrolls sideways. Motion uses transform and opacity only. */
+
+.dr {
+  --card-h: min(46vh, 460px); --card-w: calc(var(--card-h) * 9 / 16); --per-stop: 46vh;
+  --dr-ink: #eef5ea; --dr-muted: #b5cbc0; --dr-mint: #8fe0bd; --dr-gold: #f5b83d; --dr-ease: cubic-bezier(.22, 1, .36, 1);
+  position: relative; color: var(--dr-ink);
+  background:
+    radial-gradient(60% 50% at 12% 18%, #1d4a3c 0%, transparent 70%),
+    radial-gradient(55% 45% at 88% 82%, #174235 0%, transparent 70%),
+    #0f2a22;
+}
+.dr.is-pinned { height: calc(100vh + (var(--stops) - 1) * var(--per-stop)); }
+.dr-stage {
+  position: sticky; top: 0; display: flex; flex-direction: column; justify-content: center; justify-content: safe center; gap: clamp(14px, 3vh, 34px);
+  /* clip, not hidden: focusing a card off to the side must not scroll the stage. */
+  height: 100vh; height: 100svh; overflow: hidden; overflow: clip;
+  /* Starts below the site's floating header, which stays over the page while the stage is pinned. */
+  padding: calc(var(--site-header-height, 68px) + clamp(8px, 2vh, 22px)) 0 clamp(12px, 3vh, 30px);
+}
+
+/* ---------- backdrop: blurred layers of interviewer questions (and real reviews) drifting behind ----------
+   Each card is blurred once (a static filter) and the columns only move, so the drift stays on the GPU. */
+.dr-backdrop {
+  position: absolute; inset: 0; z-index: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 22px; padding: 0 22px;
+  pointer-events: none; opacity: .5; transform: translateY(calc(var(--p, 0) * -90px));
+  /* Clear behind the heading, fullest around the gallery, fading out under it. */
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, transparent 24%, #000 44%, #000 82%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, transparent 24%, #000 44%, #000 82%, transparent 100%);
+}
+.dr-backdrop-column { min-width: 0; overflow: hidden; }
+.dr-backdrop-track { display: flex; flex-direction: column; animation: dr-drift var(--drift, 50s) linear infinite; will-change: transform; }
+.dr-backdrop-column.is-down .dr-backdrop-track { animation-direction: reverse; }
+/* Off screen, nothing drifts. */
+.dr.is-idle .dr-backdrop-track, .dr.is-idle .dr-live { animation-play-state: paused; }
+.dr-backdrop-set { display: flex; flex-direction: column; gap: 22px; padding-bottom: 22px; }
+.dr-bubble { padding: 14px 16px; border: 1px solid rgb(143 224 189 / .16); border-radius: 16px; background: rgb(255 255 255 / .06); filter: blur(2px); }
+.dr-bubble-who { display: inline-flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #9fdcc1; }
+.dr-bubble p { margin: 8px 0 10px; font-size: 14px; line-height: 1.45; color: #e6f0ea; }
+.dr-bubble-ready { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; background: rgb(143 224 189 / .18); color: #bff0da; font-size: 11px; font-weight: 700; }
+.dr-bubble-review { padding: 0; border: 0; background: none; }
+.dr-bubble-review .dr-review { height: auto; }
+.dr-still {
+  display: grid; place-items: center; aspect-ratio: 9 / 16; border-radius: 16px; background: #0b1a15 center / cover no-repeat;
+  color: rgb(255 255 255 / .85); box-shadow: 0 0 0 1px rgb(255 255 255 / .08), 0 20px 40px -24px #000; filter: blur(2px);
+}
+/* The far layer: smaller stills, more blur, drifting the other way, behind the near one. */
+.dr-backdrop.is-far { opacity: .34; transform: translateY(calc(var(--p, 0) * -40px)) scale(.9); grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 30px; }
+.dr-backdrop.is-far .dr-still { filter: blur(5px); }
+.dr-head, .dr-ring-stage, .dr-progress { position: relative; z-index: 1; }
+@keyframes dr-drift { to { transform: translateY(-50%); } }
+
+/* ---------- heading ---------- */
+.dr-head { text-align: center; }
+.dr-kicker { display: inline-flex; align-items: center; gap: 9px; margin: 0; font-size: 11px; font-weight: 600; letter-spacing: 1.8px; text-transform: uppercase; color: #9fdcc1; }
+.dr-live { width: 8px; height: 8px; border-radius: 50%; background: #ef4b3f; box-shadow: 0 0 0 4px rgb(239 75 63 / .22); animation: dr-blink 1.6s ease-in-out infinite; }
+.dr-head h2 { margin: 12px 0 10px; font-size: clamp(30px, 4vw, 52px); font-weight: 500; line-height: 1.1; letter-spacing: -1.6px; color: #fff; }
+.dr-head h2 em { font-family: Georgia, "Times New Roman", serif; font-weight: 400; color: var(--dr-mint); }
+.dr-head > p:last-child { max-width: 700px; margin: 0 auto; font-size: 15px; line-height: 1.7; color: var(--dr-muted); }
+
+/* ---------- the curved gallery ---------- */
+.dr-ring-stage { position: relative; height: calc(var(--card-h) * 1.18); perspective: 1300px; perspective-origin: 50% 50%; }
+/* A soft spotlight behind the card in focus. */
+.dr-ring-stage::before {
+  content: ""; position: absolute; top: 50%; left: 50%; width: min(70vw, 900px); height: 140%; pointer-events: none;
+  background: radial-gradient(closest-side, rgb(111 218 168 / .26), transparent 72%); transform: translate(-50%, -50%);
+}
+.dr-ring { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; transform-style: preserve-3d; }
+.dr-card { width: var(--card-w); height: var(--card-h); }
+.dr.is-pinned .dr-card {
+  position: absolute; top: calc(50% - var(--card-h) / 2); left: calc(50% - var(--card-w) / 2);
+  backface-visibility: hidden; will-change: transform, opacity;
+}
+.dr-frame {
+  position: relative; height: 100%; overflow: hidden; border-radius: 24px; background: #08130f;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / .1), 0 30px 60px -30px rgb(0 0 0 / .85);
+  transition: box-shadow .4s ease, filter .4s ease;
+}
+.dr.is-pinned .dr-card:not(.is-active) .dr-frame { filter: brightness(.68) saturate(.85); }
+/* A glass sheen over every card, and a faint reflection on the floor under the curve (where supported). */
+.dr-frame::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(135deg, rgb(255 255 255 / .14) 0%, transparent 26%, transparent 72%, rgb(255 255 255 / .05) 100%);
+}
+.dr.is-pinned .dr-card.is-active .dr-frame { -webkit-box-reflect: below 10px linear-gradient(transparent 80%, rgb(255 255 255 / .1)); }
+.dr-card.is-active .dr-frame { box-shadow: 0 0 0 2px var(--dr-mint), 0 34px 70px -28px rgb(0 0 0 / .9), 0 0 70px -10px rgb(111 218 168 / .5); }
+.dr-frame video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.dr-focus { position: absolute; inset: 0; z-index: 2; border: 0; border-radius: 24px; background: transparent; cursor: pointer; }
+.dr-focus:focus-visible { outline: 3px solid var(--dr-mint); outline-offset: -3px; }
+/* Bottom corner, clear of the captions the clips carry at the top; above a review overlay, the top corner. */
+.dr-controls { position: absolute; right: 12px; bottom: 12px; z-index: 3; display: flex; gap: 8px; }
+.dr-frame:has(.dr-overlay) .dr-controls { top: 12px; bottom: auto; }
+.dr-controls button {
+  display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid rgb(255 255 255 / .28); border-radius: 50%;
+  background: rgb(13 20 18 / .62); color: #fff; cursor: pointer; transition: background .2s ease;
+}
+.dr-controls button:hover { background: rgb(13 20 18 / .85); }
+.dr-controls button:focus-visible { outline: 2px solid var(--dr-mint); outline-offset: 2px; }
+
+/* ---------- reviews: stars, the reviewer, a text card, and the overlay on a reviewer's own clip ---------- */
+.dr-stars { display: inline-flex; gap: 3px; }
+.dr-star { display: inline-grid; color: rgb(255 255 255 / .2); }
+.dr-star svg { grid-area: 1 / 1; fill: currentColor; stroke-width: 1.5; }
+.dr-star .dr-star-on { color: var(--dr-gold); clip-path: inset(0 calc(100% - var(--fill)) 0 0); }
+.dr-reviewer { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.dr-avatar {
+  display: grid; flex: none; place-items: center; width: 38px; height: 38px; border-radius: 50%; object-fit: cover;
+  background: linear-gradient(135deg, var(--dr-mint), #3aa57a); color: #0b3a2c; font-size: 13px; font-weight: 800;
+  box-shadow: 0 0 0 2px rgb(255 255 255 / .12);
+}
+.dr-reviewer strong { display: flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 700; color: #fff; }
+.dr-reviewer small { display: block; margin-top: 2px; font-size: 12px; color: #9fb8ab; }
+.dr-verified { display: inline-grid; color: #4fb6ff; }
+.dr-review {
+  display: flex; flex-direction: column; gap: 16px; margin: 0; padding: 24px 22px;
+  background: linear-gradient(160deg, #1b4134 0%, #12302a 60%, #0f2a22 100%); box-shadow: 0 0 0 1px rgb(143 224 189 / .2), 0 30px 60px -30px rgb(0 0 0 / .85);
+}
+.dr-review blockquote {
+  flex: 1; margin: 0; overflow: hidden; font-size: 15.5px; line-height: 1.65; color: #e6f0ea;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 9;
+}
+.dr-review blockquote::before { content: "“"; display: block; height: 30px; font: 400 54px/1 Georgia, serif; color: var(--dr-mint); }
+.dr-overlay {
+  position: absolute; right: 0; bottom: 0; left: 0; display: grid; gap: 8px; margin: 0; padding: 70px 16px 16px;
+  background: linear-gradient(180deg, transparent, rgb(6 14 11 / .9) 45%);
+}
+.dr-overlay-rating { display: inline-flex; align-items: center; gap: 8px; }
+.dr-overlay-rating strong { font-size: 15px; color: #fff; }
+.dr-overlay blockquote { margin: 0; overflow: hidden; font-size: 13.5px; line-height: 1.45; color: #f0f6f2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+
+/* ---------- progress and start ---------- */
+.dr-progress { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px 18px; font-size: 12px; color: #9fb8ab; }
+.dr-cta-button { min-height: 40px; padding: 8px 16px; font-size: 13px; box-shadow: 0 10px 24px -12px rgb(111 218 168 / .6); }
+.dr-count { font: 600 12px/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: .08em; color: #dfeee6; }
+.dr-dots { display: inline-flex; gap: 10px; }
+.dr-dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 50%; background: rgb(255 255 255 / .3); cursor: pointer; transition: transform .3s var(--dr-ease), background .3s ease; }
+.dr-dots button.is-active { background: var(--dr-mint); transform: scale(1.6); }
+.dr-dots button:focus-visible { outline: 2px solid var(--dr-mint); outline-offset: 3px; }
+.dr-hint { display: inline-flex; align-items: center; gap: 6px; }
+.dr-hint::after { content: "↓"; animation: dr-nudge 1.6s ease-in-out infinite; }
+
+@keyframes dr-blink { 50% { opacity: .4; } }
+@keyframes dr-nudge { 50% { transform: translateY(3px); } }
+
+/* ---------- static: a flat row to swipe ---------- */
+.dr.is-static .dr-stage { position: relative; height: auto; padding: 72px 0 56px; }
+.dr.is-static .dr-ring-stage { height: auto; overflow-x: auto; padding-bottom: 12px; perspective: none; scroll-snap-type: x mandatory; scrollbar-width: thin; scrollbar-color: #3b5a4d transparent; }
+.dr.is-static .dr-ring { position: static; display: flex; gap: 18px; width: max-content; padding: 0 24px; }
+.dr.is-static .dr-card { position: relative; flex: none; scroll-snap-align: center; }
+
+@media (max-width: 760px) {
+  .dr { --card-h: min(50vh, 420px); --card-h: min(50svh, 420px); --per-stop: 44vh; }
+  .dr-head h2 { margin: 8px 0 6px; letter-spacing: -1px; }
+  .dr-head > p:last-child { font-size: 13.5px; padding-inline: 8px; }
+  .dr-review { padding: 18px 16px; gap: 12px; }
+  .dr-review blockquote { font-size: 14px; -webkit-line-clamp: 8; }
+  .dr-hint { display: none; }
+  .dr-backdrop { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 0 10px; }
+  .dr-backdrop-column:nth-child(n + 4) { display: none; }
+  .dr-backdrop.is-far { display: none; }
+  .dr-count { display: none; }
+  .dr-bubble { padding: 11px 12px; }
+  .dr-bubble p { font-size: 12.5px; }
+}
+@media (max-height: 800px) and (min-width: 761px) {
+  .dr { --card-h: min(42vh, 420px); }
+  .dr-head h2 { margin: 8px 0 0; font-size: clamp(28px, 3.4vw, 44px); }
+  .dr-head > p:last-child { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dr-frame, .dr-dots button { transition: none; }
+  .dr-live, .dr-hint::after, .dr-backdrop-track { animation: none; }
+  .dr-backdrop { transform: none; }
+}
