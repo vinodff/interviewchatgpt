@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { ArrowRight, AudioLines, FileText, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import { ProductPreview } from "@/components/product-preview";
+import { DemoReels } from "@/components/demo-reels/demo-reels";
 import { HomeHeroIntro } from "@/components/home-hero-intro";
 import { HomeCompanies, HomeMoments, HomePlatforms } from "@/components/home-proof/home-proof";
 import { HomeShowcase } from "@/components/home-showcase";
@@ -12,7 +13,12 @@ import { isBrowserWorkspace } from "@/lib/workspace-mode";
 import { desktopPlatformFrom } from "@/lib/desktop-download";
 import { PricingSection } from "@/components/pricing-section";
 import { legacyInterviewUrl } from "@/lib/interview-navigation";
+import { JsonLd } from "@/components/json-ld";
+import { homeFaq } from "@/lib/home-faq";
+import { DEFAULT_DESCRIPTION, DEFAULT_TITLE, faqJsonLd, organizationJsonLd, pageMetadata, softwareJsonLd, websiteJsonLd } from "@/lib/seo";
 import "./home.css";
+
+export const metadata = pageMetadata({ title: DEFAULT_TITLE, description: DEFAULT_DESCRIPTION, path: "/", absoluteTitle: true });
 
 const steps = [
   { icon: FileText, title: "Bring your experience.", text: "Add your resume and project notes so suggestions have something real to draw from." },
@@ -26,11 +32,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const browser = isBrowserWorkspace();
   const requestHeaders = await headers();
   const platform = desktopPlatformFrom(requestHeaders.get("user-agent"), requestHeaders.get("sec-ch-ua-platform"));
+  const faq = homeFaq(browser);
   return <ScrollMotion><ShowcaseMotion><div className="home-page">
+    <JsonLd data={[organizationJsonLd(), websiteJsonLd(), softwareJsonLd(), faqJsonLd(faq)]} />
     <section className="home-hero landing-container" data-scroll-scene>
       <HomeHeroIntro platform={platform} />
       <div className="home-product-scroll" data-scroll-layer="hero"><div className="home-product-stage" data-reveal data-reveal-delay="100"><ProductPreview /></div></div>
     </section>
+    <DemoReels />
     <HomePlatforms />
     <HomeShowcase />
     <HomeMoments />
@@ -38,11 +47,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     <section className="home-process" id="how-it-works"><div className="landing-container"><div className="home-process-heading" data-reveal><div><p className="home-kicker">A SIMPLE START</p><h2>Your next conversation,<br /><em>three steps away.</em></h2></div><Link href="/how-it-works" className="home-light-link">See the full walkthrough <ArrowRight size={17} /></Link></div><div className="home-steps">{steps.map(({ icon: Icon, title, text }, index) => <article key={title} data-reveal data-reveal-delay={index * 70}><div><Icon size={24} strokeWidth={1.6} /><span>0{index + 1}</span></div><h3>{title}</h3><p>{text}</p></article>)}</div><div className="home-consent"><ShieldCheck size={21} /><p><strong>You stay in control.</strong> Start and stop capture yourself. Use assistance only where everyone has agreed and the organizer’s rules allow it.</p></div></div></section>
     <PricingSection />
     <section id="questions" className="landing-section landing-container landing-faq"><div className="landing-section-heading"><p className="home-kicker">GOOD QUESTIONS.</p><h2>A few things<br /><em>before you begin.</em></h2><p>More answers in our <Link href="/help">help center <ArrowRight size={14} /></Link></p></div><div>
-      <details><summary>When can I use live assistance?</summary><p>Use it only in interviews and meetings where all participants have agreed to AI assistance and the organizer’s rules allow it. You confirm consent before capture starts.</p></details>
-      <details><summary>Where is my information stored?</summary><p>{browser ? "This version saves projects, readable source files, preferences, and opted-in session text in this browser on this device. It does not sync across devices. Clearing browser data removes it, so keep your original files." : "Your account stores uploaded sources and preferences. Session text is retained only when you choose to keep it. The app does not save raw audio recordings. Audio is processed live by the configured service."}</p></details>
-      <details><summary>Can I use it on my phone?</summary><p>Yes. The interview screen adapts to smaller screens and supports microphone capture in compatible browsers. Live capture requires microphone permission and HTTPS. Mobile browsers generally cannot capture another app’s audio, and backgrounding the browser can interrupt capture.</p></details>
-      <details><summary>Is there a desktop app?</summary><p>Yes, for Windows and Mac. It keeps answers in a small window on top of your call, hears the interviewer through your computer’s audio, and can answer a question shown on your screen. It uses the same account and minutes as the website. <Link href="/download">Download the desktop app</Link>.</p></details>
-      <details><summary>Will every answer be accurate?</summary><p>AI can make mistakes. Review suggestions and source references, use your own judgment, and only make claims about experience you actually have.</p></details>
+      {faq.map(({ question, answer, link }) => <details key={question}><summary>{question}</summary><p>{answer}{link && <> <Link href={link.href}>{link.label}</Link>.</>}</p></details>)}
     </div></section>
     <section className="home-final"><div className="landing-container" data-reveal><span className="home-final-icon"><AudioLines size={30} /></span><p className="home-kicker">BRING YOUR EXPERIENCE. FIND YOUR FLOW.</p><h2>Your story deserves<br /><em>a clear delivery.</em></h2><p>Take your first step toward a more focused conversation.</p><Link href="/interview?view=live" className="button button-primary">Start live interview <ArrowRight size={18} /></Link><small>Start with free interview minutes — no card needed.</small></div></section>
   </div></ShowcaseMotion></ScrollMotion>;

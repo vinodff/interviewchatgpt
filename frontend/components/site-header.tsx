@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { ArrowRight, CircleHelp, CreditCard, Info, Mail, Menu, MonitorDown, Sparkles, Workflow, X } from "lucide-react";
+import { ArrowRight, BookOpen, CircleHelp, CreditCard, Info, Mail, Menu, MonitorDown, Sparkles, Workflow, X } from "lucide-react";
 import { Brand } from "./brand";
 import { WHATSAPP_CHANNEL_URL, WhatsAppIcon } from "./whatsapp";
 
@@ -11,6 +11,7 @@ const navigation = [
   { href: "/features", label: "Features", icon: Sparkles },
   { href: "/how-it-works", label: "How it works", icon: Workflow },
   { href: "/plans", label: "Pricing", icon: CreditCard },
+  { href: "/blog", label: "Blog", icon: BookOpen, wideOnly: true },
   { href: "/help", label: "Help", icon: CircleHelp },
   { href: "/download", label: "Download", icon: MonitorDown, wideOnly: true },
 ];

@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 
 test('landing adapts to screen sizes and opens the workspace', async ({ page }) => {
   const errors: string[] = [];
@@ -168,4 +168,47 @@ test('homepage preview switches to the phone: a spoken answer, then code, beside
   await desktop.click();
   await expect(preview.locator('.dw-split')).toHaveCount(1);
   expect(errors).toEqual([]);
+});
+
+const playingClips = (section: Locator) => section.evaluate(element => [...element.querySelectorAll('video')].filter(video => !video.paused).length);
+
+test('homepage clip gallery turns as the page scrolls, one clip playing at a time', async ({ page }) => {
+  await page.goto('/');
+  const section = page.locator('section.dr');
+  await expect(section).toHaveClass(/is-pinned/);
+  const box = await section.evaluate(element => { const rect = element.getBoundingClientRect(); return { top: rect.top + window.scrollY, travel: rect.height - window.innerHeight }; });
+  const scrollThrough = (share: number) => page.evaluate(y => window.scrollTo(0, y), Math.round(box.top + share * box.travel));
+  const focused = section.locator('.dr-card.is-active');
+
+  await scrollThrough(0);
+  await expect(focused.locator('video')).toHaveAttribute('aria-label', 'Clip: What is Python?');
+  await scrollThrough(0.5);
+  await expect(focused.locator('video')).toHaveAttribute('aria-label', 'Clip: What is polymorphism?');
+  await expect.poll(() => playingClips(section)).toBe(1);
+  // The questions are not printed on the cards (the clips carry their own captions), and the loop repeats
+  // each clip, but only once in the tab order and for assistive tech.
+  await expect(section.locator('.dr-card h3')).toHaveCount(0);
+  await expect(section.locator('.dr-card[inert]')).toHaveCount(6);
+
+  // A dot turns the gallery to its clip; the start button is always under the gallery.
+  await section.getByRole('button', { name: '6: the Java clip' }).click();
+  await expect(focused.locator('video')).toHaveAttribute('aria-label', /JDK, JRE and JVM/);
+  await scrollThrough(1);
+  await expect(focused.locator('video')).toHaveAttribute('aria-label', /JDK, JRE and JVM/);
+  await expect(section.getByRole('link', { name: /Start live interview/ })).toBeVisible();
+  await expect.poll(() => playingClips(section)).toBe(1);
+});
+
+test('homepage clip gallery waits to be played with reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const section = page.locator('section.dr');
+  await expect(section).toHaveClass(/is-static/);
+  await section.scrollIntoViewIfNeeded();
+  await expect.poll(() => playingClips(section)).toBe(0);
+  await section.getByRole('button', { name: 'Show the JavaScript clip' }).click();
+  await expect(section.locator('.dr-card.is-active video')).toHaveAttribute('aria-label', 'Clip: What is JavaScript?');
+  await expect.poll(() => playingClips(section)).toBe(1);
+  await section.getByRole('button', { name: 'Pause clip' }).click();
+  await expect.poll(() => playingClips(section)).toBe(0);
 });

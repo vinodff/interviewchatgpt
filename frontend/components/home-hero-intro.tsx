@@ -36,7 +36,7 @@ export function HomeHeroIntro({ platform }: { platform: DesktopPlatform | null }
           <span className="hhi-line"><Words text="Crack" start={0} /><span className="hhi-highlight"><Words text="every interview." start={1} /></span></span>
           <span className="hhi-line"><Words text="Land the job you want." start={3} /></span>
         </h1>
-        <p className="home-intro hhi-intro">It hears the question, pulls from your resume, and puts a clear, confident answer on your screen in seconds.</p>
+        <p className="home-intro hhi-intro">The real-time AI interview assistant: it hears the question, pulls from your resume, and puts a clear, confident answer on your screen in seconds.</p>
         <div className="landing-actions hhi-actions">
           <Link href="/interview?view=live" className="button button-primary hhi-cta">Start live interview <ArrowRight size={18} /></Link>
           <DesktopDownloadButton platform={platform} className="hhi-secondary" iconClassName="hhi-os" />

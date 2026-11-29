@@ -11,12 +11,13 @@ export const businessAddressLines = [
 export const businessHours = "Monday – Saturday, 9:00 AM – 6:00 PM IST";
 export const refundTurnaround = "5 to 7 working days";
 
+/** Page <title> (before the " | InterviewWin" suffix) and meta description. The visible headings live in components/site-pages.tsx. */
 export const sitePages = {
-  features: { title: "Features", description: "Explore source-grounded answers, readable talking points, and an interview assistant built around your experience." },
-  "how-it-works": { title: "How it works", description: "From your first source to a consent-based live conversation: get started with InterviewWin." },
-  plans: { title: "Pricing & Plans (INR)", description: "One-time live interview minute packs from ₹199: Starter, Popular, and Value. Transparent INR pricing, no subscription, minutes never expire." },
+  features: { title: "AI Interview Copilot Features", description: "Real-time answers built from your resume, key points you can read at a glance, a desktop app that hears Zoom, Teams and Meet, and answers to on-screen questions." },
+  "how-it-works": { title: "How the AI Interview Assistant Works", description: "Add your resume, choose your answer style and start: InterviewWin hears the question and shows a clear answer in seconds. A three-step walkthrough." },
+  plans: { title: "Pricing: AI Interview Assistant from ₹199", description: "One-time live interview minute packs from ₹199 for 20 minutes. Pay in INR with UPI or cards. No subscription, minutes never expire, free minutes every month." },
   about: { title: "About", description: "Why we’re building a calmer, more thoughtful way to bring your experience into a conversation." },
-  help: { title: "Help center", description: "Find answers about getting started, microphone permissions, the desktop app, sources, and your data." },
+  help: { title: "Help Center & FAQ", description: "Answers about getting started, microphone permissions, the desktop app for Windows and Mac, resume sources, billing and your data." },
   contact: { title: "Contact Us", description: "Get help with InterviewWin, locate our registered office, or speak with our team." },
   privacy: { title: "Privacy Policy", description: "Understand how InterviewWin handles your sources, audio, session text, and account information." },
   terms: { title: "Terms & Conditions", description: "Read the conditions and terms for responsible use of InterviewWin Live." },
