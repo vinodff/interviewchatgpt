@@ -1,4 +1,4 @@
-/* Home hero: soft mint stage, trust row, bold headline, floating app tiles.
+/* Home hero: soft mint stage, the #1 badge, bold headline, floating app tiles.
    Palette: ink #173B30 · deep ink #0F2A22 · brand green #12614A · mint #6FDAA8 · line #DFE8DB · muted #5A6B62. */
 
 .home-hero .hhi {
@@ -28,23 +28,39 @@
 .hhi-glow i:nth-child(3) { left: 76%; animation-duration: 16s; animation-delay: -10s; }
 @keyframes hhi-beam { from { translate: -4vw 0; } to { translate: 4vw 0; } }
 
-/* ---------- trust row ---------- */
-.hhi-trust {
-  display: flex; justify-content: center; align-items: center; margin: 0 auto; padding: 0; list-style: none;
-  animation: hhi-rise .8s var(--hhi-ease) both;
+/* ---------- the #1 badge: the first thing above the headline ---------- */
+.hhi-eyebrow {
+  position: relative; overflow: hidden; isolation: isolate;
+  display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px;
+  max-width: 100%; margin: 14px auto 0; padding: 7px 22px 7px 7px; border-radius: 999px;
+  background: linear-gradient(135deg, #ffffff 0%, #eaf6ee 100%);
+  border: 1px solid #a8d1b7;
+  box-shadow: 0 16px 32px -18px #12614a8c, 0 0 0 5px #12614a12;
+  font-size: 18px; font-weight: 700; letter-spacing: -.01em; line-height: 1.2; color: var(--hhi-deep);
+  animation: hhi-rise .8s var(--hhi-ease) .08s both;
 }
-.hhi-trust li { display: flex; align-items: center; gap: 12px; padding: 0 26px; text-align: left; }
-.hhi-trust li + li { border-left: 1px solid var(--hhi-line); }
-.hhi-trust strong { display: block; white-space: nowrap; font-size: 14.5px; font-weight: 600; color: var(--hhi-ink); letter-spacing: -.01em; }
-.hhi-trust small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--hhi-muted); }
-.hhi-trust-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: #fff; color: var(--hhi-green); border: 1px solid var(--hhi-line); box-shadow: 0 8px 18px -12px #173b3055; }
-.hhi-stack { display: flex; }
-.hhi-stack > span { display: grid; place-items: center; width: 36px; height: 36px; padding: 8px; border-radius: 50%; background: #fff; border: 2px solid #fafbf8; box-shadow: 0 6px 14px -8px #173b3066; }
-.hhi-stack > span + span { margin-left: -10px; }
-.hhi-stack svg { width: 100%; height: 100%; }
+/* A light sweeps across the badge every few seconds, drawing the eye to the #1. */
+.hhi-eyebrow::after {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(110deg, transparent 35%, #ffffffb3 50%, transparent 65%);
+  transform: translateX(-120%); animation: hhi-shine 5s ease-in-out 1.4s infinite;
+}
+.hhi-eyebrow-rank {
+  display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px 7px 12px; border-radius: 999px;
+  background: linear-gradient(135deg, #ffe28f 0%, #f7b733 55%, #e8941c 100%);
+  color: #3d2603; font-size: 18px; font-weight: 800; letter-spacing: .01em;
+  box-shadow: inset 0 1px 0 #fff6d6, inset 0 -1px 0 #c97a1a66, 0 6px 14px -6px #c9781399;
+  animation: hhi-rank-glow 2.8s ease-in-out 1.2s infinite;
+}
+.hhi-eyebrow-rank svg { color: #7a4b05; }
+.hhi-eyebrow-text { color: var(--hhi-deep); }
+.hhi-eyebrow-accent { color: var(--hhi-green); }
+@keyframes hhi-rank-glow {
+  50% { box-shadow: inset 0 1px 0 #fff6d6, inset 0 -1px 0 #c97a1a66, 0 6px 18px -4px #f0a62599, 0 0 0 4px #f7b73329; }
+}
 
 /* ---------- headline ---------- */
-.home-hero .hhi-title { margin: 44px auto 22px; font-size: clamp(44px, 5.9vw, 84px); font-weight: 600; line-height: 1.02; letter-spacing: -.048em; color: var(--hhi-deep); }
+.home-hero .hhi-title { margin: 18px auto 22px; font-size: clamp(44px, 5.9vw, 84px); font-weight: 600; line-height: 1.02; letter-spacing: -.048em; color: var(--hhi-deep); }
 .hhi-line { display: block; }
 .hhi-highlight {
   background: linear-gradient(100deg, #12614a 0%, #1f8a62 55%, #2f9e74 100%);
@@ -130,17 +146,13 @@
   .hhf-card { display: none; }
 }
 @media (max-width: 1100px) {
-  .hhi-trust li { padding: 0 16px; }
-  .hhi-trust strong { font-size: 13.5px; }
   .hhf { display: none; }
 }
 @media (max-width: 760px) {
   .home-hero .hhi { padding-bottom: 40px; }
-  .hhi-trust { flex-direction: column; align-items: stretch; gap: 8px; max-width: 320px; }
-  .hhi-trust li { padding: 0; }
-  .hhi-trust li + li { border-left: 0; }
-  .hhi-trust li:not(:first-child) { display: none; }
-  .home-hero .hhi-title { font-size: clamp(38px, 11.5vw, 60px); letter-spacing: -.04em; margin: 26px auto 16px; }
+  .hhi-eyebrow { margin: 6px auto 0; padding: 5px 15px 5px 5px; gap: 8px; font-size: 14px; }
+  .hhi-eyebrow-rank { padding: 5px 10px 5px 9px; font-size: 14px; }
+  .home-hero .hhi-title { font-size: clamp(38px, 11.5vw, 60px); letter-spacing: -.04em; margin: 14px auto 16px; }
   .home-hero .hhi-intro { font-size: 15.5px; max-width: 460px; }
   .home-hero .hhi-actions { flex-direction: column; align-items: stretch; width: min(100%, 380px); margin-inline: auto; }
   .home-hero .hhi-cta, .hhi-secondary { justify-content: center; width: 100%; }
@@ -148,4 +160,5 @@
 @media (prefers-reduced-motion: reduce) {
   .hhi *, .hhi { animation: none !important; }
   .hhi-word { opacity: 1; transform: none; filter: none; }
+  .hhi-eyebrow::after { display: none; }
 }
