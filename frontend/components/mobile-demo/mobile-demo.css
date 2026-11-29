@@ -1,0 +1,153 @@
+/* Home page preview, Mobile mode: a laptop playing the sample call and a phone running the web app's
+   mobile live screen. The canvas and bar come from desktop-demo.css (.dw-stage, .dw-canvas, .dw-bar).
+   Keep `translate:` and `transform:` in separate rules: Lightning CSS drops one when both are set. */
+
+.mw-stage { background: radial-gradient(120% 95% at 50% 0%, #ffffff 0%, #f1f5ef 52%, #e2eadf 100%); }
+
+/* ---------- Laptop ---------- */
+.mw-laptop { position: absolute; z-index: 1; animation: mw-rise .7s var(--dw-ease) both; }
+.mw-lid {
+  position: relative; padding: 12px; border-radius: 20px 20px 8px 8px; background: #0c0e0d;
+  box-shadow: 0 0 0 1.5px #c3c8cc, inset 0 0 0 1px #2c302e;
+}
+.mw-lid::before { content: ""; position: absolute; top: 4px; left: calc(50% - 2.5px); width: 5px; height: 5px; border-radius: 50%; background: #2a2e2c; }
+.mw-laptop-screen { position: relative; overflow: hidden; border-radius: 4px; background: var(--dw-night); }
+.mw-call { position: absolute; top: 0; left: 0; width: 1180px; height: 768px; transform-origin: 0 0; }
+.mw-base {
+  position: relative; height: 20px; margin: 0 -40px; border-radius: 2px 2px 16px 16px / 2px 2px 12px 12px;
+  background: linear-gradient(180deg, #f1f3f4 0%, #d0d4d8 45%, #9da2a7 100%);
+  box-shadow: 0 22px 30px -18px rgb(20 33 28 / .55), inset 0 1px 0 #fff;
+}
+.mw-base::before { content: ""; position: absolute; top: 0; left: 42%; width: 16%; height: 7px; border-radius: 0 0 9px 9px; background: linear-gradient(#b3b8bd, #d8dce0); }
+.mw-stage.is-narrow .mw-base { height: 16px; margin: 0 -28px; }
+
+/* ---------- Phone: it slides in from the left, over the laptop, the first time the preview is in view ---------- */
+.mw-phone {
+  position: absolute; z-index: 2; border-radius: 48px; opacity: 0;
+  background: linear-gradient(150deg, #3b403d 0%, #161917 34%, #0b0d0c 70%, #2e3330 100%);
+  box-shadow: inset 0 0 0 1.5px #5f6561, inset 0 0 0 3px #090a09, 0 46px 70px -34px rgb(16 40 32 / .62), 0 16px 28px -18px rgb(0 0 0 / .4);
+}
+/* Starts just after the laptop rises, accelerates across it, overshoots a touch, and settles. */
+.mw-phone.is-in { animation: mw-phone-in 1.5s .2s both; }
+.mw-phone::before, .mw-phone::after { content: ""; position: absolute; width: 3px; background: #2d312f; }
+.mw-phone::before { right: -3px; top: 22%; height: 9%; border-radius: 0 2px 2px 0; }
+.mw-phone::after { left: -3px; top: 17%; height: 14%; border-radius: 2px 0 0 2px; }
+.mw-phone-screen { position: relative; overflow: hidden; border-radius: 38px; background: #0b0f0d; }
+.mw-device {
+  position: absolute; top: 0; left: 0; display: flex; flex-direction: column; width: 360px; transform-origin: 0 0;
+  font-family: Arial, Helvetica, sans-serif; font-size: 14px; line-height: 1.6; color: #203631; -webkit-font-smoothing: antialiased;
+}
+.mw-statusbar {
+  position: relative; display: flex; flex: none; align-items: center; justify-content: space-between; height: 30px; padding: 0 22px 0 28px;
+  background: #0b0f0d; color: #fff; font: 600 13px/1 -apple-system, "Segoe UI", Roboto, sans-serif; letter-spacing: .02em;
+}
+.mw-camera { position: absolute; top: 9px; left: calc(50% - 6px); width: 12px; height: 12px; border-radius: 50%; background: #000; box-shadow: inset 0 0 0 2px #1d2220; }
+.mw-status-icons { display: inline-flex; align-items: center; gap: 5px; }
+.mw-viewport { position: relative; flex: 1; min-height: 0; }
+.mw-home-bar { position: absolute; bottom: 7px; left: calc(50% - 59px); z-index: 3; width: 118px; height: 4px; border-radius: 3px; background: rgb(32 54 49 / .5); pointer-events: none; }
+
+@keyframes mw-phone-in {
+  0% { opacity: 0; transform: translateX(var(--mw-from)) rotate(-9deg); animation-timing-function: cubic-bezier(.45, 0, .25, 1); }
+  12% { opacity: 1; }
+  80% { transform: translateX(14px) rotate(1deg); animation-timing-function: cubic-bezier(.3, 0, .3, 1); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes mw-rise { from { opacity: 0; transform: translateY(14px); } }
+
+/* ---------- The web app's mobile live screen (app/globals.css, the max-width: 760px live rules) ---------- */
+.mw-app {
+  display: grid; grid-template-rows: var(--answer-height, 30%) minmax(0, 1fr); height: 100%; overflow: hidden; background: #f7f7f2;
+  transition: grid-template-rows .35s var(--dw-ease);
+}
+.mw-answer { min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; background: #fff; outline: none; scrollbar-width: none; }
+.mw-answer::-webkit-scrollbar, .mw-scroll::-webkit-scrollbar { display: none; }
+.mw-answer:focus-visible, .mw-resize:focus-visible, .mw-panel > summary:focus-visible { outline: 3px solid #519f8d; outline-offset: -3px; }
+.mw-answer-top { display: flex; padding: 14px 20px 0; }
+.mw-keep {
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border: 1px solid #374151; border-radius: 9999px;
+  background: rgb(255 255 255 / .05); color: #374151; font: 600 12px/1.6 Arial, Helvetica, sans-serif; cursor: pointer; transition: all .15s ease;
+}
+.mw-keep:hover { background: #f3f6f2; }
+.mw-keep.is-locked { border-color: #10b981; background: rgb(16 185 129 / .15); color: #0f8a62; }
+.mw-app .answer-text { padding: 10px 20px 24px; font-size: var(--answer-font-size, 17px); line-height: 1.75; color: #203631; }
+.mw-app .answer-code { margin-inline: -10px; border-radius: 8px; }
+.mw-app .answer-code-block { padding: 10px 12px 12px; font-size: clamp(12px, calc(var(--answer-font-size, 17px) * .76), 14px); line-height: 1.55; }
+.mw-answer-empty { padding: 24px 20px; }
+.mw-answer-empty p { margin: 0; font-size: 15px; line-height: 1.7; color: #596b60; }
+
+.mw-lower { display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: #f7f7f2; border-top: 1px solid #cad8ca; }
+.mw-resize {
+  display: flex; flex: none; align-items: center; justify-content: center; gap: 8px; height: 36px; background: #eef2ea; color: #5b6f61;
+  font-size: 11px; letter-spacing: .2px; cursor: row-resize; touch-action: none; user-select: none;
+}
+.mw-grip { width: 34px; height: 4px; border-radius: 3px; background: #819480; }
+.mw-dock {
+  position: relative; z-index: 1; display: flex; flex: none; align-items: center; gap: 10px; min-height: 62px; padding: 9px 8px 9px 12px;
+  background: #1c3832; color: #f2f7f3; box-shadow: 0 6px 16px -10px rgb(14 34 28 / .6);
+}
+.mw-brand { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 11px; background: rgb(255 255 255 / .08); color: #9fdcc1; }
+.mw-title { flex: 1; min-width: 0; }
+.mw-title > p { margin: 0; font-size: 15px; font-weight: 700; line-height: 1.2; letter-spacing: -.2px; color: #fff; }
+.mw-state { display: flex; align-items: center; gap: 7px; margin-top: 4px; font-size: 12px; line-height: 1.2; color: #b5cbc0; }
+.mw-state > span:last-child { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.mw-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #e0b85c; }
+.mw-dot.is-live { background: #5fbf6f; box-shadow: 0 0 0 4px rgb(95 191 111 / .18); animation: mw-soft-pulse 2s infinite; }
+.mw-stop, .mw-start {
+  display: inline-flex; flex: none; align-items: center; gap: 7px; min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px;
+  font: 700 14px/1 Arial, Helvetica, sans-serif; letter-spacing: .1px; cursor: pointer;
+}
+.mw-stop { background: #e5484d; color: #fff; box-shadow: 0 0 0 3px rgb(229 72 77 / .22); }
+.mw-stop:hover { background: #d93a40; }
+.mw-start { background: #6fdaa8; color: #0c2a20; box-shadow: 0 0 0 3px rgb(111 218 168 / .18); }
+.mw-start:hover { background: #8ae4ba; }
+.mw-stop:focus-visible, .mw-start:focus-visible, .mw-keep:focus-visible { outline: 3px solid #9fdcc1; outline-offset: 2px; }
+.mw-menu { display: grid; flex: none; place-items: center; padding: 10px; border-radius: 11px; color: #e3ece6; }
+
+.mw-scroll {
+  display: flex; flex: 1; flex-direction: column; gap: 12px; min-height: 0; padding: 14px 12px 26px;
+  overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+}
+.mw-question { flex: none; overflow: hidden; border-radius: 7px; }
+.mw-question-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px;
+  background: #243d35; color: #a6c4a5; font-size: 10px; letter-spacing: 1.6px;
+}
+.mw-question-top > div { display: flex; align-items: center; gap: 9px; }
+.mw-spark { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 6px; background: #335342; color: #bedbb4; }
+.mw-latency { display: flex; align-items: center; gap: 5px; color: #b8cdb2; font-size: 11px; letter-spacing: 0; white-space: nowrap; }
+.mw-question-block { padding: 2px 16px 18px; background: #243d35; color: #f6faee; }
+.mw-question-text { margin: 0; font-size: 20px; font-weight: 400; line-height: 1.4; letter-spacing: -.65px; }
+.mw-question-help { margin: 12px 0 0; font-size: 12px; line-height: 1.8; color: #a0b89a; }
+.mw-keywords { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+.mw-keywords span { padding: 3px 8px; border: 1px solid #496248; border-radius: 4px; color: #b6cbb0; font-size: 11px; }
+
+.mw-panel { flex: none; min-width: 0; overflow: hidden; padding: 0 16px 16px; border: 1px solid #e2e6de; border-radius: 7px; background: #fff; }
+.mw-panel:not([open]) { padding-bottom: 0; }
+.mw-panel > summary {
+  display: flex; align-items: center; gap: 9px; min-height: 50px; margin: 0 -16px 14px; padding: 12px 16px; border-bottom: 1px solid #e2e6de;
+  color: #203631; font-size: 12px; font-weight: 600; list-style: none; cursor: pointer;
+}
+.mw-panel > summary::-webkit-details-marker { display: none; }
+.mw-panel > summary > span { flex: 1; }
+.mw-panel > summary > svg:last-child { transition: transform .16s; }
+.mw-panel[open] > summary > svg:last-child { transform: rotate(180deg); }
+.mw-panel:not([open]) > summary { margin-bottom: 0; border-bottom: 0; }
+.mw-turn { display: grid; gap: 5px; padding: 12px 0; border-bottom: 1px solid #f0f3e8; }
+.mw-turn:first-child { padding-top: 0; }
+.mw-turn > span { font-size: 13px; font-weight: 700; color: #203631; }
+.mw-turn > p { margin: 0; font-size: 13px; line-height: 1.7; color: #4f6352; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mw-turn.is-partial > p { color: #6a7d6c; }
+.mw-caret { display: inline-block; width: 2px; height: 12px; margin-left: 3px; background: #9ab287; animation: mw-soft-pulse 1s infinite; }
+.mw-log-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 80px; color: #556b4f; }
+.mw-log-empty p { margin: 0; font-size: 11px; text-align: center; }
+.mw-metrics { display: flex; flex-wrap: wrap; gap: 6px 9px; padding: 12px 0 0; border-top: 1px solid #e2e6de; color: #556b4f; font-size: 11px; }
+.mw-row { display: flex; align-items: center; gap: 8px; margin: 0; padding: 12px 0; border-top: 1px solid #eaf0e2; color: #556b4f; font-size: 11px; }
+.mw-row > span { flex: 1; }
+.mw-note { margin: 0; color: #556b4f; font-size: 11px; line-height: 1.7; }
+@keyframes mw-soft-pulse { 50% { opacity: .45; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .mw-phone { opacity: 1; }
+  .mw-phone.is-in, .mw-laptop, .mw-dot.is-live, .mw-caret { animation: none; }
+  .mw-app { transition: none; }
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { answerChunks, buildDemoScript, demoEndNotice, demoLevel, demoRefine, demoReply, matchDemoAnswer, DEMO_TIMING } from "@/lib/desktop-demo";
-import { DEMO_ANSWERS, DEMO_FALLBACK_ANSWER, DEMO_LINES } from "@/lib/desktop-demo-script";
+import { answerChunks, buildDemoScript, clipDrift, clipSpeaker, demoClipSeconds, demoEndNotice, demoLevel, demoRefine, demoReply, demoRoundMs, matchDemoAnswer, DEMO_TIMING } from "@/lib/desktop-demo";
+import { DEMO_ANSWERS, DEMO_CLIP, DEMO_FALLBACK_ANSWER, DEMO_LINES } from "@/lib/desktop-demo-script";
 import { meterPosition } from "@/lib/desktop-audio";
 
 describe("buildDemoScript", () => {
@@ -35,6 +35,57 @@ describe("buildDemoScript", () => {
   it("points every scripted question at a prepared answer", () => {
     for (const line of DEMO_LINES) if (line.asks !== undefined) expect(DEMO_ANSWERS[line.asks]).toBeDefined();
   });
+
+  it("spreads a timed line's words over its duration, ending on the last word", () => {
+    const steps = buildDemoScript([{ role: "interviewer", text: "one two three", pauseBefore: 100, durationMs: 1000 }]).filter(step => step.type === "speech");
+    expect(steps.map(step => step.at)).toEqual([433, 767, 1100].map(at => DEMO_TIMING.startup + at));
+  });
+
+  it("keeps untimed lines at one word per wordMs", () => {
+    const steps = buildDemoScript([{ role: "user", text: "a b", pauseBefore: 0 }]);
+    expect(steps.filter(step => step.type === "speech").map(step => step.at)).toEqual([1, 2].map(count => DEMO_TIMING.startup + count * DEMO_TIMING.wordMs));
+  });
+});
+
+describe("the call clip and the script", () => {
+  const steps = buildDemoScript();
+
+  it("plays every line while that person is talking in the clip", () => {
+    DEMO_LINES.forEach((line, index) => {
+      const speech = steps.filter(step => step.type === "speech" && step.line === index);
+      const end = speech[speech.length - 1].at;
+      const window = line.role === "interviewer" ? DEMO_CLIP.interviewer : DEMO_CLIP.candidate;
+      expect(demoClipSeconds(end - (line.durationMs ?? 0))).toBe(window.from / 1000);
+      expect(demoClipSeconds(end)).toBe(window.to / 1000);
+      expect(speech.every(step => clipSpeaker(demoClipSeconds(step.at - 1)) === line.role)).toBe(true);
+    });
+  });
+
+  it("asks one question per loop of the clip, so the conversation can repeat in step", () => {
+    expect(demoRoundMs(steps) % DEMO_CLIP.loopMs).toBe(0);
+    expect(demoRoundMs(steps) / DEMO_CLIP.loopMs).toBe(DEMO_LINES.filter(line => line.asks !== undefined).length);
+  });
+
+  it("wraps the clip position around the loop, before and after the first line", () => {
+    expect(demoClipSeconds(0)).toBeCloseTo((DEMO_CLIP.loopMs - DEMO_TIMING.startup - DEMO_LINES[0].pauseBefore + DEMO_CLIP.interviewer.from) / 1000);
+    expect(demoClipSeconds(DEMO_TIMING.startup + DEMO_LINES[0].pauseBefore + 3 * DEMO_CLIP.loopMs)).toBe(DEMO_CLIP.interviewer.from / 1000);
+  });
+
+  it("says who is talking at a point in the clip", () => {
+    expect(clipSpeaker(0.05)).toBeNull();
+    expect(clipSpeaker(DEMO_CLIP.interviewer.from / 1000)).toBe("interviewer");
+    expect(clipSpeaker(DEMO_CLIP.interviewer.to / 1000)).toBeNull();
+    expect(clipSpeaker(7)).toBe("user");
+    expect(clipSpeaker(9.9)).toBeNull();
+  });
+
+  it("measures drift the short way around the loop", () => {
+    expect(clipDrift(9.9, 0.1, 10)).toBeCloseTo(-0.2);
+    expect(clipDrift(0.1, 9.9, 10)).toBeCloseTo(0.2);
+    expect(clipDrift(3, 2, 10)).toBeCloseTo(1);
+    expect(clipDrift(2, 3, 10)).toBeCloseTo(-1);
+    expect(clipDrift(4, 1, 0)).toBe(3);
+  });
 });
 
 describe("answerChunks", () => {
@@ -66,6 +117,17 @@ describe("matchDemoAnswer", () => {
     expect(matchDemoAnswer("What’s your biggest WEAKNESS")).toBe(indexOf("What's your biggest weakness?"));
     expect(matchDemoAnswer("How do you handle timeouts from another service?")).toBe(indexOf("How would you make an API more reliable when a downstream service keeps timing out?"));
     expect(matchDemoAnswer("Tell me about a project you're proud of")).toBe(indexOf("Tell me about a project you're really proud of."));
+    expect(matchDemoAnswer("What are your strengths?")).toBe(indexOf("What's your greatest strength?"));
+    expect(matchDemoAnswer("Describe a difficult situation you faced")).toBe(indexOf("Tell me about a challenge you faced at work."));
+    expect(matchDemoAnswer("Where do you see yourself in 5 years?")).toBe(indexOf("Where do you see yourself in five years?"));
+    expect(matchDemoAnswer("Why should we hire you?")).toBe(indexOf("Why should we hire you?"));
+    expect(matchDemoAnswer("Why are you leaving your current job?")).toBe(indexOf("Why are you leaving your current job?"));
+    expect(matchDemoAnswer("Do you have any questions for us?")).toBe(indexOf("Do you have any questions for us?"));
+  });
+
+  it("scripts the questions nearly every candidate is asked", () => {
+    const asked = DEMO_LINES.flatMap(line => line.asks === undefined ? [] : [DEMO_ANSWERS[line.asks].question]);
+    expect(asked).toEqual(["Tell me about yourself.", "What's your greatest strength?", "Tell me about a challenge you faced at work.", "Where do you see yourself in five years?", "Why should we hire you?"]);
   });
 
   it("recognises every scripted question line as the answer it asks for", () => {

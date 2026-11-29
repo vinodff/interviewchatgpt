@@ -1,0 +1,20 @@
+/* The Desktop / Mobile switch above the home page preview, in the stage's label row (home.css). */
+.pp-label { align-items: center; }
+.pp-switch {
+  display: inline-flex; flex: none; gap: 2px; padding: 3px; border: 1px solid #d3ddce; border-radius: 999px; background: #fff;
+  box-shadow: 0 8px 18px -12px rgb(23 61 49 / .45);
+}
+.pp-tab {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 15px; border: 0; border-radius: 999px;
+  background: transparent; color: #4d6656; font: 600 12.5px/1 inherit; letter-spacing: .02em; cursor: pointer;
+  transition: background .2s ease, color .2s ease;
+}
+.pp-tab:hover:not([aria-selected="true"]) { background: #eef3ea; color: #173d31; }
+.pp-tab[aria-selected="true"] { background: #173d31; color: #eef5ea; box-shadow: 0 6px 14px -8px rgb(23 61 49 / .8); }
+.pp-tab:focus-visible { outline: 2px solid #15675b; outline-offset: 2px; }
+@media (max-width: 760px) {
+  .pp-tab { min-height: 32px; padding: 0 12px; gap: 6px; font-size: 11.5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pp-tab { transition: none; }
+}

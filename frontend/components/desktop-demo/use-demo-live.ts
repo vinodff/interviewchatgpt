@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { initialLiveState, type LiveState, type Transcript } from "@/lib/protocol";
 import { MAX_ANSWER_ENTRIES, type AnswerEntry, type SessionStats } from "@/lib/desktop-answers";
 import type { AudioSource } from "@/lib/desktop-audio";
-import { answerChunks, buildDemoScript, demoLevel, demoRefine, demoReply, DEMO_LOOP_PAUSE_MS, DEMO_TIMING, type DemoReply, type DemoSpeaker, type DemoStep } from "@/lib/desktop-demo";
+import { answerChunks, buildDemoScript, demoClipSeconds, demoLevel, demoRefine, demoReply, demoRoundMs, DEMO_TIMING, type DemoReply, type DemoSpeaker, type DemoStep } from "@/lib/desktop-demo";
 import { DEMO_ANSWERS, DEMO_LINES } from "@/lib/desktop-demo-script";
 import type { DesktopLive, DesktopLiveActions } from "@/components/desktop/use-desktop-live";
 
@@ -22,7 +22,11 @@ type Task = { at: number; run: () => void; stream?: string };
 type Flags = { held: boolean; autoAnswer: boolean; sources: Record<AudioSource, boolean> };
 type Options = { paused: boolean; onEnded: (stats: SessionStats) => void };
 
-export type DemoLive = { live: DesktopLive; speaker: DemoSpeaker | null; begin(): void };
+export type DemoLive = {
+  live: DesktopLive; speaker: DemoSpeaker | null; begin(): void;
+  /** Where the call clip should be right now (seconds), so whoever talks in it matches the transcript. */
+  clipSeconds(): number;
+};
 
 const STARTING: LiveState = { ...initialLiveState, phase: "capturing", detail: "Starting your audio…" };
 const FRESH_FLAGS: Flags = { held: false, autoAnswer: true, sources: { microphone: true, system: true } };
@@ -67,9 +71,11 @@ export function useDemoLive({ paused, onEnded }: Options): DemoLive {
   }, [running]);
 
   const session = useMemo(() => {
-    const schedule = (delay: number, run: () => void, stream?: string) => {
-      tasks.current = [...tasks.current, { at: clock.current + delay, run, stream }].sort((a, b) => a.at - b.at);
+    /** Run at script time `at`. Same-time tasks run in the order they were added. */
+    const scheduleAt = (at: number, run: () => void, stream?: string) => {
+      tasks.current = [...tasks.current, { at, run, stream }].sort((a, b) => a.at - b.at);
     };
+    const schedule = (delay: number, run: () => void, stream?: string) => scheduleAt(clock.current + delay, run, stream);
     const setSpeaking = (next: DemoSpeaker | null) => {
       if (speaking.current === next) return;
       speaking.current = next;
@@ -123,12 +129,18 @@ export function useDemoLive({ paused, onEnded }: Options): DemoLive {
       }
     };
 
-    /** Queue one round of the conversation from now, and the next round after it. */
-    const playRound = (round: number) => {
-      const steps = buildDemoScript().filter(step => round === 0 || step.type !== "listening");
-      steps.forEach(step => schedule(step.at, () => runStep(step, round)));
-      const end = steps.length ? steps[steps.length - 1].at : 0;
-      schedule(end + DEMO_LOOP_PAUSE_MS, () => playRound(round + 1));
+    /**
+     * Queue one round of the conversation from script time `start`, and the next round where it ends.
+     * Only the first round waits for the audio to start; later ones carry straight on, so each
+     * exchange keeps lining up with one loop of the call clip.
+     */
+    const playRound = (round: number, start: number) => {
+      const script = buildDemoScript();
+      const skip = round === 0 ? 0 : DEMO_TIMING.startup;
+      script.filter(step => round === 0 || step.type !== "listening")
+        .forEach(step => scheduleAt(start + step.at - skip, () => runStep(step, round)));
+      const end = start + demoRoundMs(script) + DEMO_TIMING.startup - skip;
+      scheduleAt(end, () => playRound(round + 1, end));
     };
 
     const begin = () => {
@@ -136,7 +148,7 @@ export function useDemoLive({ paused, onEnded }: Options): DemoLive {
       streaming.current = null; speaking.current = null; pending.current = "";
       flags.current = FRESH_FLAGS;
       tasks.current = [];
-      playRound(0);
+      playRound(0, 0);
       setState(STARTING); setEntries([]); setPendingQuestion(""); setSpeaker(null); setRunning(true);
     };
 
@@ -179,8 +191,8 @@ export function useDemoLive({ paused, onEnded }: Options): DemoLive {
       sourceProblems: () => ({}),
       clearEntries: () => setEntries([]),
     };
-    return { actions, begin };
+    return { actions, begin, clipSeconds: () => demoClipSeconds(clock.current) };
   }, []);
 
-  return { live: { ...session.actions, state, entries, pendingQuestion, running }, speaker, begin: session.begin };
+  return { live: { ...session.actions, state, entries, pendingQuestion, running }, speaker, begin: session.begin, clipSeconds: session.clipSeconds };
 }

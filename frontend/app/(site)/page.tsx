@@ -2,11 +2,10 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { ArrowRight, AudioLines, FileText, ShieldCheck, SlidersHorizontal } from "lucide-react";
-import { DesktopDemo } from "@/components/desktop-demo/desktop-demo";
+import { ProductPreview } from "@/components/product-preview";
 import { HomeHeroIntro } from "@/components/home-hero-intro";
 import { HomeCompanies, HomeMoments, HomePlatforms } from "@/components/home-proof/home-proof";
 import { HomeShowcase } from "@/components/home-showcase";
-import { InterviewScene } from "@/components/interview-scene/interview-scene";
 import { ShowcaseMotion } from "@/components/showcase-motion";
 import { ScrollMotion } from "@/components/scroll-motion";
 import { isBrowserWorkspace } from "@/lib/workspace-mode";
@@ -30,8 +29,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   return <ScrollMotion><ShowcaseMotion><div className="home-page">
     <section className="home-hero landing-container" data-scroll-scene>
       <HomeHeroIntro platform={platform} />
-      <InterviewScene />
-      <div className="home-product-scroll" data-scroll-layer="hero"><div className="home-product-stage" data-reveal data-reveal-delay="100"><div className="home-stage-label"><span>THE DESKTOP APP · LIVE PREVIEW</span><span>Plays on its own · click to take over <ArrowRight size={14} /></span></div><DesktopDemo /></div></div>
+      <div className="home-product-scroll" data-scroll-layer="hero"><div className="home-product-stage" data-reveal data-reveal-delay="100"><ProductPreview /></div></div>
     </section>
     <HomePlatforms />
     <HomeShowcase />

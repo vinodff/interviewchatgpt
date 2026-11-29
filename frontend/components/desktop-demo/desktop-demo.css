@@ -14,42 +14,54 @@
   box-shadow: 0 30px 60px -38px rgb(15 42 34 / .75), 0 0 0 1px rgb(15 42 34 / .12);
 }
 /* Matches the WIDE and COMPACT design sizes in desktop-demo.tsx, which takes over once measured. */
-.dw-stage { aspect-ratio: 1180 / 780; }
+.dw-stage { aspect-ratio: 1180 / 768; }
 @media (max-width: 760px) { .dw-stage { aspect-ratio: 640 / 860; } }
 .dw-canvas { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
 
-/* ---------- The sample call (speaker view) ---------- */
+/* ---------- The sample call (speaker view, a looping clip) ---------- */
 .dw-call {
   position: absolute; inset: 0; display: grid; grid-template-rows: 46px minmax(0, 1fr) 72px;
   background: radial-gradient(ellipse at 70% 0%, #1c2a25, transparent 60%), var(--dw-night);
   color: var(--dw-text); font: 500 13px/1.4 "Segoe UI", system-ui, -apple-system, sans-serif; user-select: none;
-  transition: filter .7s var(--dw-ease), transform .7s var(--dw-ease);
 }
-/* While live, the call softens behind the app so the see-through window reads clearly. */
-.dw-stage.is-live .dw-call { filter: blur(5px) brightness(.8) saturate(.9); transform: scale(1.015); }
-.dw-call-top { display: flex; align-items: center; justify-content: flex-end; gap: 9px; padding: 0 22px; color: var(--dw-muted); }
+.dw-call-top { display: flex; align-items: center; justify-content: center; gap: 9px; padding: 0 22px; color: var(--dw-muted); }
 .dw-call-rec { width: 8px; height: 8px; border-radius: 50%; background: #ef4b3f; box-shadow: 0 0 0 3px rgb(239 75 63 / .2); }
-.dw-call-tiles { position: relative; display: grid; padding: 0 12px; min-height: 0; }
-.dw-tile { position: relative; margin: 0; border-radius: 14px; overflow: hidden; background: var(--dw-tile); }
-.dw-tile img { object-fit: cover; }
-.dw-tile::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 3px transparent; transition: box-shadow .25s ease; }
-.dw-tile.is-speaking::after { box-shadow: inset 0 0 0 3px var(--dw-speak); }
-.dw-tile-you { position: absolute; right: 26px; bottom: 14px; z-index: 1; width: 240px; height: 150px; box-shadow: 0 12px 28px rgb(0 0 0 / .5); }
-.dw-stage.is-compact .dw-tile-you { width: 200px; height: 140px; }
-.dw-tile figcaption {
-  position: absolute; left: 12px; bottom: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;
+.dw-stage.is-compact .dw-call-top { visibility: hidden; }
+.dw-call-stage { position: relative; margin: 0 12px; min-height: 0; border-radius: 14px; overflow: hidden; background: var(--dw-tile); }
+.dw-call-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* The phone layout crops the wide clip to the interviewer's face; the self-view corner falls outside it. */
+.dw-stage.is-compact .dw-call-video { object-position: 58% 50%; }
+.dw-call-stage::after, .dw-self::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  box-shadow: inset 0 0 0 3px transparent; transition: box-shadow .25s ease;
+}
+.dw-call-stage.is-speaking::after, .dw-self.is-speaking::after { box-shadow: inset 0 0 0 3px var(--dw-speak); }
+/* Frames the candidate's self-view, which is part of the clip (top-left, 24.7% × 34.9% of the frame). */
+.dw-self { position: absolute; left: 2.4%; top: 3.9%; width: 24.7%; height: 34.9%; border-radius: 18px; }
+.dw-stage.is-compact .dw-self { display: none; }
+.dw-name {
+  position: absolute; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;
   border-radius: 8px; background: rgb(0 0 0 / .55); color: #fff; font-size: 12.5px; font-weight: 600;
 }
-.dw-tile-you figcaption { left: 8px; bottom: 8px; }
+.dw-self .dw-name { left: 8px; bottom: 8px; }
+/* Raised clear of the "Invisible on screen share" note on the frame's bottom edge. */
+.dw-name-them { left: 14px; bottom: 36px; }
+.dw-stage.is-compact .dw-name-them { font-size: 18px; padding: 7px 13px; border-radius: 11px; }
 .dw-call-controls { display: flex; align-items: center; justify-content: center; gap: 12px; }
 .dw-call-controls span { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: rgb(255 255 255 / .1); color: var(--dw-text); }
 .dw-call-controls .is-leave { width: 62px; border-radius: 22px; background: var(--dw-leave); color: #fff; }
 
-/* ---------- The app window, centred on the call ---------- */
+/* ---------- The app windows, right of the comparison line ---------- */
+/* The interviewer's side of the line never shows the app: it is hidden from screen share. */
+.dw-yours { position: absolute; inset: 0; z-index: 2; pointer-events: none; clip-path: inset(0 0 0 var(--dw-split, 0%)); }
+.dw-split[data-edge="interviewer"] .dw-yours { visibility: hidden; }
+.dw-window, .dw-reopen { pointer-events: auto; }
 .dw-window { position: absolute; z-index: 2; }
 /* The app's card window is 460px including its transparent frame padding. */
 .dw-card { width: 436px; }
-.dw-window-card { left: 50%; top: 62%; translate: -50% -50%; }
+/* Centred on your side of the line where it rests (WIDE 33%, COMPACT 0%). */
+.dw-window-card { left: 66.5%; top: 58%; translate: -50% -50%; }
+.dw-stage.is-compact .dw-window-card { left: 50%; top: 55%; }
 .dw-window-card .iwd-card { animation: dw-open .5s var(--dw-ease) both; }
 @keyframes dw-open { from { opacity: 0; transform: translateY(14px) scale(.96); } }
 /* The live window's panels arrive one after another. */
@@ -62,6 +74,8 @@
 .dw-window-live .iwd-answer { backdrop-filter: blur(6px) saturate(1.1); }
 /* The phone layout's window is narrower than the app allows; the wordmark goes so the toolbar fits. */
 .dw-stage.is-compact .iwd-toolbar-brand > span:last-child { display: none; }
+/* The one-line caption (the transcript, as the app shows it while the panel is closed) stays legible scaled down. */
+.dw-stage.is-compact .iwd-caption { font-size: 17px; }
 
 /* Invite the first click on Start session; the autoplay pointer "presses" it. */
 .dw-window .iwd-choice:not(.iwd-choice-dark):not(:disabled) { animation: dw-invite 2.2s ease-in-out infinite; }
@@ -86,12 +100,109 @@
 @keyframes dw-ripple { from { opacity: .9; transform: scale(.3); } to { opacity: 0; transform: scale(1.4); } }
 
 .dw-reopen {
-  position: absolute; top: 24px; left: 50%; translate: -50% 0; z-index: 2; display: inline-flex; align-items: center; gap: 9px; height: 46px; padding: 0 18px 0 14px;
+  position: absolute; top: 64px; left: 66.5%; translate: -50% 0; z-index: 2; display: inline-flex; align-items: center; gap: 9px; height: 46px; padding: 0 18px 0 14px;
   border: 1px solid rgb(255 255 255 / .12); border-radius: 999px; background: #15675b; color: #fff; font: 650 15px/1 "Segoe UI", system-ui, sans-serif;
   box-shadow: 0 14px 30px -12px rgb(0 0 0 / .6); cursor: pointer;
 }
 .dw-reopen:hover { background: #0f2a22; }
 .dw-reopen:focus-visible { outline: 2px solid var(--dw-speak); outline-offset: 3px; }
+.dw-stage.is-compact .dw-reopen { left: 50%; top: 60px; }
+
+/* ---------- The comparison line (stage pixels, not scaled with the canvas) ---------- */
+.dw-split { position: absolute; inset: 0; }
+.dw-side { position: absolute; inset: 0; z-index: 4; pointer-events: none; font: 600 11px/1 "Segoe UI", system-ui, -apple-system, sans-serif; }
+.dw-side-them { clip-path: inset(0 calc(100% - var(--dw-split)) 0 0); }
+.dw-side-you { clip-path: inset(0 0 0 var(--dw-split)); }
+.dw-side-label {
+  position: absolute; top: 9px; display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 11px;
+  border-radius: 999px; letter-spacing: .09em; text-transform: uppercase; white-space: nowrap;
+  transition: opacity .25s ease;
+}
+.dw-side-them .dw-side-label { left: 12px; background: rgb(255 255 255 / .9); color: #23332c; }
+.dw-side-you .dw-side-label { right: 12px; background: #15675b; color: #fff; box-shadow: 0 0 0 1px rgb(143 224 189 / .35); }
+.dw-side-you .dw-side-label svg { color: var(--dw-speak); }
+.dw-side-label.is-hidden { opacity: 0; }
+.dw-stage.is-compact .dw-side-label { top: 3px; height: 19px; padding: 0 8px; gap: 5px; font-size: 9px; letter-spacing: .07em; }
+.dw-stage.is-compact .dw-side-label svg { width: 11px; height: 11px; }
+.dw-stage.is-compact .dw-side-them .dw-side-label { left: 6px; }
+.dw-stage.is-compact .dw-side-you .dw-side-label { right: 6px; }
+
+/* ---------- Feature notes on the call frame's bottom edge (frame-badges.tsx, canvas pixels) ----------
+   The edge is the canvas height less the 72px control bar: WIDE 696 of 768, COMPACT 788 of 860. Each note
+   sits on its own side of the line, clipped like the windows. A label slides out of its icon along the
+   edge, never over the call or the answer: share and answers open to the right, private (by the stage's
+   right edge) to the left. Centred with negative margins: the CSS minifier drops a `translate` that shares
+   a rule with `transform`. */
+.dw-badges { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.dw-badges-them { clip-path: inset(0 calc(100% - var(--dw-split, 0%)) 0 0); }
+.dw-badges-you { clip-path: inset(0 0 0 var(--dw-split, 0%)); }
+.dw-split[data-edge="interviewer"] .dw-badges-you { visibility: hidden; }
+.dw-badge {
+  --size: 52px; --ring: rgb(143 224 189 / .5); --open-delay: .15s;
+  position: absolute; top: 696px; width: var(--size); height: var(--size); margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2);
+  font: 700 15px/1 "Segoe UI", system-ui, -apple-system, sans-serif; letter-spacing: .01em;
+}
+.dw-badge-share { --ring: rgb(255 255 255 / .6); --open-delay: .5s; left: 44px; }
+.dw-badge-answers { left: 744px; }
+.dw-badge-private { --open-delay: 1.1s; left: 1136px; }
+/* The dark ring notches each piece into the frame's edge; the thin one outside it lights the cut. */
+.dw-badge-icon {
+  position: relative; z-index: 1; display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%;
+  background: linear-gradient(150deg, #c6f6df, #6cd0a4); color: #0b3a2c;
+  box-shadow: 0 0 0 5px var(--dw-night), 0 0 0 6.5px var(--ring), 0 16px 28px -10px rgb(0 0 0 / .85), inset 0 1px 0 rgb(255 255 255 / .7);
+  animation: dw-badge-in .7s cubic-bezier(.34, 1.56, .64, 1) both;
+}
+.dw-badge-share .dw-badge-icon { background: linear-gradient(150deg, #fff, #d6e2dc); color: #1d2b25; }
+.dw-badge-icon svg { width: 46%; height: 46%; stroke-width: 2.3; }
+.dw-badge-text {
+  position: absolute; top: 50%; left: 50%; display: flex; align-items: center; height: 40px; margin-top: -20px;
+  padding: 0 18px 0 calc(var(--size) / 2 + 12px); border-radius: 999px; white-space: nowrap;
+  background: linear-gradient(150deg, #e6fbf0, #92e2bf); color: #0b3a2c;
+  box-shadow: 0 0 0 5px var(--dw-night), 0 0 0 6.5px var(--ring), 0 16px 28px -12px rgb(0 0 0 / .8);
+  clip-path: inset(-8px 100% -8px -8px round 999px);
+}
+.dw-badge-share .dw-badge-text { background: linear-gradient(150deg, #fff, #dde8e2); color: #1d2b25; }
+.dw-badge-private .dw-badge-text { left: auto; right: 50%; padding: 0 calc(var(--size) / 2 + 12px) 0 18px; clip-path: inset(-8px -8px -8px 100% round 999px); }
+.dw-badge.is-open .dw-badge-text { animation: dw-badge-open .7s var(--dw-ease) var(--open-delay) both; }
+.dw-badge-private.is-open .dw-badge-text { animation-name: dw-badge-open-left; }
+/* Each new answer remounts "Instant answers": its icon pops, a ring ripples out, and the label slides out again. */
+.dw-badge-pulse {
+  position: absolute; inset: -9px; border-radius: 50%; border: 2px solid var(--dw-speak); pointer-events: none;
+  opacity: 0; animation: dw-badge-ping 1.3s ease-out .2s 3;
+}
+@keyframes dw-badge-in { from { opacity: 0; transform: scale(.35); } }
+@keyframes dw-badge-open { from { clip-path: inset(-8px 100% -8px -8px round 999px); } to { clip-path: inset(-8px round 999px); } }
+@keyframes dw-badge-open-left { from { clip-path: inset(-8px -8px -8px 100% round 999px); } to { clip-path: inset(-8px round 999px); } }
+@keyframes dw-badge-ping { 0% { opacity: .95; transform: scale(1); } 70%, 100% { opacity: 0; transform: scale(1.7); } }
+/* On a phone the edge beside the controls is too short for labels, and the name tag fills the bottom-left:
+   the icons sit right of the controls and the labels rise above them, stacked. Share takes the answers
+   spot, so as the line crosses it, one turns into the other. */
+.dw-stage.is-compact .dw-badge { --size: 38px; top: 788px; font-size: 18px; }
+.dw-stage.is-compact .dw-badge-share, .dw-stage.is-compact .dw-badge-answers { left: 486px; }
+.dw-stage.is-compact .dw-badge-private { left: 584px; }
+.dw-stage.is-compact .dw-badge-text { top: auto; right: -8px; bottom: calc(100% + 14px); left: auto; margin: 0; padding: 0 16px; clip-path: none; opacity: 0; }
+.dw-stage.is-compact .dw-badge-private .dw-badge-text { bottom: calc(100% + 64px); }
+.dw-stage.is-compact .dw-badge.is-open .dw-badge-text { animation-name: dw-badge-rise; }
+@keyframes dw-badge-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+.dw-split-rule {
+  position: absolute; top: 0; bottom: 0; left: var(--dw-split); z-index: 5; width: 2px; translate: -50% 0; pointer-events: none;
+  background: #fff; box-shadow: 0 0 0 1px rgb(13 20 18 / .25), 0 0 14px rgb(143 224 189 / .55);
+}
+/* The grab strip and knob follow the line, but stay on the stage when the line is parked at an edge. */
+.dw-split-handle {
+  position: absolute; top: 0; bottom: 0; left: clamp(22px, var(--dw-split), calc(100% - 22px)); z-index: 5; width: 36px; translate: -50% 0;
+  cursor: ew-resize; touch-action: pan-y; user-select: none;
+}
+.dw-split-knob {
+  position: absolute; top: 50%; left: 50%; translate: -50% -50%; display: grid; place-items: center; width: 42px; height: 42px;
+  border-radius: 50%; background: #fff; color: #15675b; box-shadow: 0 8px 22px -6px rgb(0 0 0 / .55), 0 0 0 4px rgb(255 255 255 / .28);
+  transition: transform .15s var(--dw-ease), box-shadow .15s ease;
+}
+.dw-split-handle:hover .dw-split-knob, .dw-split-handle:active .dw-split-knob { transform: scale(1.08); }
+.dw-split-knob:focus-visible { outline: none; box-shadow: 0 8px 22px -6px rgb(0 0 0 / .55), 0 0 0 4px var(--dw-speak); }
+/* Below the answer card, so the knob never covers what you are reading. */
+.dw-stage.is-compact .dw-split-knob { top: 75%; width: 38px; height: 38px; }
 
 /* ---------- Under the stage ---------- */
 .dw-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; padding: 0 4px; font-size: 11px; color: var(--dw-bar-ink); }
@@ -104,6 +215,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .dw-pointer { display: none; }
-  .dw-window .iwd-choice, .dw-window-card .iwd-card, .dw-window-live .iwd-overlay > * { animation: none !important; }
-  .dw-call, .dw-tile::after { transition: none; }
+  .dw-window .iwd-choice, .dw-window-card .iwd-card, .dw-window-live .iwd-overlay > *, .dw-badge-icon, .dw-badge-text { animation: none !important; }
+  .dw-call-stage::after, .dw-self::after, .dw-side-label, .dw-split-knob { transition: none; }
+  .dw-badge-pulse { display: none; }
+  .dw-badge.is-open .dw-badge-text { clip-path: inset(-8px round 999px); opacity: 1; }
+  .dw-stage.is-compact .dw-badge.is-open .dw-badge-text { clip-path: none; }
 }

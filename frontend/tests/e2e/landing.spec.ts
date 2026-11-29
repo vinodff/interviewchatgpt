@@ -6,6 +6,7 @@ test('landing adapts to screen sizes and opens the workspace', async ({ page }) 
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
+    await expect(page.locator('.hhi-eyebrow')).toContainText('#1 AI for Interviews');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Crack every interview.');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.getByText('Can I use it on my phone?', { exact: true }).click();
@@ -51,11 +52,16 @@ test('homepage desktop preview starts on its own: transcript, then a streamed an
   await demo.scrollIntoViewIfNeeded();
   await expect(demo.getByText('Sample session: no microphone, nothing recorded.', { exact: false })).toBeVisible();
   // No clicks: the window opens, the session starts, and the interviewer's first question is answered.
-  const transcript = demo.getByRole('region', { name: 'Conversation transcript' });
-  await expect(transcript.getByText('Hi! Thanks for joining us today.')).toBeVisible();
+  // As in the app, the transcript panel stays closed: the caption shows the line being said.
+  await expect(demo.locator('.iwd-caption')).toContainText("Let's start simple.");
+  await expect(demo.getByRole('region', { name: 'Conversation transcript' })).toHaveCount(0);
   const answers = demo.getByRole('region', { name: 'Suggested answers' });
   await expect(answers.getByRole('heading', { name: 'Tell me about yourself.' })).toBeVisible();
   await expect(answers.getByText("I'm looking for a team where I can own features end to end.", { exact: false })).toBeVisible();
+  // The feature notes on the call's frame slide out on their own once the answer is in.
+  await expect(demo.locator('.dw-badge-answers')).toHaveClass(/is-open/);
+  await expect(demo.locator('.dw-badge-private')).toHaveClass(/is-open/);
+  await expect(demo.locator('.dw-badge-private')).toContainText('Only you can see it');
   await demo.getByRole('button', { name: 'End session' }).click();
   await demo.getByRole('button', { name: 'Click again to end the session' }).click();
   await expect(demo.getByText(/Preview ended · \d+ answers?\./)).toBeVisible();
@@ -80,6 +86,39 @@ test('homepage desktop preview restarts with fresh controls and leaves page keys
   await expect(demo.getByRole('menuitemcheckbox', { name: /^Glance: Off/ })).toBeVisible();
 });
 
+test('homepage desktop preview compares the interviewer view with yours', async ({ page }) => {
+  await page.goto('/');
+  const demo = await takeOverPreview(page);
+  const start = demo.getByRole('button', { name: /Start session/ });
+  await expect(start).toBeVisible();
+  const line = demo.getByRole('slider', { name: 'Compare what the interviewer sees with what you see' });
+  await expect(line).toHaveAttribute('aria-valuenow', '33');
+
+  // Keys move the line; at the far right the whole preview is the interviewer's view, without the app.
+  const box = await start.boundingBox();
+  if (!box) throw new Error('Start session has no box');
+  await line.focus();
+  await page.keyboard.press('End');
+  await expect(line).toHaveAttribute('aria-valuenow', '100');
+  const hitsApp = (x: number, y: number) => page.evaluate(([px, py]) => Boolean(document.elementFromPoint(px, py)?.closest('.dw-yours')), [x, y]);
+  expect(await hitsApp(box.x + box.width / 2, box.y + box.height / 2)).toBe(false);
+  await expect(start).toBeHidden(); // Out of sight is also out of the tab order.
+  await page.keyboard.press('ArrowLeft');
+  await expect(line).toHaveAttribute('aria-valuenow', '95');
+  await expect(start).toBeVisible();
+
+  // Dragging the line back reveals the window again.
+  const stage = await demo.locator('.dw-stage').boundingBox();
+  const knob = await line.boundingBox();
+  if (!stage || !knob) throw new Error('Preview not laid out');
+  await page.mouse.move(knob.x + knob.width / 2, knob.y + knob.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(stage.x + stage.width * 0.2, knob.y + knob.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect(line).toHaveAttribute('aria-valuenow', '20');
+  expect(await hitsApp(box.x + box.width / 2, box.y + box.height / 2)).toBe(true);
+});
+
 test('homepage desktop preview answers a typed question with reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
@@ -91,4 +130,42 @@ test('homepage desktop preview answers a typed question with reduced motion', as
   const answers = demo.getByRole('region', { name: 'Suggested answers' });
   await expect(answers.getByRole('heading', { name: "What's your biggest weakness?" })).toBeVisible();
   await expect(answers.getByText('Honestly, I used to say yes to too many things at once.', { exact: false })).toBeVisible();
+});
+
+test('homepage preview switches to the phone: a spoken answer, then code, beside the call', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/');
+  const preview = page.locator('#product-preview');
+  await preview.scrollIntoViewIfNeeded();
+  const desktop = preview.getByRole('tab', { name: 'Desktop' });
+  const mobile = preview.getByRole('tab', { name: 'Mobile' });
+  await expect(desktop).toHaveAttribute('aria-selected', 'true');
+
+  // Arrow keys move between the two tabs, as in any tab list.
+  await desktop.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(mobile).toHaveAttribute('aria-selected', 'true');
+  await expect(mobile).toBeFocused();
+  await expect(preview.locator('.dw-split')).toHaveCount(0);
+
+  // The phone starts its session on its own and answers the interviewer as on a real phone.
+  const answer = preview.getByRole('region', { name: 'Suggested answer' });
+  await expect(preview.getByRole('region', { name: 'The question in focus' })).toContainText('What is Python?', { timeout: 30000 });
+  await expect(answer).toContainText('Python is a high-level, general-purpose programming language', { timeout: 15000 });
+  await expect(preview.getByText(/ms \(Instant\)/)).toBeVisible();
+  await expect(preview.getByRole('log', { name: 'Live conversation transcript' })).toContainText('What is Python, and why use it?');
+  // The next question is a coding one: the answer arrives as a Python code block, and the answer area opens up for it.
+  await expect(answer.locator('.answer-code[data-language="python"]')).toContainText('def reverse_string(text):', { timeout: 30000 });
+  await expect(preview.getByRole('separator', { name: 'Resize answer area' })).toHaveAttribute('aria-valuenow', '60');
+
+  // Keep answer holds the answer while the conversation moves on; End stops the session.
+  await answer.getByRole('button', { name: /Keep answer/ }).click();
+  await expect(answer.getByRole('button', { name: /Locked \(Reading\)/ })).toHaveAttribute('aria-pressed', 'true');
+  await preview.getByRole('button', { name: 'End interview' }).click();
+  await expect(preview.getByRole('button', { name: 'Start interview' })).toBeVisible();
+
+  await desktop.click();
+  await expect(preview.locator('.dw-split')).toHaveCount(1);
+  expect(errors).toEqual([]);
 });
