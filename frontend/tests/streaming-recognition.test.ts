@@ -7,6 +7,7 @@ vi.mock("../lib/capture", () => ({ AudioCapture: class {
   stop = mocks.stop;
 } }));
 import { StreamingRecognition } from "../lib/streaming-recognition";
+import { ApiError } from "../lib/api";
 class Socket {
   static OPEN = 1; static instances: Socket[] = [];
   readyState = 1; bufferedAmount = 0; binaryType = "";
@@ -77,6 +78,14 @@ describe("continuous streaming recognition", () => {
     socket.onclose?.({ code: 1011, reason: "Your prepayment credits are depleted. Please go to AI Studio to manage your project and billing." });
     expect(recognition.onerror).toHaveBeenCalledWith(expect.objectContaining({ detail: expect.stringContaining("problem on our side") }));
     expect(recognition.onerror).not.toHaveBeenCalledWith(expect.objectContaining({ detail: expect.stringContaining("Enhanced microphone") }));
+  });
+  it.each([
+    [503, "problem on our side"], // the server or its provider account cannot serve anyone; no microphone mode helps
+    [502, "Select Enhanced microphone"], // only the streaming token failed
+  ])("explains a %i speech-ticket failure", async (status, detail) => {
+    mocks.api.mockRejectedValue(new ApiError("ignored", status));
+    const recognition = new StreamingRecognition(vi.fn(), vi.fn()); recognition.onerror = vi.fn(); recognition.start(); await vi.advanceTimersByTimeAsync(0);
+    expect(recognition.onerror).toHaveBeenCalledWith(expect.objectContaining({ detail: expect.stringContaining(detail) })); expect(Socket.instances).toHaveLength(0);
   });
   it("drains a startup backlog without overtaking packets or overflowing the socket", async () => {
     const recognition = new StreamingRecognition(vi.fn(), vi.fn()); recognition.onerror = vi.fn(); recognition.start();

@@ -1,7 +1,7 @@
-import { api, post } from "./api";
+import { api, ApiError, post } from "./api";
 import { AudioCapture } from "./capture";
 import { packetSamples, signalLevel } from "./quiet-audio";
-import { speechCloseMessage, streamingSpeechSetup, type StreamingSpeechTicket } from "./streaming-speech-config";
+import { SPEECH_SERVICE_UNAVAILABLE, speechCloseMessage, streamingSpeechSetup, type StreamingSpeechTicket } from "./streaming-speech-config";
 import type { MicrophoneLevel } from "./enhanced-recognition";
 import type { CaptureFactory, PacketCapture } from "./desktop-audio";
 
@@ -107,7 +107,11 @@ export class StreamingRecognition {
         // Its close reason tells an account problem (e.g. depleted credits) apart from a dropped connection.
         this.fail(speechCloseMessage(event?.reason));
       };
-    } catch { if (!this.stopped) this.fail("Streaming recognition is unavailable. Select Enhanced microphone and restart."); }
+    } catch (error) {
+      if (this.stopped) return;
+      // 503: the server or its provider account cannot serve anyone, so switching microphone mode would not help.
+      this.fail(error instanceof ApiError && error.status === 503 ? SPEECH_SERVICE_UNAVAILABLE : "Streaming recognition is unavailable. Select Enhanced microphone and restart.");
+    }
   }
 
   private current(ws: WebSocket): boolean { return !this.stopped && this.socket === ws; }

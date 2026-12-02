@@ -5,6 +5,7 @@ import { isBrowserWorkspace } from "@/lib/workspace-mode";
 import { sanitizeInterviewContext } from "@/lib/interview-memory";
 import { transcribeMicrophone, validMicrophoneWav } from "@/lib/server-transcription";
 import { createSpeechTicket } from "@/lib/server-streaming-speech";
+import { SPEECH_SERVICE_UNAVAILABLE } from "@/lib/streaming-speech-config";
 import {
   chunkText,
   clearSessionCookie,
@@ -525,7 +526,9 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
   if (path === "live/speech-ticket") {
     if (Object.keys(body).length) return json({ detail: "Speech configuration is managed by the server." }, 400);
     const ticket = await createSpeechTicket(request.signal);
-    return ticket ? json(ticket) : json({ detail: "Streaming recognition is unavailable. Select Enhanced microphone and restart." }, 503);
+    // 503 means no microphone mode can work (like a missing key above); 502 means only the token failed.
+    if (ticket === "refused") return json({ detail: SPEECH_SERVICE_UNAVAILABLE }, 503);
+    return ticket ? json(ticket) : json({ detail: "Streaming recognition is unavailable. Select Enhanced microphone and restart." }, 502);
   }
 
   if (path === "live/analyze") {
