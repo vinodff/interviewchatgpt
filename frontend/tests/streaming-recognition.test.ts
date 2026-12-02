@@ -10,7 +10,7 @@ import { StreamingRecognition } from "../lib/streaming-recognition";
 class Socket {
   static OPEN = 1; static instances: Socket[] = [];
   readyState = 1; bufferedAmount = 0; binaryType = "";
-  onopen: (() => void) | null = null; onclose: (() => void) | null = null; onerror: (() => void) | null = null;
+  onopen: (() => void) | null = null; onclose: ((event?: { code: number; reason: string }) => void) | null = null; onerror: (() => void) | null = null;
   onmessage: ((event: { data: unknown }) => void) | null = null;
   send = vi.fn(); close = vi.fn();
   constructor(public url: string) { Socket.instances.push(this); }
@@ -71,6 +71,12 @@ describe("continuous streaming recognition", () => {
   it("does not replay unacknowledged words on a broken connection", async () => {
     const { recognition, socket } = await connected(); mocks.packet?.(frame(30)); socket.onclose?.();
     expect(recognition.onerror).toHaveBeenCalledWith(expect.objectContaining({ detail: expect.stringContaining("repeat the last question") })); expect(mocks.stop).toHaveBeenCalledOnce();
+  });
+  it("says the service is down, not the microphone, when the provider refuses the account", async () => {
+    const { recognition, socket } = await connected();
+    socket.onclose?.({ code: 1011, reason: "Your prepayment credits are depleted. Please go to AI Studio to manage your project and billing." });
+    expect(recognition.onerror).toHaveBeenCalledWith(expect.objectContaining({ detail: expect.stringContaining("problem on our side") }));
+    expect(recognition.onerror).not.toHaveBeenCalledWith(expect.objectContaining({ detail: expect.stringContaining("Enhanced microphone") }));
   });
   it("drains a startup backlog without overtaking packets or overflowing the socket", async () => {
     const recognition = new StreamingRecognition(vi.fn(), vi.fn()); recognition.onerror = vi.fn(); recognition.start();

@@ -1,7 +1,7 @@
 import { api, post } from "./api";
 import { AudioCapture } from "./capture";
 import { packetSamples, signalLevel } from "./quiet-audio";
-import { streamingSpeechSetup, type StreamingSpeechTicket } from "./streaming-speech-config";
+import { speechCloseMessage, streamingSpeechSetup, type StreamingSpeechTicket } from "./streaming-speech-config";
 import type { MicrophoneLevel } from "./enhanced-recognition";
 import type { CaptureFactory, PacketCapture } from "./desktop-audio";
 
@@ -99,12 +99,13 @@ export class StreamingRecognition {
       ws.onopen = () => { if (this.current(ws)) { try { ws.send(JSON.stringify({ setup: streamingSpeechSetup() })); } catch { this.fail("Streaming speech setup failed. Restart the session."); } } };
       ws.onmessage = event => { if (this.current(ws)) this.receive(event.data); };
       ws.onerror = () => { /* onclose owns the bounded reconnect and error message. */ };
-      ws.onclose = () => {
+      ws.onclose = (event?: CloseEvent) => {
         if (!this.current(ws)) return;
         this.releaseSocket();
         // The provider has no per-packet acknowledgement. A broken socket
         // cannot safely replay speech or prove the last words were received.
-        this.fail("Streaming recognition was interrupted. Please restart and repeat the last question, or select Enhanced microphone.");
+        // Its close reason tells an account problem (e.g. depleted credits) apart from a dropped connection.
+        this.fail(speechCloseMessage(event?.reason));
       };
     } catch { if (!this.stopped) this.fail("Streaming recognition is unavailable. Select Enhanced microphone and restart."); }
   }
