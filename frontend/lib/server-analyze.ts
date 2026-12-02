@@ -1,5 +1,11 @@
 import { previewInterviewJson, readGeminiStream, type AnswerPreview } from "./answer-stream";
+import { modelAttempts, modelChain, recordModelResult, thinkingFor } from "./gemini-models";
 import type { InterviewContext } from "./interview-memory";
+
+/** All models together must finish inside the route's 30s limit. */
+const ANALYZE_BUDGET_MS = 27_000;
+const ANALYZE_ATTEMPT_MS = 25_000;
+const ANALYZE_FIRST_TOKEN_MS = 10_000;
 
 /** Screenshots the desktop app may send. Anything else is rejected before it reaches the provider. */
 export const SCREEN_IMAGE_TYPES = ["image/jpeg", "image/png"] as const;
@@ -50,12 +56,15 @@ export async function analyzeScreenWithGemini(
   const language = typeof preferences.language === "string" ? preferences.language.slice(0, 40) : "English";
   const role = typeof preferences.role === "string" ? preferences.role.slice(0, 120) : "";
   const prompt = JSON.stringify({ preferences: { language, ...(role ? { role } : {}) }, ...(context ? { recent_topics: context.earlier_topics.slice(-4).map(topic => topic.question.slice(0, 160)) } : {}) });
-  const models = [...new Set([process.env.GEMINI_VISION_MODEL || "gemini-3.8-flash", "gemini-3.6-flash"])].slice(0, 2);
-  for (const model of models) {
+  const models = modelChain([process.env.GEMINI_VISION_MODEL || "gemini-3.8-flash", "gemini-3.6-flash"]);
+  const deadline = Date.now() + ANALYZE_BUDGET_MS;
+  for (const { model, timeoutMs: attemptMs } of modelAttempts(models, ANALYZE_ATTEMPT_MS, deadline)) {
     if (signal.aborted) return null;
     const timeout = new AbortController();
-    const timer = setTimeout(() => timeout.abort(), 25000);
-    let emitted = false;
+    let emitted = false; let started = false; let hung = false;
+    const timer = setTimeout(() => { hung = attemptMs === ANALYZE_ATTEMPT_MS; timeout.abort(); }, attemptMs);
+    // A model that has not started streaming by now is hanging; leave it time to think, and the fallbacks time to answer.
+    const firstTokenTimer = setTimeout(() => { if (!started) { hung = true; timeout.abort(); } }, ANALYZE_FIRST_TOKEN_MS);
     try {
       const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`, {
         method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
@@ -66,12 +75,14 @@ export async function analyzeScreenWithGemini(
           generationConfig: {
             responseMimeType: "application/json", maxOutputTokens: 2048, temperature: 0.2,
             responseSchema: { type: "OBJECT", propertyOrdering: ["requests_answer", "question", "answer"], properties: { requests_answer: { type: "BOOLEAN" }, question: { type: "STRING" }, answer: { type: "STRING" } }, required: ["requests_answer", "question", "answer"] },
-            ...(/^gemini-3\.8/.test(model) ? { thinkingConfig: { thinkingLevel: "low" } } : { thinkingConfig: { thinkingLevel: "minimal" } }),
+            ...thinkingFor(model),
           },
         }),
       });
-      if (!response.ok) { await response.body?.cancel(); continue; }
+      const verdict = recordModelResult("analyze", model, response.status);
+      if (!response.ok) { await response.body?.cancel().catch(() => undefined); if (verdict === "stop") return null; continue; }
       const streamed = await readGeminiStream(response, raw => {
+        started = true; clearTimeout(firstTokenTimer);
         const preview = previewInterviewJson(raw);
         if (preview?.question && preview.answer) { emitted = true; onPartial(preview); }
       });
@@ -84,8 +95,9 @@ export async function analyzeScreenWithGemini(
       return { question: result.question.trim().slice(0, 4000), answer: result.answer.trim() };
     } catch {
       if (emitted || signal.aborted) return null;
+      if (hung) recordModelResult("analyze", model, "timeout");
       // Try the fallback model within the request's budget.
-    } finally { clearTimeout(timer); }
+    } finally { clearTimeout(timer); clearTimeout(firstTokenTimer); }
   }
   return null;
 }

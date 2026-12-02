@@ -3,6 +3,7 @@ import { NextRequest } from "next/server";
 import { GET, POST } from "../app/api/[...path]/route";
 import { generateAnswerWithGemini } from "../lib/server-answer";
 import { InterviewMemory } from "../lib/interview-memory";
+import { resetModelHealth } from "../lib/gemini-models";
 
 const fetchMock = vi.fn<typeof fetch>();
 const request = (path: string, body?: unknown, extra: Record<string, string> = {}) => new NextRequest(`https://workspace.test/api/${path}`, {
@@ -11,7 +12,9 @@ const request = (path: string, body?: unknown, extra: Record<string, string> = {
 });
 const params = (path: string) => ({ params: Promise.resolve({ path: path.split("/") }) });
 const reply = (value: Record<string, unknown>) => Response.json({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify(value) }] } }] });
-beforeEach(() => { vi.clearAllMocks(); vi.stubGlobal("fetch", fetchMock); vi.stubEnv("NEXT_PUBLIC_WORKSPACE_MODE", "browser"); vi.stubEnv("GEMINI_API_KEY", "test-only-placeholder"); });
+const sse = (value: Record<string, unknown>) => new Response(`data: ${JSON.stringify({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify(value) }] } }] })}\n\n`, { headers: { "Content-Type": "text/event-stream" } });
+const models = () => fetchMock.mock.calls.map(call => String(call[0]).match(/models\/([^:]+)/)?.[1]);
+beforeEach(() => { resetModelHealth(); vi.clearAllMocks(); vi.stubGlobal("fetch", fetchMock); vi.stubEnv("NEXT_PUBLIC_WORKSPACE_MODE", "browser"); vi.stubEnv("GEMINI_API_KEY", "test-only-placeholder"); });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 describe("standalone answer boundary", () => {
@@ -114,6 +117,55 @@ describe("standalone answer boundary", () => {
     expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body)).generationConfig.thinkingConfig.thinkingLevel).toBe("minimal");
     expect(String(fetchMock.mock.calls[1][0])).toContain("gemini-3.8-flash");
     expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body)).generationConfig.thinkingConfig.thinkingLevel).toBe("low");
+  });
+  it("answers with a lite model while both flash models report high demand", async () => {
+    fetchMock.mockResolvedValueOnce(new Response("busy", { status: 503 })).mockResolvedValueOnce(new Response("busy", { status: 503 }))
+      .mockResolvedValueOnce(sse({ requests_answer: true, speaker_role: "unknown", question: "What is Python?", answer: "Python is a high-level programming language." }));
+    const response = await POST(request("live/answer", { question: "What is Python?", stream: true }), params("live/answer"));
+    const events = (await response.text()).trim().split("\n").map(line => JSON.parse(line));
+    expect(events.at(-1)).toMatchObject({ type: "complete", answer: "Python is a high-level programming language." });
+    expect(models()).toEqual(["gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.1-flash-lite"]);
+  });
+  it("asks the model that answered first on the next question instead of waiting on the refused one", async () => {
+    const answer = { requests_answer: true, speaker_role: "unknown", question: "What is Python?", answer: "Python is a high-level programming language." };
+    fetchMock.mockResolvedValueOnce(new Response("busy", { status: 503 })).mockResolvedValueOnce(reply(answer)).mockResolvedValueOnce(reply(answer));
+    await generateAnswerWithGemini("What is Python?");
+    await generateAnswerWithGemini("What is Python?");
+    expect(models()).toEqual(["gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.8-flash"]);
+  });
+  it("retries the models once more when every model refused quickly", async () => {
+    fetchMock.mockResolvedValueOnce(new Response("busy", { status: 503 })).mockResolvedValueOnce(new Response("busy", { status: 503 }))
+      .mockResolvedValueOnce(new Response("busy", { status: 503 })).mockResolvedValueOnce(new Response("busy", { status: 503 }))
+      .mockResolvedValueOnce(reply({ requests_answer: true, speaker_role: "unknown", question: "What is Python?", answer: "Python is a high-level programming language." }));
+    expect(await generateAnswerWithGemini("What is Python?")).toMatchObject({ requests_answer: true });
+    expect(models()).toEqual(["gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-3.6-flash"]);
+  });
+  it("moves past a hanging model and keeps every attempt inside the browser's wait", async () => {
+    vi.useFakeTimers();
+    try {
+      fetchMock.mockImplementation((_url, init) => new Promise((_, reject) => init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")))));
+      const pending = generateAnswerWithGemini("What is Python?");
+      await vi.advanceTimersByTimeAsync(22_000);
+      expect(await pending).toBeNull();
+      // 8s + 8s + the 6s left of the 22s budget; the fourth model would outlast the browser's 25s wait.
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      // The two full-length hangs demote their models; the budget-shortened third attempt is no evidence.
+      expect(models()).toEqual(["gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.1-flash-lite"]);
+      fetchMock.mockReset();
+      fetchMock.mockResolvedValueOnce(reply({ requests_answer: true, speaker_role: "unknown", question: "What is Python?", answer: "Python is a high-level programming language." }));
+      await generateAnswerWithGemini("What is Python?");
+      expect(models()[0]).toBe("gemini-3.1-flash-lite");
+    } finally { vi.useRealTimers(); fetchMock.mockReset(); }
+  });
+  it("stops at once when the provider refuses the account", async () => {
+    fetchMock.mockResolvedValueOnce(new Response("payment required", { status: 402 }));
+    expect(await generateAnswerWithGemini("What is Python?")).toBeNull();
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+  it("does not retry models that are out of quota", async () => {
+    fetchMock.mockResolvedValue(new Response("quota", { status: 429 }));
+    expect(await generateAnswerWithGemini("What is Python?")).toBeNull();
+    expect(models()).toEqual(["gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite"]);
   });
   it("passes exact earlier code through structured memory after recent history rolls over", async () => {
     const memory = new InterviewMemory();

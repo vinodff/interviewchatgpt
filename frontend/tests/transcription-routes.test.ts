@@ -4,12 +4,13 @@ import { POST } from "../app/api/[...path]/route";
 import { enhancedWav } from "../lib/quiet-audio";
 import { transcribeMicrophone } from "../lib/server-transcription";
 import { InterviewMemory } from "../lib/interview-memory";
+import { resetModelHealth } from "../lib/gemini-models";
 const fetchMock = vi.fn<typeof fetch>();
 const audio = enhancedWav(Int16Array.from({ length: 1600 }, (_, i) => Math.round(30 * Math.sin(i / 5)))).audio;
 const request = (body: unknown, origin = "https://workspace.test") => new NextRequest("https://workspace.test/api/live/transcribe", { method: "POST", headers: { "Content-Type": "application/json", "X-InterviewPilot": "1", Origin: origin }, body: JSON.stringify(body) });
 const params = { params: Promise.resolve({ path: ["live", "transcribe"] }) };
 const reply = (text: string) => Response.json({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({ text }) }] } }] });
-beforeEach(() => { vi.clearAllMocks(); vi.stubGlobal("fetch", fetchMock); vi.stubEnv("NEXT_PUBLIC_WORKSPACE_MODE", "browser"); vi.stubEnv("GEMINI_API_KEY", "test-only-placeholder"); });
+beforeEach(() => { resetModelHealth(); vi.clearAllMocks(); vi.stubGlobal("fetch", fetchMock); vi.stubEnv("NEXT_PUBLIC_WORKSPACE_MODE", "browser"); vi.stubEnv("GEMINI_API_KEY", "test-only-placeholder"); });
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 describe("bounded audio transcription boundary", () => {
   it.each([{}, { audio: 12 }, { audio: "invalid" }, { audio: "a".repeat(256068) }])("rejects malformed or oversized audio before provider access", async body => {
@@ -34,7 +35,12 @@ describe("bounded audio transcription boundary", () => {
   it("bounds provider failures without exposing diagnostics or inventing speech", async () => {
     fetchMock.mockResolvedValue(new Response("private provider diagnostic", { status: 503 }));
     const response = await POST(request({ audio }), params); expect(response.status).toBe(503);
-    expect(JSON.stringify(await response.json())).not.toContain("private provider"); expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(await response.json())).not.toContain("private provider"); expect(fetchMock).toHaveBeenCalledTimes(8);
+  });
+  it("transcribes with a lite model while the flash models report high demand", async () => {
+    fetchMock.mockResolvedValueOnce(new Response("busy", { status: 503 })).mockResolvedValueOnce(new Response("busy", { status: 503 })).mockResolvedValueOnce(reply("What is a dictionary?"));
+    expect(await transcribeMicrophone(audio, new AbortController().signal)).toBe("What is a dictionary?");
+    expect(fetchMock.mock.calls.map(call => String(call[0]).match(/models\/([^:]+)/)?.[1])).toEqual(["gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.1-flash-lite"]);
   });
   it("transcribes and prepares an answer in one provider call with bounded context", async () => {
     const value = { transcript: "What is a dictionary?", requests_answer: true, speaker_role: "unknown", question: "What is a dictionary?", answer: "A dictionary maps keys to values." };

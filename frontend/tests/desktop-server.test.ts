@@ -9,7 +9,8 @@ vi.mock("../lib/server-supabase", async importOriginal => ({
 }));
 import { POST } from "../app/api/[...path]/route";
 import { generateAnswerWithGemini } from "../lib/server-answer";
-import { validScreenImage } from "../lib/server-analyze";
+import { analyzeScreenWithGemini, validScreenImage } from "../lib/server-analyze";
+import { resetModelHealth } from "../lib/gemini-models";
 
 const fetchMock = vi.fn<typeof fetch>();
 const request = (path: string, body: unknown, extra: Record<string, string> = {}) => new NextRequest(`https://workspace.test/api/${path}`, { method: "POST", headers: { "X-InterviewPilot": "1", ...extra }, body: JSON.stringify(body) });
@@ -24,7 +25,7 @@ const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(56, 2)]).toString("base64");
 
 const signedIn = (minutesUsed = 2, id = `user-${Math.random()}`) => ({ authId: id, token: "t", user: { id, minute_limit: 10, minutes_used: minutesUsed } });
-beforeEach(() => {
+beforeEach(() => { resetModelHealth();
   vi.clearAllMocks(); vi.stubGlobal("fetch", fetchMock); vi.stubEnv("NEXT_PUBLIC_WORKSPACE_MODE", "browser"); vi.stubEnv("GEMINI_API_KEY", "test-only-placeholder");
   account.supabase = {}; account.auth.mockResolvedValue(signedIn());
 });
@@ -129,6 +130,27 @@ describe("live/analyze route", () => {
     }
     expect(statuses.slice(0, 8).every(status => status === 200)).toBe(true);
     expect(statuses[8]).toBe(429);
+  });
+
+  it("reads the screen with a lite model while the flash models report high demand", async () => {
+    fetchMock.mockResolvedValueOnce(new Response("busy", { status: 503 })).mockResolvedValueOnce(new Response("busy", { status: 503 }))
+      .mockResolvedValueOnce(sse({ requests_answer: true, question: "Reverse a list", answer: "```python\nxs[::-1]\n```" }));
+    const response = await POST(request("live/analyze", { image: JPEG, mime: "image/jpeg" }), params("live/analyze"));
+    const events = (await response.text()).trim().split("\n").map(line => JSON.parse(line));
+    expect(events.at(-1)).toMatchObject({ type: "complete", question: "Reverse a list" });
+    expect(String(fetchMock.mock.calls[2][0])).toContain("gemini-3.1-flash-lite:");
+  });
+
+  it("leaves a screen-read model that never starts streaming in time for the fallback to answer", async () => {
+    vi.useFakeTimers();
+    try {
+      fetchMock.mockImplementationOnce((_url, init) => new Promise((_, reject) => init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")))))
+        .mockResolvedValueOnce(sse({ requests_answer: true, question: "Reverse a list", answer: "```python\nxs[::-1]\n```" }));
+      const pending = analyzeScreenWithGemini({ data: JPEG, mime: "image/jpeg" }, {}, null, () => undefined, new AbortController().signal);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(await pending).toEqual({ question: "Reverse a list", answer: "```python\nxs[::-1]\n```" });
+      expect(String(fetchMock.mock.calls[1][0])).toContain("gemini-3.6-flash:");
+    } finally { vi.useRealTimers(); }
   });
 
   it("reports an empty result when the screen shows no task", async () => {
