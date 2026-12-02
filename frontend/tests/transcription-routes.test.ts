@@ -72,7 +72,8 @@ describe("bounded audio transcription boundary", () => {
     const value = { transcript: "What is a dictionary?", requests_answer: true, speaker_role: "unknown", question: "What is a dictionary?", answer: "A dictionary maps keys to values." };
     fetchMock.mockResolvedValueOnce(new Response("provider unavailable", { status: 503 })).mockResolvedValueOnce(Response.json({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify(value) }] } }] }));
     const response = await POST(request({ audio, fast_answer: true, preferences: {}, prefix: "", interview_context: new InterviewMemory().context() }), params);
-    expect(response.status).toBe(200); expect(fetchMock).toHaveBeenCalledTimes(2);
+    // The preferred model is asked alone; after it fails, both backups are asked at once.
+    expect(response.status).toBe(200); expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(String(fetchMock.mock.calls[0][0])).toContain("gemini-3.1-flash-lite:");
     expect(String(fetchMock.mock.calls[1][0])).toContain("gemini-3.6-flash:");
   });

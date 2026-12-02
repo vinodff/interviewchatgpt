@@ -71,6 +71,88 @@ export function* modelAttempts(models: readonly string[], perModelMs: number, de
   }
 }
 
+/** Ends a race at once: the provider refused the account, so no other model can answer either. */
+export class ProviderRefusedError extends Error {
+  constructor() { super("The AI provider refused this account."); this.name = "ProviderRefusedError"; }
+}
+
+/**
+ * One model attempt in a race. It must call claim() before it shows or returns anything, and give up
+ * (return null) when claim() is false because another model already won. Other errors it throws end the race.
+ */
+export type RaceAttempt<T> = (model: string, timeoutMs: number, signal: AbortSignal, claim: () => boolean) => Promise<T | null>;
+
+/**
+ * Asks the first model alone, exactly as a single call would, so a healthy provider gives the same model
+ * and the same speed. If that model fails, or has shown nothing after hedgeMs, every other model is
+ * asked at once and the first to produce output wins; the others are cancelled. One more round retries
+ * the models that failed with an overload or a hang, while the budget lasts.
+ */
+export function raceModels<T>(
+  models: readonly string[],
+  options: { perModelMs: number; deadline: number; hedgeMs?: number; signal?: AbortSignal },
+  attempt: RaceAttempt<T>,
+): Promise<T | null> {
+  return new Promise<T | null>((resolve, reject) => {
+    const running = new Map<number, AbortController>();
+    let winner: number | null = null;
+    let settled = false;
+    let nextId = 0;
+    // 0: first model alone; 1: all the others too; 2: retry of the overloaded ones; 3: nothing left.
+    let stage = 0;
+    let hedgeTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const end = (value: T | null, error?: unknown) => {
+      if (settled) return;
+      settled = true; clearTimeout(hedgeTimer);
+      for (const controller of running.values()) controller.abort();
+      if (error !== undefined) reject(error); else resolve(value);
+    };
+    const advance = () => {
+      while (stage < 3) {
+        stage++;
+        const batch = stage === 1 ? models.slice(1) : stage === 2 ? models.filter(model => failedTransiently(model)) : [];
+        if (batch.map(launch).some(Boolean)) return;
+      }
+      end(null);
+    };
+    const settle = (id: number, result: T | null, error?: unknown) => {
+      running.delete(id);
+      if (settled) return;
+      if (error instanceof ProviderRefusedError) { end(null); return; }
+      const mine = winner === null || winner === id;
+      // A loser's error after another model won no longer matters.
+      if (error !== undefined) { if (mine) end(null, error); return; }
+      if (winner === id || (result !== null && mine)) { end(result); return; }
+      if (winner === null && !running.size) advance();
+    };
+    function launch(model: string): boolean {
+      if (settled || options.signal?.aborted) return false;
+      const timeoutMs = attemptTimeout(options.perModelMs, options.deadline);
+      if (timeoutMs === null) return false;
+      const id = nextId++;
+      const controller = new AbortController();
+      running.set(id, controller);
+      const claim = () => {
+        if (settled) return false;
+        if (winner === null) {
+          winner = id; clearTimeout(hedgeTimer);
+          for (const [other, loser] of running) if (other !== id) loser.abort();
+        }
+        return winner === id;
+      };
+      const signal = options.signal ? AbortSignal.any([options.signal, controller.signal]) : controller.signal;
+      attempt(model, timeoutMs, signal, claim).then(result => settle(id, result), error => settle(id, null, error ?? new Error("Model attempt failed")));
+      return true;
+    }
+
+    if (options.hedgeMs !== undefined) hedgeTimer = setTimeout(() => {
+      if (stage === 0 && winner === null && !settled) { stage = 1; models.slice(1).forEach(launch); }
+    }, options.hedgeMs);
+    if (!launch(models[0])) advance();
+  });
+}
+
 function failedTransiently(model: string, now = Date.now()): boolean {
   const state = health.get(model);
   return Boolean(state?.transient && state.until > now);
