@@ -151,7 +151,8 @@ function ReadingSpeedField({ preferences, controlled, onChange }: { preferences:
   return <label>Reading speed<span className="preference-speed"><input name="reading_wpm" aria-label="Reading speed" type="number" min={60} max={240} step={1} required {...speedProps} onInvalid={event => { const details = event.currentTarget.closest("details"); if (details) details.open = true; }} onChange={event => { const next = event.target.valueAsNumber; setSpeedDraft({ base: wpm, value: event.target.value }); if (event.target.value !== "" && Number.isInteger(next) && next >= 60 && next <= 240) onChange?.({ ...preferences, reading_wpm: next }); }} /><span>words / min</span></span></label>;
 }
 
-export function LiveAnswerPreferences({ user, onUser }: { user: User; onUser: (user: User) => void }) {
+/** onDraft applies a change to the running session at once, before (and even if not) the profile save completes. */
+export function LiveAnswerPreferences({ user, onUser, onDraft }: { user: User; onUser: (user: User) => void; onDraft?: (preferences: Preferences) => void }) {
   const api = useOwnedApi();
   const currentPreferences = completePreferences(user.preferences);
   const signature = JSON.stringify(currentPreferences);
@@ -169,6 +170,7 @@ export function LiveAnswerPreferences({ user, onUser }: { user: User; onUser: (u
   }, [preferences]);
   function setPreferences(value: Preferences) {
     setDraft({ signature, value });
+    onDraft?.(value);
     setError("");
     setSaved(false);
     setAutoState("saving");

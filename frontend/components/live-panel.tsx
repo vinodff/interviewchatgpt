@@ -471,7 +471,7 @@ export function LivePanel({ sources, health, user, mobile, visible, headerBrand,
           <details className="panel live-options-panel live-collapsible" open={optionsOpen} onToggle={event => setOptionsOpen(event.currentTarget.open)}>
             <summary><Waves size={18} /><span>Answer options</span><ChevronDown size={17} /></summary>
             <div className="panel-heading"><h2>Answer options</h2><Waves size={18} /></div>
-            <LiveAnswerPreferences user={user} onUser={onUser} />
+            <LiveAnswerPreferences user={user} onUser={onUser} onDraft={preferences => controller.current?.setPreferences(preferences)} />
             {mobile && <><label className="answer-height-control">Answer area height <output>{answerHeight}%</output><input aria-label="Answer area height" type="range" min={ANSWER_HEIGHT_MIN} max={ANSWER_HEIGHT_MAX} step={1} value={answerHeight} onChange={event => resizeAnswer(clampAnswerHeight(Number(event.target.value)))} /></label>{visibleAnswerHeight !== answerHeight && <p className="preference-help">The answer area is temporarily {visibleAnswerHeight}% to keep live controls visible. Your {answerHeight}% preference returns when more screen space is available.</p>}</>}
           </details>
 
