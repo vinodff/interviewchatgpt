@@ -56,6 +56,16 @@ describe("constrained streaming speech tickets", () => {
     const response = await POST(request(), params);
     expect(response.status).toBe(200); expect((await response.json()).token).toBe("auth_tokens/fast");
   });
+  it("retries a token request the busy provider dropped, so the session still starts", async () => {
+    let calls = 0;
+    provider(() => ++calls === 1 ? new Response("busy", { status: 503 }) : Response.json({ name: "auth_tokens/second-try" }));
+    const response = await POST(request(), params);
+    expect(response.status).toBe(200); expect((await response.json()).token).toBe("auth_tokens/second-try"); expect(tokenCalls()).toHaveLength(2);
+  });
+  it("does not retry a token request the provider rejected for good", async () => {
+    provider(() => new Response("bad request", { status: 400 }));
+    expect((await POST(request(), params)).status).toBe(502); expect(tokenCalls()).toHaveLength(1);
+  });
   it("ignores account-check failures that are not a refusal", async () => {
     provider(() => Response.json({ name: "auth_tokens/ok" }), () => new Response("model not found", { status: 404 }));
     expect((await POST(request(), params)).status).toBe(200);

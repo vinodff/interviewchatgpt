@@ -67,7 +67,36 @@ describe("continuous streaming recognition", () => {
     const { recognition, socket } = await connected(); socket.bufferedAmount = 64001; mocks.packet?.(frame(30)); expect(recognition.onerror).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(6020); expect(recognition.onerror).toHaveBeenCalled();
     const pending = new StreamingRecognition(vi.fn(), vi.fn()); pending.onerror = vi.fn(); pending.start(); await vi.advanceTimersByTimeAsync(0); await vi.advanceTimersByTimeAsync(8000); expect(pending.onerror).toHaveBeenCalled();
-    const full = new StreamingRecognition(vi.fn(), vi.fn()); full.onerror = vi.fn(); full.start(); for (let i = 0; i < 61; i++) mocks.packet?.(frame(30)); expect(full.onerror).toHaveBeenCalled();
+    const full = await connected(); full.socket.bufferedAmount = 64001; for (let i = 0; i < 61; i++) mocks.packet?.(frame(30)); expect(full.recognition.onerror).toHaveBeenCalled();
+  });
+  it("survives a slow first connection by keeping only recent startup audio", async () => {
+    const recognition = new StreamingRecognition(vi.fn(), vi.fn()); recognition.onerror = vi.fn(); recognition.start();
+    // Seven seconds of audio before the first setup: more than the buffer holds and older than the stall limit.
+    for (let i = 0; i < 70; i++) { mocks.packet?.(frame(30)); await vi.advanceTimersByTimeAsync(100); }
+    const socket = Socket.instances.at(-1)!; socket.onopen?.(); socket.message({ setupComplete: {} }); await recognition.ready;
+    await vi.advanceTimersByTimeAsync(200);
+    expect(recognition.onerror).not.toHaveBeenCalled();
+    const audio = socket.send.mock.calls.map(call => JSON.parse(call[0])).filter(value => value.realtimeInput?.audio);
+    expect(audio.length).toBeGreaterThan(40); expect(audio.length).toBeLessThanOrEqual(50); recognition.stop();
+  });
+  it("detects the end of speech above steady room noise, so the provider finalizes at once", async () => {
+    const { recognition, socket } = await connected();
+    // Fan or street noise well above the fixed silence level, then a question, then the same noise.
+    for (let i = 0; i < 20; i++) mocks.packet?.(frame(60 + (i % 3) * 5));
+    for (let i = 0; i < 10; i++) mocks.packet?.(frame(3000));
+    for (let i = 0; i < 6; i++) mocks.packet?.(frame(60 + (i % 3) * 5));
+    const sent = socket.send.mock.calls.map(call => JSON.parse(call[0]));
+    const ends = sent.flatMap((value, index) => value.realtimeInput?.audioStreamEnd ? [index] : []);
+    // One end for the noise that started before the room was measured, one right after the question's last word.
+    expect(ends.at(-1)).toBe(sent.length - 3); recognition.stop();
+  });
+  it("keeps quiet speech in a noisy room as speech instead of splitting the question", async () => {
+    const { recognition, socket } = await connected();
+    for (let i = 0; i < 20; i++) mocks.packet?.(frame(60));
+    const before = socket.send.mock.calls.filter(call => JSON.parse(call[0]).realtimeInput?.audioStreamEnd).length;
+    // Speech only about 2.5 times the noise floor, with softer syllables between louder ones.
+    for (let i = 0; i < 30; i++) mocks.packet?.(frame(i % 2 ? 150 : 130));
+    expect(socket.send.mock.calls.filter(call => JSON.parse(call[0]).realtimeInput?.audioStreamEnd)).toHaveLength(before); recognition.stop();
   });
   it("does not replay unacknowledged words on a broken connection", async () => {
     const { recognition, socket } = await connected(); mocks.packet?.(frame(30)); socket.onclose?.();
@@ -89,7 +118,8 @@ describe("continuous streaming recognition", () => {
   });
   it("drains a startup backlog without overtaking packets or overflowing the socket", async () => {
     const recognition = new StreamingRecognition(vi.fn(), vi.fn()); recognition.onerror = vi.fn(); recognition.start();
-    for (let i = 0; i < 25; i++) mocks.packet?.(frame(20 + i));
+    // Speech-like levels: louder syllables with short quiet gaps, so no pause is detected in the backlog.
+    for (let i = 0; i < 25; i++) mocks.packet?.(frame(i % 5 ? 60 + i : 10));
     await vi.advanceTimersByTimeAsync(0); const socket = Socket.instances.at(-1)!; socket.onopen?.(); socket.message({ setupComplete: {} }); await recognition.ready;
     // Setup plus the first batch of 10 backlog frames go out at once; the rest follow on the next ticks.
     expect(socket.send).toHaveBeenCalledTimes(11); mocks.packet?.(frame(100));

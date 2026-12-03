@@ -9,6 +9,34 @@ type SpeechResult = { 0: { transcript: string }; isFinal: boolean; length: numbe
 type SpeechEvent = { resultIndex: number; results: SpeechResult[]; audio_start_ms: number; audio_end_ms: number };
 type Frame = { data: string; end: boolean; at: number; voiced: boolean };
 
+/** Below this level a 100 ms frame is silence, even in a perfectly quiet room. */
+const SPEECH_RMS = 0.00012;
+/**
+ * In a room with background noise, speech must be this many times louder than its quietest recent frames.
+ * Kept low on purpose: missing a pause only falls back to the provider's slower end detection, while
+ * calling quiet speech a pause would split a question.
+ */
+const NOISE_MARGIN = 2;
+/** About ten seconds of frames: one spoken question cannot fill all of it with speech. */
+const NOISE_WINDOW_FRAMES = 100;
+/** The quietest frame says little about the room until about a second of audio has been heard. */
+const MIN_NOISE_FRAMES = 10;
+/** Silent frames in a row that end a turn locally, so the provider finalizes without waiting on its own timer. */
+const END_SILENCE_FRAMES = 4;
+/** Audio that may wait for the socket: six seconds of 100 ms frames. */
+const MAX_QUEUED_FRAMES = 60;
+/** Startup audio kept when the first connection is slow; older frames would count as a stalled connection. */
+const STARTUP_BACKLOG_MS = 5000;
+
+/**
+ * Speech threshold for this room. A fixed threshold alone never sees a pause once fan or street noise
+ * is above it, so the end of a question was only detected by the provider, up to seconds later.
+ */
+export function speechThreshold(recentLevels: readonly number[]): number {
+  if (recentLevels.length < MIN_NOISE_FRAMES) return SPEECH_RMS;
+  return Math.max(SPEECH_RMS, Math.min(...recentLevels) * NOISE_MARGIN);
+}
+
 /** Persistent, text-only speech recognition. No long-lived provider key enters the browser. */
 export class StreamingRecognition {
   continuous = true; interimResults = true; lang = "en-US";
@@ -27,6 +55,8 @@ export class StreamingRecognition {
   private frames = 0;
   private silence = 0;
   private audible = false;
+  private recentLevels: number[] = [];
+  private everConnected = false;
   private lastAudibleAt = 0;
   private turnStartedAt = 0;
   private connectedAt = 0;
@@ -73,15 +103,20 @@ export class StreamingRecognition {
     const target = level.rms > 0.00003 ? Math.max(1, Math.min(16, 0.07 / level.rms)) : 1;
     this.gain = Math.min(this.gain + (target - this.gain) * (target > this.gain ? 0.8 : 0.2), level.peak ? 0.95 / level.peak : 16);
     if (++this.frames % 3 === 0) this.onLevel({ ...level, gain: this.gain });
-    const heard = level.rms >= 0.00012;
+    const heard = level.rms >= speechThreshold(this.recentLevels);
+    this.recentLevels.push(level.rms); if (this.recentLevels.length > NOISE_WINDOW_FRAMES) this.recentLevels.shift();
     if (heard) { this.lastAudibleAt = now; this.audible = true; this.silence = 0; if (!this.turnStartedAt) this.turnStartedAt = now - 100; }
     else this.silence++;
-    const end = this.audible && this.silence >= 4;
+    const end = this.audible && this.silence >= END_SILENCE_FRAMES;
     if (end) this.audible = false;
     const bytes = new Uint8Array(samples.length * 2); const view = new DataView(bytes.buffer);
     samples.forEach((sample, index) => view.setInt16(index * 2, Math.round(sample * this.gain), true));
     const frame = { data: btoa(String.fromCharCode(...bytes)), end, at: now, voiced: heard };
-    if (this.queue.length >= 60) { this.fail("Streaming recognition could not keep up before its audio buffer filled. Select Enhanced microphone and restart."); return; }
+    if (this.queue.length >= MAX_QUEUED_FRAMES) {
+      // A slow first connection (a busy provider) only costs audio from before listening started; it must not end the session.
+      if (this.everConnected) { this.fail("Streaming recognition could not keep up before its audio buffer filled. Select Enhanced microphone and restart."); return; }
+      this.queue.shift();
+    }
     this.queue.push(frame); this.pump();
   }
 
@@ -125,6 +160,11 @@ export class StreamingRecognition {
       if (message.setupComplete) {
         if (this.connected) throw new Error();
         this.connected = true; this.connecting = false; this.connectedAt = Date.now();
+        if (!this.everConnected) {
+          // Keep only recent startup audio, so a slow first handshake is not mistaken for a stalled connection.
+          this.everConnected = true;
+          const oldest = this.connectedAt - STARTUP_BACKLOG_MS; this.queue = this.queue.filter(frame => frame.at >= oldest);
+        }
         if (this.handshake) clearTimeout(this.handshake); this.handshake = null;
         this.pump(); if (this.stopped) return;
         // Ready means both halves are live: the socket (now) and the microphone (may still be starting).
