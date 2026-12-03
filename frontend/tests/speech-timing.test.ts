@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { speechTiming, isContextFollowUp } from "../lib/speech-timing";
+import { endsSentence, speechTiming, isContextFollowUp } from "../lib/speech-timing";
 
 describe("adaptive speech completion", () => {
   it("responds faster to clear final questions than ambiguous narration", () => {
@@ -37,5 +37,14 @@ describe("adaptive speech completion", () => {
   it("gives recent recognition corrections more time to stabilize", () => {
     const text = "What is a data structure";
     expect(speechTiming({ text, final: false, hasContext: false, corrections: 3 }).delay_ms).toBeGreaterThan(speechTiming({ text, final: false, hasContext: false }).delay_ms);
+  });
+});
+
+describe("recognized sentence endings", () => {
+  it("treats a question mark or full stop as a finished sentence, even after a word like 'is'", () => {
+    for (const text of ["Can you tell me what polymorphism is?", "What languages are you comfortable with?", "Explain what a closure is.", "Tell me about it!", 'He asked "why?"']) expect(endsSentence(text)).toBe(true);
+  });
+  it("does not treat an ellipsis or missing punctuation as an ending", () => {
+    for (const text of ["What is the difference between...", "What is the difference between…", "Can you tell me what polymorphism is", ""]) expect(endsSentence(text)).toBe(false);
   });
 });

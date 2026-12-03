@@ -6,7 +6,7 @@ import { addTurnToStoredSession, createStoredSession, getStoredUser, getStoredSo
 import { isBrowserWorkspace } from "./workspace-mode";
 import { embeddedRequest, trailingTopicRequest, speechRequestFocus } from "./speech-request";
 import { InterviewMemory } from "./interview-memory";
-import { isContextFollowUp, isIncompleteSpeech, speechTiming } from "./speech-timing";
+import { endsSentence, isContextFollowUp, isIncompleteSpeech, speechTiming } from "./speech-timing";
 import { EnhancedRecognition, type MicrophoneLevel } from "./enhanced-recognition";
 import { StreamingRecognition } from "./streaming-recognition";
 import { audioTaskKey, type AudioAnswerContext, type PreparedAudioReply } from "./audio-answer";
@@ -36,6 +36,11 @@ type AnswerTerminal = Extract<LiveMessage, { type: "answer_complete" | "answer_c
 type HeldAnswer = { question: Question; replayQuestion: boolean; delta: string; terminal: AnswerTerminal | null };
 const MAX_RECONNECTS = 8;
 const USAGE_HEARTBEAT_MS = 10000;
+/**
+ * Streaming recognition shows new words within about half a second of speech resuming, so a held
+ * unfinished-looking final ("…what polymorphism is") with no new words after this long was the whole question.
+ */
+const STREAMING_CARRY_GRACE_MS = 1200;
 /**
  * No live-socket backend is deployed: the hosted site, or a local run set to work like it
  * (NEXT_PUBLIC_LIVE_TRANSPORT=browser). Live sessions then always run browser-side.
@@ -123,6 +128,17 @@ export class LiveController {
       }
     } catch { /* A missed beat is billed on the next one or on Stop; never interrupt the interview for it. */ }
   }
+  /**
+   * Every question waited up to 350 ms for a server source search, even for accounts that never uploaded a
+   * source. Ask once whether there are any; with none, questions go straight to the answer.
+   */
+  private skipRemoteSearchWithoutSources(): void {
+    if (this.knowledgeSources !== null || this.remoteSearchUnavailable) return;
+    void api<unknown>("/sources").then(sources => {
+      if (Array.isArray(sources) && sources.length === 0) this.remoteSearchUnavailable = true;
+    }).catch(() => { /* Unknown: keep searching, as before. */ });
+  }
+
   private startUsageHeartbeat(): void {
     if (this.usageTimer) return;
     this.usageTimer = setInterval(() => { void this.reportUsage(); }, USAGE_HEARTBEAT_MS);
@@ -673,6 +689,7 @@ export class LiveController {
   private startBrowserLiveMode(): void {
     if (this.stopped) return;
     this.startUsageHeartbeat();
+    this.skipRemoteSearchWithoutSources();
 
     // Acquire Screen Wake Lock on mobile devices so screen and audio don't sleep.
     // The request resolves asynchronously, so stop() can run first: release the lock
@@ -918,6 +935,14 @@ export class LiveController {
           utteranceId = `tr_live_${++this.generationSequence}`;
         };
 
+        // A held final that nobody continued was the whole question: answer it instead of waiting for more speech.
+        const flushCarry = () => {
+          this.questionDebounceTimer = null;
+          if (!carry || windowFinal || windowInterim) return;
+          windowFinal = carry; carry = ""; carryExpiresAt = 0;
+          flushUtterance();
+        };
+
         this.resetPendingBrowserSpeech = () => {
           if (this.questionDebounceTimer) clearTimeout(this.questionDebounceTimer);
           this.questionDebounceTimer = null;
@@ -1029,14 +1054,17 @@ export class LiveController {
             // Give the engine a beat to deliver a trailing final chunk
             // before we finalize, then restart listening.
             const contextualPrefix = this.interviewMemory.hasContext && /^(?:(?:okay|ok|and|so|now|instead)[, ]+)*(?:in|do the)\s*[,.?]?$/i.test(pending.trim());
-            if (isIncompleteSpeech(pending) && (!enhanced || embeddedRequest(pending) || this.interviewMemory.hasContext && isContextFollowUp(pending) || contextualPrefix)) {
+            // The streaming recognizer punctuates a sentence it heard end: "Can you tell me what polymorphism is?" is complete.
+            const finishedSentence = streaming && endsSentence(pending);
+            if (!finishedSentence && isIncompleteSpeech(pending) && (!enhanced || embeddedRequest(pending) || this.interviewMemory.hasContext && isContextFollowUp(pending) || contextualPrefix)) {
               carry = carry ? `${carry} ${windowFinal} ${windowInterim}`.replace(/\s+/g, " ").trim() : `${windowFinal} ${windowInterim}`.replace(/\s+/g, " ").trim();
               windowFinal = "";
               windowInterim = "";
               if (enhanced) {
                 carryExpiresAt = lastAudioEnd + 10000;
                 if (this.questionDebounceTimer) clearTimeout(this.questionDebounceTimer);
-                this.questionDebounceTimer = null;
+                // Without this timer a held question waited until someone spoke again, often the candidate reading the answer.
+                this.questionDebounceTimer = streaming ? setTimeout(flushCarry, STREAMING_CARRY_GRACE_MS) : null;
               } else armSilenceTimer(carry);
             } else {
               flushUtterance();

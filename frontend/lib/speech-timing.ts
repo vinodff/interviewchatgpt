@@ -19,3 +19,9 @@ export function speechTiming({ text, final, hasContext, corrections = 0 }: { tex
   }
   return { delay_ms: final ? 750 : 950, allow_interim: false, kind: "speech" };
 }
+
+/** True when recognized text ends with sentence punctuation, not a trailing ellipsis ("…between..."). */
+export function endsSentence(text: string): boolean {
+  const trimmed = text.trim();
+  return /[?.!]["')\]]*$/.test(trimmed) && !/(?:\.\.|…)["')\]]*$/.test(trimmed);
+}
