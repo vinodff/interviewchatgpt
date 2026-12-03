@@ -103,3 +103,18 @@ export function heardQuestionOptions(text: string): string[] {
   const trailing = !isNarratedRequest(lastClauseOf(text)) && trailingTopicRequest(text); if (trailing) options.push(trailing);
   return [...new Set(options)].filter(question => !isIncompleteSpeech(question)).slice(-8);
 }
+
+/** Words a recognizer's final transcript often adds to an interim request without changing what is asked. */
+const NEUTRAL_TAIL = new Set(["is", "are", "was", "were", "it", "its", "this", "that", "the", "a", "an", "please", "now", "ok", "okay", "right", "sir", "mean", "means", "meaning", "again", "exactly", "actually", "really", "briefly", "quickly", "me", "us", "to", "do", "does", "um", "uh", "so", "well", "yeah", "yes"]);
+
+/**
+ * True when two request keys ask the same thing: equal, or one only adds such words at the end
+ * ("tell me what polymorphism" and "tell me what polymorphism is"). "…in python" is a new constraint.
+ */
+export function sameRequestKey(a: string | null, b: string | null): boolean {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a];
+  if (!long.startsWith(`${short} `)) return false;
+  return long.slice(short.length).trim().split(/\s+/).every(word => NEUTRAL_TAIL.has(word));
+}

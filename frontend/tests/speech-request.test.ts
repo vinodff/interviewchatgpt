@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { embeddedRequest, briefTopicRequest, trailingTopicRequest, heardQuestionOptions, speechRequestFocus, isCapabilityNarration } from "../lib/speech-request";
+import { embeddedRequest, briefTopicRequest, trailingTopicRequest, heardQuestionOptions, speechRequestFocus, isCapabilityNarration, sameRequestKey } from "../lib/speech-request";
 
 describe("embedded interview requests", () => {
   it("detects the screenshot's trailing question independently of preceding candidate narration", () => {
@@ -60,5 +60,19 @@ describe("short interview topics and multiple question choices", () => {
     expect(isCapabilityNarration("I can describe polymorphism.")).toBe(true);
     expect(isCapabilityNarration("Okay we will implement a stack in Python.")).toBe(true);
     for (const text of ["I want you to implement a stack in JavaScript", "I can describe polymorphism but can you explain an abstract class?", "Can you tell me how I can describe polymorphism", "I can describe polymorphism. What is a DBMS?", "I can describe polymorphism. Abstract class", "Could you explain polymorphism?"]) expect(isCapabilityNarration(text)).toBe(false);
+  });
+});
+
+describe("same request across interim and final transcripts", () => {
+  it("treats a final that only adds a small word as the same question", () => {
+    expect(sameRequestKey("tell me what polymorphism", "tell me what polymorphism is")).toBe(true);
+    expect(sameRequestKey("what is a deadlock", "what is a deadlock please")).toBe(true);
+    expect(sameRequestKey("what is a list", "what is a list")).toBe(true);
+  });
+  it("treats a new constraint or topic as a different question", () => {
+    expect(sameRequestKey("what is a list", "what is a list in python")).toBe(false);
+    expect(sameRequestKey("explain recursion", "explain recursion with an example")).toBe(false);
+    expect(sameRequestKey("what is a list", "what is a tuple")).toBe(false);
+    expect(sameRequestKey(null, "what is a list")).toBe(false);
   });
 });

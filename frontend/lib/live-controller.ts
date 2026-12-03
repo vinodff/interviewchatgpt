@@ -4,7 +4,7 @@ import { parseLiveMessage, websocketUrl, type LiveMessage } from "./protocol";
 import type { Evidence, Preferences, Session, User } from "./types";
 import { addTurnToStoredSession, createStoredSession, getStoredUser, getStoredSources, searchStoredEvidence, stopStoredSession } from "./browser-storage";
 import { isBrowserWorkspace } from "./workspace-mode";
-import { embeddedRequest, trailingTopicRequest, speechRequestFocus } from "./speech-request";
+import { embeddedRequest, sameRequestKey, trailingTopicRequest, speechRequestFocus } from "./speech-request";
 import { InterviewMemory } from "./interview-memory";
 import { endsSentence, isContextFollowUp, isIncompleteSpeech, speechTiming } from "./speech-timing";
 import { EnhancedRecognition, type MicrophoneLevel } from "./enhanced-recognition";
@@ -41,6 +41,12 @@ const USAGE_HEARTBEAT_MS = 10000;
  * unfinished-looking final ("…what polymorphism is") with no new words after this long was the whole question.
  */
 const STREAMING_CARRY_GRACE_MS = 1200;
+/**
+ * A stable streaming interim is normally followed by its final within about half a second. Answering the
+ * interim first asked the model twice whenever the final added a word, and the answer restarted on screen.
+ * The interim is still answered when its final is unusually late.
+ */
+const STREAMING_INTERIM_HOLD_MS = 1200;
 /**
  * No live-socket backend is deployed: the hosted site, or a local run set to work like it
  * (NEXT_PUBLIC_LIVE_TRANSPORT=browser). Live sessions then always run browser-side.
@@ -328,6 +334,12 @@ export class LiveController {
         if (` ${answer} `.includes(` ${words.slice(i, i + 5).join(" ")} `)) return "candidate";
       }
       if (candidateStarters.test(cleaned)) return "candidate";
+      // Paraphrasing the answer on screen: most content words come from it. Only for five or more,
+      // so a short prompt such as "polymorphism with an example" still reaches the model.
+      const stem = (word: string) => word.replace(/s$/, "");
+      const answerWords = new Set(answer.split(" ").filter(word => word.length > 3).map(stem));
+      const content = words.filter(word => word.length > 3 && !FILLERS.has(word)).map(stem);
+      if (content.length >= 5 && content.filter(word => answerWords.has(word)).length >= content.length * 0.6) return "candidate";
     }
 
     if (strongQuestionStarters.test(cleaned) || hasQuestionMark || /\b(can you explain|could you tell|tell me about|how would you)\b/i.test(cleaned)) {
@@ -898,7 +910,7 @@ export class LiveController {
             void this.handleBrowserQuestion(phrase, utteranceId, false);
             return;
           }
-          const submittedInterim = requestKey !== null && requestKey === interimRequestKey;
+          const submittedInterim = sameRequestKey(requestKey, interimRequestKey);
           interimRequestKey = null; recognitionCorrections = 0; previousInterim = "";
           if (phrase) this.interviewMemory.recordSpeech({ id: utteranceId, role: "unknown", text: phrase, final: true });
           consumedResults = finalResultCount;
@@ -962,7 +974,7 @@ export class LiveController {
           // word ("algorithm") lands in the SAME utterance instead of
           // firing early as a truncated question.
           const plan = speechTiming({ text: phrase, final: !windowInterim, hasContext: this.interviewMemory.hasContext, corrections: recognitionCorrections });
-          this.questionDebounceTimer = setTimeout(flushUtterance, plan.delay_ms);
+          this.questionDebounceTimer = setTimeout(flushUtterance, streaming && windowInterim ? Math.max(plan.delay_ms, STREAMING_INTERIM_HOLD_MS) : plan.delay_ms);
         };
 
         recognition.onresult = (event: SpeechEvent) => {
@@ -1021,7 +1033,7 @@ export class LiveController {
           // finalizes after the speaker actually pauses, so tail words are
           // never cut off.
           const finalizedRequestKey = !windowInterim && (trailingTopicRequest(phrase) || embeddedRequest(phrase, true) || (this.interviewMemory.hasContext && isContextFollowUp(phrase) ? phrase : "")).toLowerCase().replace(/[^a-z0-9 +#]/g, "").trim();
-          if (finalizedRequestKey && finalizedRequestKey === interimRequestKey) {
+          if (finalizedRequestKey && sameRequestKey(finalizedRequestKey, interimRequestKey)) {
             // This exact request already started from a stable interim. Commit
             // its final now so the next keyword cannot merge into its window.
             flushUtterance();

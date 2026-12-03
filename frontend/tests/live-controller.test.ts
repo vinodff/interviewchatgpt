@@ -332,6 +332,26 @@ describe("mobile voice buffering (predictable full-phrase capture)", () => {
     await vi.advanceTimersByTimeAsync(300);
     expect(askedQuestions()).toEqual(["What are you most passionate about"]); await live.stop();
   });
+  it("asks once when the final transcript only adds a small word to a stable interim", async () => {
+    const { live, final, interim } = await streamingProvider();
+    interim("Can you tell me what polymorphism"); await vi.advanceTimersByTimeAsync(600);
+    final("Can you tell me what polymorphism is?"); await vi.advanceTimersByTimeAsync(2000);
+    expect(askedQuestions()).toEqual(["Can you tell me what polymorphism is?"]); await live.stop();
+  });
+  it("still answers a stable interim when its final transcript is unusually late", async () => {
+    const { live, interim } = await streamingProvider();
+    interim("What is a deadlock"); await vi.advanceTimersByTimeAsync(1300);
+    expect(askedQuestions()).toEqual(["What is a deadlock"]); await live.stop();
+  });
+  it("does not ask the model about the candidate paraphrasing the answer on screen", async () => {
+    const { live, final } = await streamingProvider();
+    final("What is a queue?"); await vi.advanceTimersByTimeAsync(500);
+    expect(askedQuestions()).toEqual(["What is a queue?"]);
+    // The answer on screen: "A queue processes items in first in first out order."
+    final("Queue processes items in order, first in first out, so the oldest item leaves first."); await vi.advanceTimersByTimeAsync(2000);
+    final("Polymorphism with an example"); await vi.advanceTimersByTimeAsync(2000);
+    expect(askedQuestions()).toEqual(["What is a queue?", "Polymorphism with an example"]); await live.stop();
+  });
   it("sends the question at once when the account has no uploaded sources to search", async () => {
     const { live, final } = await streamingProvider([]);
     final("What is a deadlock?"); await vi.advanceTimersByTimeAsync(50);
