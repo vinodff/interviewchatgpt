@@ -154,7 +154,34 @@ describe("standalone answer boundary", () => {
     // The preferred model is asked alone first; the backups only after it refused.
     expect(models()).toEqual(["gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite"]);
   });
-  it("does not wait out a hanging preferred model: the backups start after 2.5s", async () => {
+  it("starts a code answer on the fast model, not the slower Smart model", async () => {
+    const CODE = { requests_answer: true, speaker_role: "unknown", question: "Check if a string is a palindrome in Python", answer: "```python\ndef is_palindrome(s):\n    return s == s[::-1]\n```" };
+    byModel({ "gemini-3.6-flash": () => streamed(CODE) });
+    const reply = await generateAnswerWithGemini("Can you write the Python code for palindrome or not", {}, [], [], [], vi.fn());
+    expect(reply).toMatchObject({ usage: { model: "gemini-3.6-flash" } }); expect(models()).toEqual(["gemini-3.6-flash"]);
+    // Code still gets room for a long answer.
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body)).generationConfig.maxOutputTokens).toBe(2048);
+  });
+  it("races the backups for a slow code answer after 2s instead of waiting 7s on one model", async () => {
+    vi.useFakeTimers();
+    try {
+      const CODE = { requests_answer: true, speaker_role: "unknown", question: "Reverse a linked list", answer: "```java\nNode reverse(Node head) { return head; }\n```" };
+      byModel({ "gemini-3.6-flash": init => hang(init), "gemini-3.8-flash": init => hang(init), "gemini-3.1-flash-lite": init => after(600, () => streamed(CODE), init), "gemini-3.5-flash-lite": init => hang(init) });
+      const pending = generateAnswerWithGemini("Write a function to reverse a linked list in Java", {}, [], [], [], vi.fn());
+      await vi.advanceTimersByTimeAsync(2_700);
+      expect(await pending).toMatchObject({ usage: { model: "gemini-3.1-flash-lite" } });
+    } finally { vi.useRealTimers(); }
+  });
+  it("gives the Smart model longer before racing the backups", async () => {
+    vi.useFakeTimers();
+    try {
+      byModel({ "gemini-3.8-flash": init => after(3_500, () => streamed(ANSWER), init), "gemini-3.6-flash": init => after(100, () => streamed(ANSWER), init) });
+      const pending = generateAnswerWithGemini("What is Python?", { answer_model: "smart" }, [], [], [], vi.fn());
+      await vi.advanceTimersByTimeAsync(3_600);
+      expect(await pending).toMatchObject({ usage: { model: "gemini-3.8-flash" } }); expect(models()).toEqual(["gemini-3.8-flash"]);
+    } finally { vi.useRealTimers(); }
+  });
+  it("does not wait out a hanging preferred model: the backups start after 2s", async () => {
     vi.useFakeTimers();
     try {
       byModel({ "gemini-3.6-flash": init => hang(init), "gemini-3.8-flash": init => hang(init), "gemini-3.1-flash-lite": init => hang(init), "gemini-3.5-flash-lite": init => after(800, () => streamed(ANSWER), init) });
