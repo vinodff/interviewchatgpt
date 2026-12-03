@@ -435,7 +435,8 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
     const { data: ownedSession } = await serverSupabase.from("live_sessions").select("id").eq("id", sessionId).eq("user_id", auth.authId).maybeSingle();
     if (!ownedSession) return json({ detail: "Session not found." }, 404);
     const turnRow = {
-      id: typeof body.id === "string" && body.id.length <= 36 ? body.id : crypto.randomUUID(),
+      // turns.id is unique across every session and user, so a per-session label such as "gen_3" collided and the save failed.
+      id: typeof body.id === "string" && UUID.test(body.id) ? body.id : crypto.randomUUID(),
       session_id: sessionId,
       role: typeof body.role === "string" ? body.role : "unknown",
       text: typeof body.text === "string" ? body.text : "",
