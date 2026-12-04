@@ -1,7 +1,7 @@
 {
   "name": "interviewwin-desktop",
   "productName": "InterviewWin",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "InterviewWin desktop — a floating live interview assistant with system audio, Glance and screen Analyze.",
   "private": true,
   "main": "src/main.js",

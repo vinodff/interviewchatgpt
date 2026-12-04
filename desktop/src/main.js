@@ -1,7 +1,7 @@
 "use strict";
 
-// InterviewWin desktop: one frameless, transparent, always-on-top window that loads the site's
-// /desktop page. The page draws the setup card and the live overlay; this process sizes the window
+// InterviewWin desktop: one frameless, transparent window, kept on top of every app (full-screen ones
+// included), that loads the site's /desktop page. The page draws the setup card and the live overlay; this process sizes the window
 // around it, supplies system audio (Windows loopback), screenshots for Analyze, global shortcuts and
 // click-through while live, a remembered window position, and Google sign-in through the system
 // browser. The window is excluded from screenshots, screen recording and
@@ -24,6 +24,7 @@ const { captureScreen } = require("./screen-capture");
 const { startExternalGoogleLogin } = require("./auth");
 const { isWindowShortcut, registerShortcuts, sanitizeLiveOptions } = require("./shortcuts");
 const { loadWindowState, restorePosition, saveWindowState, withPosition } = require("./window-state");
+const { keepOnTop } = require("./stay-on-top");
 
 // In-window sign-in (the fallback when Google can't open in the browser) may only pass through
 // this project's Supabase host and Google's account pages — not every *.google.com or *.supabase.co site.
@@ -228,11 +229,11 @@ function createWindow() {
     },
   });
   layoutMode = CARD_SIZE.mode;
-  win.setAlwaysOnTop(true, "floating");
+  // Above the taskbar and over full-screen apps, raised again whenever something covers it.
+  keepOnTop(win);
   // Set before the first show, so no frame is ever composited into a capture.
   // Windows 10 2004+: removed from capture entirely; older Windows: captured as a black box.
   win.setContentProtection(HIDE_FROM_CAPTURE);
-  if (process.platform === "darwin") win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   win.webContents.setUserAgent(chromeUserAgent());
   win.once("ready-to-show", () => { if (win) win.show(); });
   // Stay hidden from screen share and screenshots even while the cursor is on this window.
