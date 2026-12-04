@@ -58,7 +58,7 @@ test("unknown or unavailable service never enables the microphone start action",
   account.releaseHealth();
   await expect(page.getByText("Live answers are unavailable right now.", { exact: false })).toBeVisible();
   await expect(page.getByRole("button", { name: "Start live interview", exact: true })).toBeDisabled();
-  await expect(page.locator("body")).not.toContainText("Gemini API key");
+  await expect(page.locator("body")).not.toContainText("OPENAI_API_KEY");
 });
 
 test("profile suggestions work with keyboard and the text-size label updates before saving", async ({ page }) => {

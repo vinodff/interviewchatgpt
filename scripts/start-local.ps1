@@ -1,4 +1,4 @@
-# Default: run exactly like the hosted site (Next.js + Supabase + direct Gemini streaming), so local tests
+# Default: run exactly like the hosted site (Next.js + Supabase + direct OpenAI streaming), so local tests
 # match what customers get. -WithBackend runs the older FastAPI live pipeline and local PostgreSQL instead.
 param([int]$FrontendPort=3001, [int]$BackendPort=8001, [switch]$WithBackend)
 $ErrorActionPreference='Stop'
@@ -78,7 +78,7 @@ $worker = Start-Process -FilePath $pythonPath -ArgumentList '-m','app.services.w
 }
 $nodePath = (Get-Command node.exe).Source
 # The standalone server.js reads env files only from .next\standalone, which has none, so server-only secrets
-# (GEMINI_API_KEY, Cashfree...) were missing and live answers failed. Pass .env.local as process environment
+# (OPENAI_API_KEY, Cashfree...) were missing and live answers failed. Pass .env.local as process environment
 # instead of copying the secrets file into build output (which a Docker image could ship).
 if (Test-Path $envLocalPath) {
     foreach ($line in @(Get-Content $envLocalPath)) {

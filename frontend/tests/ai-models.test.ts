@@ -1,54 +1,81 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LAST_RESORT_MODELS, ProviderRefusedError, attemptTimeout, modelAttempts, modelChain, raceModels, recordModelResult, resetModelHealth } from "../lib/gemini-models";
+import { DEFAULT_FALLBACK_MODEL, DEFAULT_MODEL, ProviderRefusedError, attemptTimeout, mainModel, modelAttempts, modelChain, raceModels, reasoningFor, recordModelResult, resetModelHealth, textModels, transcriptionModels } from "../lib/ai-models";
 
 beforeEach(() => { resetModelHealth(); vi.spyOn(console, "error").mockImplementation(() => undefined); });
-afterEach(() => { vi.restoreAllMocks(); });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 
-describe("Gemini model chain", () => {
-  it("ends every chain with the lite models, without duplicates", () => {
-    expect(modelChain(["gemini-3.6-flash", "gemini-3.8-flash"])).toEqual(["gemini-3.6-flash", "gemini-3.8-flash", ...LAST_RESORT_MODELS]);
-    expect(modelChain(["gemini-3.1-flash-lite", "gemini-3.6-flash"])).toEqual(["gemini-3.1-flash-lite", "gemini-3.6-flash", "gemini-3.5-flash-lite"]);
+describe("configured models", () => {
+  it("answers with GPT-6 Luna and keeps a backup for outages", () => {
+    vi.stubEnv("OPENAI_MODEL", ""); vi.stubEnv("OPENAI_FALLBACK_MODEL", "");
+    expect(DEFAULT_MODEL).toBe("gpt-6-luna");
+    expect(mainModel()).toBe("gpt-6-luna");
+    expect(textModels()).toEqual(["gpt-6-luna", DEFAULT_FALLBACK_MODEL]);
+  });
+
+  it("lets the server choose the model and turn the backup off", () => {
+    vi.stubEnv("OPENAI_MODEL", " gpt-6-sol "); vi.stubEnv("OPENAI_FALLBACK_MODEL", "none");
+    expect(textModels()).toEqual(["gpt-6-sol"]);
+    vi.stubEnv("OPENAI_FALLBACK_MODEL", "gpt-6-sol");
+    expect(textModels()).toEqual(["gpt-6-sol"]);
+  });
+
+  it("transcribes with dedicated speech models only", () => {
+    vi.stubEnv("OPENAI_TRANSCRIPTION_MODEL", "");
+    expect(transcriptionModels()).toEqual(["gpt-transcribe", "gpt-4o-mini-transcribe"]);
+  });
+
+  it("sets reasoning effort only for models that accept it", () => {
+    expect(reasoningFor("gpt-6-luna", "none")).toEqual({ reasoning: { effort: "none" } });
+    expect(reasoningFor("gpt-5.6-luna", "low")).toEqual({ reasoning: { effort: "low" } });
+    expect(reasoningFor("gpt-4.1", "none")).toEqual({});
+  });
+});
+
+describe("model chain", () => {
+  it("keeps the given order without duplicates", () => {
+    expect(modelChain(["gpt-6-luna", "gpt-5.6-luna", "gpt-6-luna"])).toEqual(["gpt-6-luna", "gpt-5.6-luna"]);
   });
 
   it("tries a model the provider just refused last, then restores it after a minute", () => {
-    recordModelResult("answer", "gemini-3.6-flash", 503, 1_000);
-    expect(modelChain(["gemini-3.6-flash", "gemini-3.8-flash"], 2_000)).toEqual(["gemini-3.8-flash", ...LAST_RESORT_MODELS, "gemini-3.6-flash"]);
-    expect(modelChain(["gemini-3.6-flash", "gemini-3.8-flash"], 61_001)[0]).toBe("gemini-3.6-flash");
+    recordModelResult("answer", "gpt-6-luna", 503, 1_000);
+    expect(modelChain(["gpt-6-luna", "gpt-5.6-luna"], 2_000)).toEqual(["gpt-5.6-luna", "gpt-6-luna"]);
+    expect(modelChain(["gpt-6-luna", "gpt-5.6-luna"], 61_001)[0]).toBe("gpt-6-luna");
   });
 
   it.each([404, 429, 500, 502, 503, 504, "timeout"] as const)("treats %s as this model being unavailable", result => {
-    recordModelResult("answer", "gemini-3.6-flash", result, 0);
-    expect(modelChain(["gemini-3.6-flash"], 1).at(-1)).toBe("gemini-3.6-flash");
+    recordModelResult("answer", "gpt-6-luna", result, 0);
+    expect(modelChain(["gpt-6-luna", "gpt-5.6-luna"], 1).at(-1)).toBe("gpt-6-luna");
   });
 
   it.each([400, 401, 402, 403])("keeps the order for %s, which is about the request or the account", status => {
-    recordModelResult("answer", "gemini-3.6-flash", status, 0);
-    expect(modelChain(["gemini-3.6-flash"], 1)[0]).toBe("gemini-3.6-flash");
+    recordModelResult("answer", "gpt-6-luna", status, 0);
+    expect(modelChain(["gpt-6-luna", "gpt-5.6-luna"], 1)[0]).toBe("gpt-6-luna");
   });
 
   it("stops the chain when the provider refuses the account, since every model would fail the same way", () => {
-    expect(recordModelResult("answer", "gemini-3.6-flash", 402, 0)).toBe("stop");
-    expect(recordModelResult("answer", "gemini-3.6-flash", 403, 0)).toBe("stop");
-    expect(recordModelResult("answer", "gemini-3.6-flash", 503, 0)).toBe("next");
-    expect(recordModelResult("answer", "gemini-3.6-flash", 200, 0)).toBe("ok");
+    expect(recordModelResult("answer", "gpt-6-luna", 401, 0)).toBe("stop");
+    expect(recordModelResult("answer", "gpt-6-luna", 402, 0)).toBe("stop");
+    expect(recordModelResult("answer", "gpt-6-luna", 403, 0)).toBe("stop");
+    expect(recordModelResult("answer", "gpt-6-luna", 503, 0)).toBe("next");
+    expect(recordModelResult("answer", "gpt-6-luna", 200, 0)).toBe("ok");
   });
 
   it("demotes a hanging model for less time than one the provider refused", () => {
-    recordModelResult("answer", "gemini-3.6-flash", "timeout", 0);
-    expect(modelChain(["gemini-3.6-flash"], 19_000).at(-1)).toBe("gemini-3.6-flash");
-    expect(modelChain(["gemini-3.6-flash"], 20_001)[0]).toBe("gemini-3.6-flash");
+    recordModelResult("answer", "gpt-6-luna", "timeout", 0);
+    expect(modelChain(["gpt-6-luna", "gpt-5.6-luna"], 19_000).at(-1)).toBe("gpt-6-luna");
+    expect(modelChain(["gpt-6-luna", "gpt-5.6-luna"], 20_001)[0]).toBe("gpt-6-luna");
   });
 
   it("restores a model as soon as it answers again", () => {
-    recordModelResult("answer", "gemini-3.6-flash", 503, 0);
-    recordModelResult("answer", "gemini-3.6-flash", 200, 10);
-    expect(modelChain(["gemini-3.6-flash"], 20)[0]).toBe("gemini-3.6-flash");
+    recordModelResult("answer", "gpt-6-luna", 503, 0);
+    recordModelResult("answer", "gpt-6-luna", 200, 10);
+    expect(modelChain(["gpt-6-luna", "gpt-5.6-luna"], 20)[0]).toBe("gpt-6-luna");
   });
 
   it("logs the model and status of a failure, never the provider's text", () => {
-    recordModelResult("transcription", "gemini-3.8-flash", 503, 0);
-    expect(console.error).toHaveBeenCalledWith("[gemini] transcription: gemini-3.8-flash unavailable (503)");
-    recordModelResult("transcription", "gemini-3.8-flash", 200, 0);
+    recordModelResult("transcription", "gpt-transcribe", 503, 0);
+    expect(console.error).toHaveBeenCalledWith("[ai] transcription: gpt-transcribe unavailable (503)");
+    recordModelResult("transcription", "gpt-transcribe", 200, 0);
     expect(console.error).toHaveBeenCalledOnce();
   });
 });

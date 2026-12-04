@@ -17,7 +17,7 @@ describe("serverless Supabase route handlers", () => {
     vi.stubEnv("BACKEND_INTERNAL_URL", "");
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://vcpvpzxytleafevindjb.supabase.co");
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "test-anon-key");
-    vi.stubEnv("GEMINI_API_KEY", "test-gemini-key");
+    vi.stubEnv("OPENAI_API_KEY", "test-openai-key");
   });
 
   afterEach(() => {

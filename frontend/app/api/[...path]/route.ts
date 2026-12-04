@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { AnswerStoppedError, generateAnswerWithGemini } from "@/lib/server-answer";
+import { AnswerStoppedError, generateAnswer } from "@/lib/server-answer";
+import { openAIKey } from "@/lib/openai";
 import { proxyBackend } from "@/lib/server-proxy";
 import { isBrowserWorkspace } from "@/lib/workspace-mode";
 import { sanitizeInterviewContext } from "@/lib/interview-memory";
@@ -15,7 +16,7 @@ import {
   setSessionCookie
 } from "@/lib/server-supabase";
 import { chargeSession, type BillableSession } from "@/lib/session-usage";
-import { analyzeScreenWithGemini, MAX_SCREEN_IMAGE_BASE64, validScreenImage } from "@/lib/server-analyze";
+import { analyzeScreen, MAX_SCREEN_IMAGE_BASE64, validScreenImage } from "@/lib/server-analyze";
 
 export const maxDuration = 30;
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -61,7 +62,7 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
   // In pure browser workspace mode, data is kept locally on device.
   if (isBrowserWorkspace()) {
     if (request.method === "GET" && path === "health") {
-      return json({ status: "ok", database: "this browser", redis: "not used", ai_configured: Boolean(process.env.GEMINI_API_KEY), billing_configured: false });
+      return json({ status: "ok", database: "this browser", redis: "not used", ai_configured: Boolean(openAIKey()), billing_configured: false });
     }
     if (![...LIVE_ROUTES, "provider/check"].includes(path)) {
       return json({ detail: "Browser workspace data is stored on this device. This server route is unavailable." }, 404);
@@ -76,7 +77,7 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
       status: "ok",
       database: serverSupabase ? "Supabase PostgreSQL" : "this browser",
       redis: "not used",
-      ai_configured: Boolean(process.env.GEMINI_API_KEY),
+      ai_configured: Boolean(openAIKey()),
       billing_configured: true
     });
   }
@@ -493,9 +494,9 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
     return json({ detail: "Open the workspace on this site to use the AI service." }, 403);
   }
   if (limited(request, limitKind(path))) return json({ detail: "Too many requests. Wait a minute and try again." }, 429);
-  if (!process.env.GEMINI_API_KEY) return json({ detail: "The AI provider is not configured. Add GEMINI_API_KEY on the server." }, 503);
+  if (!openAIKey()) return json({ detail: "The AI provider is not configured. Add OPENAI_API_KEY on the server." }, 503);
   if (path === "provider/check" && request.method === "GET") {
-    const answer = await generateAnswerWithGemini("What is a hash map? Reply in one short sentence.");
+    const answer = await generateAnswer("What is a hash map? Reply in one short sentence.");
     return answer?.answer ? json({ ok: true, detail: "The AI provider responded successfully." }) : json({ detail: "The AI provider did not respond. Check its key, model access, and quota." }, 503);
   }
   if (!LIVE_ROUTES.includes(path) || request.method !== "POST") return json({ detail: "Method not allowed." }, 405);
@@ -545,7 +546,7 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
       async start(controller) {
         const send = (event: unknown) => { if (!cancellation.signal.aborted) controller.enqueue(encoder.encode(JSON.stringify(event) + "\n")); };
         try {
-          const reply = await analyzeScreenWithGemini(image, preferences, context, preview => send({ type: "preview", question: preview.question, answer: preview.answer }), AbortSignal.any([request.signal, cancellation.signal]));
+          const reply = await analyzeScreen(image, preferences, context, preview => send({ type: "preview", question: preview.question, answer: preview.answer }), AbortSignal.any([request.signal, cancellation.signal]));
           if (!reply) send({ type: "error", detail: "Screen analysis is unavailable right now. Try again in a moment." });
           else send({ type: "complete", requests_answer: Boolean(reply.answer), speaker_role: "unknown", question: reply.question, answer: reply.answer, evidence: [], keywords: [], latency_ms: Date.now() - started });
         } catch { send({ type: "error", detail: "The screen analysis was interrupted. Try again." }); }
@@ -570,7 +571,7 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
           async start(controller) {
             const send = (event: unknown) => { if (!cancellation.signal.aborted) controller.enqueue(encoder.encode(JSON.stringify(event) + "\n")); };
             try {
-              const reply = await generateAnswerWithGemini("", preferences, [], [], [], preview => {
+              const reply = await generateAnswer("", preferences, [], [], [], preview => {
                 if (typeof preview.transcript === "string" && preview.transcript.length <= 3000) {
                   const { transcript, ...answer } = preview;
                   send({ type: "preview", text: transcript, reply: { requests_answer: true, ...answer } });
@@ -587,7 +588,7 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
         });
         return new Response(stream, { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-cache, no-store, no-transform", "X-Accel-Buffering": "no" } });
       }
-      const reply = await generateAnswerWithGemini("", preferences, [], [], [], undefined, request.signal, context, clip);
+      const reply = await generateAnswer("", preferences, [], [], [], undefined, request.signal, context, clip);
       if (!reply || typeof reply.transcript !== "string") return json({ detail: "Audio understanding is unavailable. Please repeat the question." }, 503);
       const { transcript, ...answer } = reply;
       return json({ text: transcript, reply: answer });
@@ -620,7 +621,7 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
       async start(controller) {
         const send = (event: unknown) => { if (!cancellation.signal.aborted) controller.enqueue(encoder.encode(JSON.stringify(event) + "\n")); };
         try {
-          const reply = await generateAnswerWithGemini(question, preferences, evidence, history, speechHistory, preview => send({ type: "preview", ...preview }), AbortSignal.any([request.signal, cancellation.signal]), interviewContext, undefined, requestFocus, answerOptions);
+          const reply = await generateAnswer(question, preferences, evidence, history, speechHistory, preview => send({ type: "preview", ...preview }), AbortSignal.any([request.signal, cancellation.signal]), interviewContext, undefined, requestFocus, answerOptions);
           if (reply) send({ type: "complete", ...reply, evidence: usedEvidence(reply.evidence_indices), latency_ms: Date.now() - started });
           else send({ type: "error", detail: "The AI provider is temporarily unavailable or its quota was reached. Please repeat the question." });
         } catch (error) { send({ type: "error", detail: error instanceof AnswerStoppedError ? error.message : "The answer connection was interrupted. Please repeat the question." }); }
@@ -630,7 +631,7 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
     });
     return new Response(stream, { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-cache, no-store, no-transform", "X-Accel-Buffering": "no" } });
   }
-  const reply = await generateAnswerWithGemini(question, preferences, evidence, history, speechHistory, undefined, request.signal, interviewContext, undefined, requestFocus, answerOptions);
+  const reply = await generateAnswer(question, preferences, evidence, history, speechHistory, undefined, request.signal, interviewContext, undefined, requestFocus, answerOptions);
   if (!reply) return json({ detail: "The AI provider could not answer. Check model access, quota, and connection, then try again." }, 503);
   return json({ ...reply, evidence: usedEvidence(reply.evidence_indices), keywords: question.split(/\s+/).filter(w => w.length > 2).slice(0, 5), latency_ms: Date.now() - started });
 }

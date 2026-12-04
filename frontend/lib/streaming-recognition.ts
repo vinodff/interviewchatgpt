@@ -1,13 +1,14 @@
 import { api, ApiError, post } from "./api";
 import { AudioCapture } from "./capture";
 import { packetSamples, signalLevel } from "./quiet-audio";
-import { SPEECH_SERVICE_UNAVAILABLE, speechCloseMessage, streamingSpeechSetup, type StreamingSpeechTicket } from "./streaming-speech-config";
+import { CLIENT_SECRET_PREFIX, REALTIME_TRANSCRIPTION_URL, SPEECH_SERVICE_UNAVAILABLE, speechCloseMessage, type StreamingSpeechTicket } from "./streaming-speech-config";
 import type { MicrophoneLevel } from "./enhanced-recognition";
 import type { CaptureFactory, PacketCapture } from "./desktop-audio";
 
 type SpeechResult = { 0: { transcript: string }; isFinal: boolean; length: number };
 type SpeechEvent = { resultIndex: number; results: SpeechResult[]; audio_start_ms: number; audio_end_ms: number };
 type Frame = { data: string; end: boolean; at: number; voiced: boolean };
+type RealtimeEvent = { type?: unknown; item_id?: unknown; delta?: unknown; transcript?: unknown; error?: { code?: unknown; message?: unknown } };
 
 /** Below this level a 100 ms frame is silence, even in a perfectly quiet room. */
 const SPEECH_RMS = 0.00012;
@@ -21,12 +22,32 @@ const NOISE_MARGIN = 2;
 const NOISE_WINDOW_FRAMES = 100;
 /** The quietest frame says little about the room until about a second of audio has been heard. */
 const MIN_NOISE_FRAMES = 10;
-/** Silent frames in a row that end a turn locally, so the provider finalizes without waiting on its own timer. */
+/** Silent frames in a row that end a turn locally; the audio is then committed and the provider finalizes it. */
 const END_SILENCE_FRAMES = 4;
+/** Ten seconds of audio with no speech, locally or from the provider, is dropped instead of committed. */
+const IDLE_CLEAR_FRAMES = 100;
+/** Speech the provider heard but the local detector did not (very quiet) is committed after this much quiet. */
+const PROVIDER_ONLY_COMMIT_MS = 1500;
+/** Renew at a quiet boundary well before the provider's 60-minute session limit. */
+const RENEW_AFTER_MS = 20 * 60000;
+const SESSION_LIMIT_MS = 55 * 60000;
 /** Audio that may wait for the socket: six seconds of 100 ms frames. */
 const MAX_QUEUED_FRAMES = 60;
 /** Startup audio kept when the first connection is slow; older frames would count as a stalled connection. */
 const STARTUP_BACKLOG_MS = 5000;
+
+/** 16 kHz microphone samples to the provider's 24 kHz, linearly interpolated, with gain and clipping applied. */
+export function toProviderPcm(samples: Int16Array, gain: number): Uint8Array {
+  const length = Math.floor(samples.length * 3 / 2);
+  const bytes = new Uint8Array(length * 2); const view = new DataView(bytes.buffer);
+  for (let index = 0; index < length; index++) {
+    const position = index * 2 / 3; const left = Math.floor(position);
+    const right = Math.min(left + 1, samples.length - 1);
+    const value = samples[left] + (samples[right] - samples[left]) * (position - left);
+    view.setInt16(index * 2, Math.max(-32768, Math.min(32767, Math.round(value * gain))), true);
+  }
+  return bytes;
+}
 
 /**
  * Speech threshold for this room. A fixed threshold alone never sees a pause once fan or street noise
@@ -60,14 +81,16 @@ export class StreamingRecognition {
   private lastAudibleAt = 0;
   private turnStartedAt = 0;
   private connectedAt = 0;
-  private pendingTranscript = false;
-  private sentFrames = 0;
-  private lastVoicedFrame = 0;
-  private confirmedAudioEnd = 0;
-  private cloudActive = false;
-  private cloudStarts = 0;
-  private cloudEnds = 0;
-  private cloudFinals = 0;
+  /** Audio sent since the last commit or clear, and whether any of it was speech locally or for the provider. */
+  private bufferFrames = 0;
+  private bufferVoiced = false;
+  private bufferItem: string | null = null;
+  private lastDeltaAt = 0;
+  /** Transcript text per provider item that has not been finalized yet. */
+  private interim = new Map<string, string>();
+  private committedItems = new Set<string>();
+  /** Commits sent whose final transcript has not arrived. */
+  private unfinishedCommits = 0;
   private handshake: ReturnType<typeof setTimeout> | null = null;
   private rotation: ReturnType<typeof setInterval> | null = null;
   private deadline: ReturnType<typeof setTimeout> | null = null;
@@ -89,7 +112,7 @@ export class StreamingRecognition {
       this.capture = this.createCapture ? this.createCapture(onPacket, onEnded) : new AudioCapture("microphone", onPacket, () => onEnded(), { enhanced: true });
       // A supplied capture explains its own failure (for example, which source was denied).
       void this.capture.ready.catch(error => this.fail(this.createCapture && error instanceof Error && error.message ? error.message : "Microphone access failed. Allow microphone access and restart."));
-      // Fetch the speech token and open the socket while the microphone starts; audio queues until setup completes.
+      // Fetch the speech token and open the socket while the microphone starts; audio queues until the session is ready.
       void this.connect();
     } catch { this.fail("Microphone capture could not start. Check browser permissions."); }
   }
@@ -109,9 +132,9 @@ export class StreamingRecognition {
     else this.silence++;
     const end = this.audible && this.silence >= END_SILENCE_FRAMES;
     if (end) this.audible = false;
-    const bytes = new Uint8Array(samples.length * 2); const view = new DataView(bytes.buffer);
-    samples.forEach((sample, index) => view.setInt16(index * 2, Math.round(sample * this.gain), true));
-    const frame = { data: btoa(String.fromCharCode(...bytes)), end, at: now, voiced: heard };
+    const bytes = toProviderPcm(samples, this.gain);
+    let binary = ""; for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+    const frame = { data: btoa(binary), end, at: now, voiced: heard };
     if (this.queue.length >= MAX_QUEUED_FRAMES) {
       // A slow first connection (a busy provider) only costs audio from before listening started; it must not end the session.
       if (this.everConnected) { this.fail("Streaming recognition could not keep up before its audio buffer filled. Select Enhanced microphone and restart."); return; }
@@ -128,10 +151,11 @@ export class StreamingRecognition {
     try {
       const ticket = await api<StreamingSpeechTicket>("/live/speech-ticket", { ...post({}), signal: request.signal });
       if (this.stopped || request.signal.aborted) return;
-      if (typeof ticket.token !== "string" || !ticket.token.startsWith("auth_tokens/") || ticket.token.length > 8192 || !Number.isFinite(ticket.expires_at) || ticket.expires_at <= Date.now()) throw new Error();
-      const ws = new WebSocket(`wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=${encodeURIComponent(ticket.token)}`);
+      if (typeof ticket.token !== "string" || !ticket.token.startsWith(CLIENT_SECRET_PREFIX) || ticket.token.length > 8192 || !/^[\w-]+$/.test(ticket.token) || !Number.isFinite(ticket.expires_at) || ticket.expires_at <= Date.now()) throw new Error();
+      // Browsers cannot set headers on a WebSocket; the realtime API takes the short-lived secret as a subprotocol.
+      const ws = new WebSocket(REALTIME_TRANSCRIPTION_URL, ["realtime", `openai-insecure-api-key.${ticket.token}`]);
       this.socket = ws; ws.binaryType = "arraybuffer";
-      ws.onopen = () => { if (this.current(ws)) { try { ws.send(JSON.stringify({ setup: streamingSpeechSetup() })); } catch { this.fail("Streaming speech setup failed. Restart the session."); } } };
+      ws.onopen = () => { /* The session settings travel inside the secret; session.created means ready. */ };
       ws.onmessage = event => { if (this.current(ws)) this.receive(event.data); };
       ws.onerror = () => { /* onclose owns the bounded reconnect and error message. */ };
       ws.onclose = (event?: CloseEvent) => {
@@ -139,7 +163,7 @@ export class StreamingRecognition {
         this.releaseSocket();
         // The provider has no per-packet acknowledgement. A broken socket
         // cannot safely replay speech or prove the last words were received.
-        // Its close reason tells an account problem (e.g. depleted credits) apart from a dropped connection.
+        // Its close reason tells an account problem (e.g. exhausted quota) apart from a dropped connection.
         this.fail(speechCloseMessage(event?.reason));
       };
     } catch (error) {
@@ -152,59 +176,88 @@ export class StreamingRecognition {
   private current(ws: WebSocket): boolean { return !this.stopped && this.socket === ws; }
 
   private receive(data: unknown): void {
+    let event: RealtimeEvent;
     try {
       const raw = typeof data === "string" ? data : data instanceof ArrayBuffer ? new TextDecoder().decode(data) : "";
-      if (!raw || raw.length > 65536) throw new Error();
-      const message = JSON.parse(raw);
-      if (!message || typeof message !== "object" || Array.isArray(message) || message.error) throw new Error();
-      if (message.setupComplete) {
-        if (this.connected) throw new Error();
-        this.connected = true; this.connecting = false; this.connectedAt = Date.now();
-        if (!this.everConnected) {
-          // Keep only recent startup audio, so a slow first handshake is not mistaken for a stalled connection.
-          this.everConnected = true;
-          const oldest = this.connectedAt - STARTUP_BACKLOG_MS; this.queue = this.queue.filter(frame => frame.at >= oldest);
-        }
-        if (this.handshake) clearTimeout(this.handshake); this.handshake = null;
-        this.pump(); if (this.stopped) return;
-        // Ready means both halves are live: the socket (now) and the microphone (may still be starting).
-        void (this.capture?.ready ?? Promise.resolve()).then(() => {
-          if (this.stopped || !this.resolveReady) return;
-          this.resolveReady(); this.resolveReady = null; this.rejectReady = null;
-          this.onStatus("Streaming microphone active. Speech appears as it is heard; quiet input is amplified.");
-        }, () => undefined);
-        // Renew at a quiet boundary before the provider's ten-minute connection limit.
-        this.rotation = setInterval(() => this.rotate(), 1000);
-        this.deadline = setTimeout(() => this.fail("The speech connection reached its time limit during continuous audio. Restart the session to continue."), 9.5 * 60000);
-      }
-      const content = message.serverContent;
-      if (content?.inputTranscription) this.transcript(content.inputTranscription.text, true);
-      else if (content?.interimInputTranscription) this.transcript(content.interimInputTranscription.text, false);
-      const activity = message.voiceActivity;
-      if (activity?.type === "ACTIVITY_START") { this.cloudActive = true; this.cloudStarts++; }
-      if (activity?.type === "ACTIVITY_END") {
-        this.cloudActive = false; this.cloudEnds++;
-        if (typeof activity.audioOffset === "string" && /^\d+(?:\.\d+)?s$/.test(activity.audioOffset)) {
-          const seconds = Number(activity.audioOffset.slice(0, -1));
-          if (seconds <= this.sentFrames / 10 + 0.1) this.confirmedAudioEnd = Math.max(this.confirmedAudioEnd, seconds);
-        }
-      }
-      if (message.goAway && !this.stopped) {
-        if (this.safeBoundary()) this.renew();
-        else this.fail("The speech provider is renewing its connection. Restart and repeat the last question.");
-      }
-    } catch { this.fail("The streaming speech service returned an invalid response. Restart the session."); }
+      if (!raw || raw.length > 262144) throw new Error();
+      const parsed: unknown = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || typeof (parsed as RealtimeEvent).type !== "string") throw new Error();
+      event = parsed as RealtimeEvent;
+    } catch { this.fail("The streaming speech service returned an invalid response. Restart the session."); return; }
+    switch (event.type) {
+      case "session.created": this.sessionReady(); return;
+      case "input_audio_buffer.committed": this.acknowledged(event); return;
+      case "conversation.item.input_audio_transcription.delta": this.delta(event); return;
+      case "conversation.item.input_audio_transcription.completed": this.completed(event); return;
+      case "conversation.item.input_audio_transcription.failed": this.transcriptionFailed(event); return;
+      case "error": this.providerError(event); return;
+      default: return; // Acknowledgements such as conversation.item.added carry nothing the recognizer needs.
+    }
   }
 
-  private transcript(value: unknown, final: boolean): void {
-    if (typeof value !== "string" || value.length > 4000) throw new Error();
-    const text = value.trim();
-    if (final) {
-      if (!text && this.pendingTranscript) throw new Error();
-      this.pendingTranscript = false; this.cloudFinals++;
+  private sessionReady(): void {
+    if (this.connected) { this.fail("The streaming speech service returned an invalid response. Restart the session."); return; }
+    this.connected = true; this.connecting = false; this.connectedAt = Date.now();
+    if (!this.everConnected) {
+      // Keep only recent startup audio, so a slow first handshake is not mistaken for a stalled connection.
+      this.everConnected = true;
+      const oldest = this.connectedAt - STARTUP_BACKLOG_MS; this.queue = this.queue.filter(frame => frame.at >= oldest);
     }
-    if (!text) { if (final) this.turnStartedAt = 0; return; }
-    this.pendingTranscript = !final;
+    if (this.handshake) clearTimeout(this.handshake); this.handshake = null;
+    this.pump(); if (this.stopped) return;
+    // Ready means both halves are live: the socket (now) and the microphone (may still be starting).
+    void (this.capture?.ready ?? Promise.resolve()).then(() => {
+      if (this.stopped || !this.resolveReady) return;
+      this.resolveReady(); this.resolveReady = null; this.rejectReady = null;
+      this.onStatus("Streaming microphone active. Speech appears as it is heard; quiet input is amplified.");
+    }, () => undefined);
+    this.rotation = setInterval(() => this.rotate(), 1000);
+    this.deadline = setTimeout(() => this.fail("The speech connection reached its time limit during continuous audio. Restart the session to continue."), SESSION_LIMIT_MS);
+  }
+
+  /** Late words for a committed turn can arrive before this; from now on they no longer count as uncommitted speech. */
+  private acknowledged(event: RealtimeEvent): void {
+    if (typeof event.item_id !== "string") return;
+    this.committedItems.add(event.item_id);
+    if (this.bufferItem === event.item_id) this.bufferItem = null;
+  }
+
+  private delta(event: RealtimeEvent): void {
+    if (typeof event.item_id !== "string" || typeof event.delta !== "string") { this.fail("The streaming speech service returned an invalid response. Restart the session."); return; }
+    const text = (this.interim.get(event.item_id) ?? "") + event.delta;
+    if (text.length > 4000) { this.fail("The streaming speech service returned an invalid response. Restart the session."); return; }
+    this.interim.set(event.item_id, text);
+    if (!this.committedItems.has(event.item_id)) { this.bufferItem = event.item_id; this.lastDeltaAt = Date.now(); }
+    if (text.trim()) this.emit(text.trim(), false);
+  }
+
+  private completed(event: RealtimeEvent): void {
+    if (typeof event.item_id !== "string" || typeof event.transcript !== "string" || event.transcript.length > 4000) { this.fail("The streaming speech service returned an invalid response. Restart the session."); return; }
+    // An empty final after interim words keeps those words, so a question already on screen is not lost.
+    this.finish(event.item_id, event.transcript.trim() || (this.interim.get(event.item_id) ?? "").trim());
+  }
+
+  /** A failed item keeps the words already heard, so the question is not lost. */
+  private transcriptionFailed(event: RealtimeEvent): void {
+    if (typeof event.item_id !== "string") return;
+    this.finish(event.item_id, (this.interim.get(event.item_id) ?? "").trim());
+  }
+
+  private finish(item: string, text: string): void {
+    this.interim.delete(item);
+    if (this.bufferItem === item) this.bufferItem = null;
+    if (this.committedItems.delete(item)) this.unfinishedCommits = Math.max(0, this.unfinishedCommits - 1);
+    if (text) this.emit(text, true);
+    else this.turnStartedAt = 0;
+  }
+
+  private providerError(event: RealtimeEvent): void {
+    // Committing an empty buffer only means the turn was already sent; it does not affect the session.
+    if (event.error?.code === "input_audio_buffer_commit_empty") { this.unfinishedCommits = Math.max(0, this.unfinishedCommits - 1); return; }
+    this.fail(speechCloseMessage(event.error?.message));
+  }
+
+  private emit(text: string, final: boolean): void {
     this.onresult?.({ resultIndex: 0, results: [{ 0: { transcript: text }, isFinal: final, length: 1 }], audio_start_ms: this.turnStartedAt || Date.now(), audio_end_ms: this.lastAudibleAt || Date.now() });
     if (final) { this.turnStartedAt = 0; this.onend?.(); }
   }
@@ -213,11 +266,23 @@ export class StreamingRecognition {
     const ws = this.socket;
     if (!ws || ws.readyState !== WebSocket.OPEN || Date.now() - frame.at > 6000) { this.fail("The speech connection cannot keep up with microphone audio. Restart the session."); return; }
     try {
-      ws.send(JSON.stringify({ realtimeInput: { audio: { data: frame.data, mimeType: "audio/pcm;rate=16000" } } }));
-      this.sentFrames++; if (frame.voiced) this.lastVoicedFrame = this.sentFrames;
-      if (frame.end) ws.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } }));
+      ws.send(JSON.stringify({ type: "input_audio_buffer.append", audio: frame.data }));
+      this.bufferFrames++; if (frame.voiced) this.bufferVoiced = true;
+      const providerOnly = !this.bufferVoiced && this.bufferItem !== null && !this.audible && Date.now() - this.lastDeltaAt >= PROVIDER_ONLY_COMMIT_MS;
+      if (frame.end || providerOnly) this.commit(ws);
+      else if (!this.bufferVoiced && this.bufferItem === null && this.bufferFrames >= IDLE_CLEAR_FRAMES) {
+        ws.send(JSON.stringify({ type: "input_audio_buffer.clear" })); this.resetBuffer();
+      }
     } catch { this.fail("Microphone audio could not reach speech recognition. Restart the session."); }
   }
+
+  /** Ends the provider's turn now, so its final transcript does not wait for more audio. */
+  private commit(ws: WebSocket): void {
+    ws.send(JSON.stringify({ type: "input_audio_buffer.commit" }));
+    this.unfinishedCommits++; this.resetBuffer();
+  }
+
+  private resetBuffer(): void { this.bufferFrames = 0; this.bufferVoiced = false; this.bufferItem = null; }
 
   private pump(): void {
     if (this.stopped || !this.connected || this.pumpTimer || !this.queue.length) return;
@@ -229,18 +294,15 @@ export class StreamingRecognition {
   }
 
   private rotate(): void {
-    if (Date.now() - this.connectedAt >= 8 * 60000 && this.safeBoundary()) this.renew();
+    if (Date.now() - this.connectedAt >= RENEW_AFTER_MS && this.safeBoundary()) this.renew();
   }
+  /** Renewing drops the uncommitted buffer and any transcript still on its way, so both must be empty. */
   private safeBoundary(): boolean {
-    // A delayed final for an OLD turn cannot acknowledge newer voiced frames.
-    // The provider's VAD audio offset must cover all locally detected speech.
-    return !this.pendingTranscript && !this.cloudActive && !this.audible && !this.queue.length
-      && this.cloudStarts === this.cloudEnds && this.cloudStarts === this.cloudFinals
-      && this.lastVoicedFrame / 10 <= this.confirmedAudioEnd && Date.now() - this.lastAudibleAt > 2000;
+    return !this.unfinishedCommits && !this.bufferVoiced && this.bufferItem === null
+      && !this.audible && !this.queue.length && Date.now() - this.lastAudibleAt > 2000;
   }
   private renew(): void {
-    this.releaseSocket(); this.sentFrames = 0; this.lastVoicedFrame = 0; this.confirmedAudioEnd = 0; this.cloudActive = false;
-    this.cloudStarts = 0; this.cloudEnds = 0; this.cloudFinals = 0;
+    this.releaseSocket(); this.resetBuffer(); this.interim.clear(); this.committedItems.clear(); this.unfinishedCommits = 0;
     void this.connect();
   }
   private releaseSocket(): void {

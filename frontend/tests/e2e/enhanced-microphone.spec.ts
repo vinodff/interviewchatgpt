@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { writeFileSync } from "node:fs";
 
 test.use({ launchOptions: process.env.E2E_QUIET_AUDIO_FILE ? { args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", `--use-file-for-fake-audio-capture=${process.env.E2E_QUIET_AUDIO_FILE}%noloop`] } : {} });
-test("quiet recorded speech reaches an answer through real PCM capture and Gemini transcription", async ({ page }, testInfo) => {
+test("quiet recorded speech reaches an answer through real PCM capture and OpenAI transcription", async ({ page }, testInfo) => {
   test.skip(process.env.E2E_BROWSER_MODE !== "1" || !process.env.E2E_QUIET_AUDIO_FILE, "Requires browser mode and a quiet PCM audio fixture.");
   test.setTimeout(90000);
   const errors: string[] = []; page.on("pageerror", error => errors.push(error.message));
@@ -48,7 +48,7 @@ test("quiet recorded speech reaches an answer through real PCM capture and Gemin
   const timing = await page.evaluate(() => ({ mic_started_ms: (window as unknown as { testMicStarted: number }).testMicStarted, first_answer_ms: (window as unknown as { testFirstAnswer: number }).testFirstAnswer }));
   const voiceEndMs = Number(process.env.E2E_VOICE_END_MS || 0);
   expect(timing.first_answer_ms).toBeGreaterThan(timing.mic_started_ms);
-  writeFileSync(testInfo.outputPath("voice-latency.json"), JSON.stringify({ ...timing, estimated_after_fixture_speech_end_ms: voiceEndMs ? timing.first_answer_ms - timing.mic_started_ms - voiceEndMs : null, requests: requests.map(item => ({ ...item, duration_ms: item.complete_ms === undefined ? null : item.complete_ms - item.started_ms })), scope: "Synthetic audio through real Chromium capture and Gemini; fixture-end estimate excludes microphone hardware variability." }, null, 2));
+  writeFileSync(testInfo.outputPath("voice-latency.json"), JSON.stringify({ ...timing, estimated_after_fixture_speech_end_ms: voiceEndMs ? timing.first_answer_ms - timing.mic_started_ms - voiceEndMs : null, requests: requests.map(item => ({ ...item, duration_ms: item.complete_ms === undefined ? null : item.complete_ms - item.started_ms })), scope: "Synthetic audio through real Chromium capture and OpenAI; fixture-end estimate excludes microphone hardware variability." }, null, 2));
   await page.getByRole("button", { name: "End interview", exact: true }).click();
   await expect(page.getByRole("button", { name: "Start live interview", exact: false })).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { testMicTracks: MediaStreamTrack[] }).testMicTracks.every(track => track.readyState === "ended"))).toBe(true);

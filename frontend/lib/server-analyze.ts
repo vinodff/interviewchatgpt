@@ -1,5 +1,6 @@
-import { previewInterviewJson, readGeminiStream, type AnswerPreview } from "./answer-stream";
-import { modelAttempts, modelChain, recordModelResult, thinkingFor } from "./gemini-models";
+import { previewInterviewJson, readResponseStream, type AnswerPreview } from "./answer-stream";
+import { modelAttempts, modelChain, reasoningFor, recordModelResult, textModels } from "./ai-models";
+import { failureStatus, jsonSchemaFormat, OPENAI_API, openAIHeaders, openAIKey } from "./openai";
 import type { InterviewContext } from "./interview-memory";
 
 /** All models together must finish inside the route's 30s limit. */
@@ -34,7 +35,7 @@ Decide what the person needs right now from what is visible. Prefer, in order:
 3) A multiple-choice, short-answer, or slide question.
 4) A diagram, schema, or document under discussion.
 Ignore browser chrome, taskbars, chat sidebars, wallpaper, and this assistant's own floating window.
-Return JSON. "question" is a short restatement of the task or error in one sentence. "answer" solves or explains it directly — do not narrate the screenshot.
+Return the required JSON. "question" is a short restatement of the task or error in one sentence. "answer" solves or explains it directly — do not narrate the screenshot.
 For a coding problem or bug fix, start the answer with one fenced code block tagged with its language (use the language visible on screen, or Python when none is shown), keep lines under 60 characters, then give at most two short sentences on the approach, the fix, and time/space complexity when relevant.
 For a multiple-choice question, name the correct option first, then one or two sentences on why.
 If the screenshot shows no readable task or error, set requests_answer=false with an empty question and answer.
@@ -44,19 +45,20 @@ Answer in the language named by preferences.language (English when absent), keep
  * Reads the visible task from a screenshot and answers it.
  * Streams previews through onPartial and returns null when the provider cannot help.
  */
-export async function analyzeScreenWithGemini(
+export async function analyzeScreen(
   image: { data: string; mime: ScreenImageType },
   preferences: Record<string, unknown>,
   context: InterviewContext | null,
   onPartial: (preview: AnswerPreview) => void,
   signal: AbortSignal,
 ): Promise<ScreenReply | null> {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = openAIKey();
   if (!apiKey) return null;
   const language = typeof preferences.language === "string" ? preferences.language.slice(0, 40) : "English";
   const role = typeof preferences.role === "string" ? preferences.role.slice(0, 120) : "";
   const prompt = JSON.stringify({ preferences: { language, ...(role ? { role } : {}) }, ...(context ? { recent_topics: context.earlier_topics.slice(-4).map(topic => topic.question.slice(0, 160)) } : {}) });
-  const models = modelChain([process.env.GEMINI_VISION_MODEL || "gemini-3.8-flash", "gemini-3.6-flash"]);
+  const vision = process.env.OPENAI_VISION_MODEL?.trim();
+  const models = modelChain(vision ? [vision, ...textModels()] : textModels());
   const deadline = Date.now() + ANALYZE_BUDGET_MS;
   for (const { model, timeoutMs: attemptMs } of modelAttempts(models, ANALYZE_ATTEMPT_MS, deadline)) {
     if (signal.aborted) return null;
@@ -66,27 +68,24 @@ export async function analyzeScreenWithGemini(
     // A model that has not started streaming by now is hanging; leave it time to think, and the fallbacks time to answer.
     const firstTokenTimer = setTimeout(() => { if (!started) { hung = true; timeout.abort(); } }, ANALYZE_FIRST_TOKEN_MS);
     try {
-      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`, {
-        method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+      const response = await fetch(`${OPENAI_API}/responses`, {
+        method: "POST", headers: openAIHeaders(apiKey),
         signal: AbortSignal.any([signal, timeout.signal]),
         body: JSON.stringify({
-          systemInstruction: { parts: [{ text: ANALYZE_INSTRUCTION }] },
-          contents: [{ parts: [{ text: prompt }, { inlineData: { mimeType: image.mime, data: image.data } }] }],
-          generationConfig: {
-            responseMimeType: "application/json", maxOutputTokens: 2048, temperature: 0.2,
-            responseSchema: { type: "OBJECT", propertyOrdering: ["requests_answer", "question", "answer"], properties: { requests_answer: { type: "BOOLEAN" }, question: { type: "STRING" }, answer: { type: "STRING" } }, required: ["requests_answer", "question", "answer"] },
-            ...thinkingFor(model),
-          },
+          model, instructions: ANALYZE_INSTRUCTION, stream: true, store: false, max_output_tokens: 4096,
+          input: [{ role: "user", content: [{ type: "input_text", text: prompt }, { type: "input_image", image_url: `data:${image.mime};base64,${image.data}`, detail: "high" }] }],
+          text: jsonSchemaFormat("screen_reply", { requests_answer: { type: "boolean" }, question: { type: "string" }, answer: { type: "string" } }),
+          ...reasoningFor(model, "low"),
         }),
       });
-      const verdict = recordModelResult("analyze", model, response.status);
-      if (!response.ok) { await response.body?.cancel().catch(() => undefined); if (verdict === "stop") return null; continue; }
-      const streamed = await readGeminiStream(response, raw => {
+      if (!response.ok) { if (recordModelResult("analyze", model, await failureStatus(response)) === "stop") return null; continue; }
+      recordModelResult("analyze", model, response.status);
+      const streamed = await readResponseStream(response, raw => {
         started = true; clearTimeout(firstTokenTimer);
         const preview = previewInterviewJson(raw);
         if (preview?.question && preview.answer) { emitted = true; onPartial(preview); }
       });
-      if (streamed.finishReason && streamed.finishReason !== "STOP") { if (emitted) return null; continue; }
+      if (streamed.status !== "completed") { if (emitted) return null; continue; }
       const parsed: unknown = JSON.parse(streamed.text);
       if (!parsed || typeof parsed !== "object") continue;
       const result = parsed as Record<string, unknown>;

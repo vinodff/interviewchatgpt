@@ -23,19 +23,16 @@ async function mockAccount(page: Page) {
   await page.route(/\/api\/sessions\/s-new\/(usage|turn|stop)$/, route => route.fulfill(json(route.request().url().endsWith("/usage") ? { user: { ...user, minutes_used: 2.2 } } : { id: "s-new", status: "ended", ok: true })));
   await page.route("**/api/profile", route => route.fulfill(json(user)));
   await page.route("**/api/knowledge/search**", route => route.fulfill(json([])));
-  await page.route("**/api/live/speech-ticket", route => route.fulfill(json({ token: "auth_tokens/e2e-desktop", expires_at: Date.now() + 600000 })));
+  await page.route("**/api/live/speech-ticket", route => route.fulfill(json({ token: "ek_e2e-desktop", expires_at: Date.now() + 600000 })));
   await page.route("**/api/live/answer", route => route.fulfill({ status: 200, contentType: "application/x-ndjson", body: [
     { type: "preview", question: "What is Python?", answer: answer.slice(0, 60), speaker_role: "interviewer" },
     { type: "complete", requests_answer: true, speaker_role: "interviewer", question: "What is Python?", answer, evidence: [], keywords: ["python"], latency_ms: 420 },
   ].map(event => JSON.stringify(event)).join("\n") + "\n" }));
-  // The streaming speech socket: accept the setup, then "hear" one interviewer question.
-  await page.routeWebSocket(/generativelanguage\.googleapis\.com/, ws => {
-    ws.onMessage(message => {
-      const data = JSON.parse(String(message));
-      if (!data.setup) return;
-      ws.send(JSON.stringify({ setupComplete: {} }));
-      setTimeout(() => ws.send(JSON.stringify({ serverContent: { inputTranscription: { text: "Yeah, hello. Um, what is Python?" } } })), 1200);
-    });
+  // The streaming speech socket: open the transcription session, then "hear" one interviewer question.
+  await page.routeWebSocket(/api\.openai\.com\/v1\/realtime/, ws => {
+    ws.onMessage(() => undefined);
+    ws.send(JSON.stringify({ type: "session.created", session: { type: "transcription" } }));
+    setTimeout(() => ws.send(JSON.stringify({ type: "conversation.item.input_audio_transcription.completed", item_id: "item_1", content_index: 0, transcript: "Yeah, hello. Um, what is Python?" })), 1200);
   });
 }
 

@@ -1,4 +1,7 @@
 import { NextRequest } from "next/server";
+import { mainModel, reasoningFor } from "@/lib/ai-models";
+import { readResponseStream } from "@/lib/answer-stream";
+import { OPENAI_API, openAIHeaders, openAIKey } from "@/lib/openai";
 
 // ─── Knowledge base ────────────────────────────────────────────────────────
 const KNOWLEDGE = `
@@ -113,72 +116,58 @@ KNOWLEDGE BASE:
 ${KNOWLEDGE}`;
 
 // ─── Types ─────────────────────────────────────────────────────────────────
+/** The chat widget's message format; "model" is the assistant. */
 interface ChatMessage { role: "user" | "model"; parts: { text: string }[] }
+const MAX_TURNS = 12;
+const MAX_MESSAGE_CHARS = 4000;
+
+/** The last turns as Responses API input; anything malformed is rejected rather than forwarded. */
+function chatInput(messages: unknown): Array<{ role: "user" | "assistant"; content: string }> | null {
+  if (!Array.isArray(messages) || messages.length === 0) return null;
+  const turns = messages.slice(-MAX_TURNS).map(message => {
+    const { role, parts } = (message ?? {}) as Partial<ChatMessage>;
+    if ((role !== "user" && role !== "model") || !Array.isArray(parts)) return null;
+    const text = parts.map(part => typeof part?.text === "string" ? part.text : "").join("").slice(0, MAX_MESSAGE_CHARS);
+    return text.trim() ? { role: role === "model" ? "assistant" as const : "user" as const, content: text } : null;
+  });
+  return turns.every(Boolean) ? turns as Array<{ role: "user" | "assistant"; content: string }> : null;
+}
+
+const jsonError = (error: string, status: number) => new Response(JSON.stringify({ error }), { status, headers: { "Content-Type": "application/json" } });
 
 export async function POST(request: NextRequest) {
   try {
-    const { messages } = await request.json() as { messages: ChatMessage[] };
-    if (!Array.isArray(messages) || messages.length === 0) {
-      return new Response(JSON.stringify({ error: "No messages provided." }), { status: 400, headers: { "Content-Type": "application/json" } });
-    }
+    const { messages } = await request.json() as { messages?: unknown };
+    const input = chatInput(messages);
+    if (!input) return jsonError("No messages provided.", 400);
 
-    const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_API_KEY;
-    if (!apiKey) {
-      return new Response(JSON.stringify({ error: "AI service not configured." }), { status: 503, headers: { "Content-Type": "application/json" } });
-    }
+    const apiKey = openAIKey();
+    if (!apiKey) return jsonError("AI service not configured.", 503);
 
-    // Build Gemini request — streaming NDJSON
-    const geminiBody = {
-      system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
-      contents: messages.slice(-12), // last 12 turns max
-      generationConfig: { maxOutputTokens: 512, temperature: 0.4, topP: 0.9 },
-    };
-
-    // gemini-2.0-flash-lite was retired (Google returns 404), which broke the site chat with a 502.
-    const model = process.env.GEMINI_CHAT_MODEL || process.env.GEMINI_FAST_MODEL || "gemini-3.5-flash-lite";
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?key=${apiKey}&alt=sse`;
-
-    const upstream = await fetch(url, {
+    const model = process.env.OPENAI_CHAT_MODEL?.trim() || mainModel();
+    const upstream = await fetch(`${OPENAI_API}/responses`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(geminiBody),
+      headers: openAIHeaders(apiKey),
+      signal: request.signal,
+      body: JSON.stringify({ model, instructions: SYSTEM_PROMPT, input, stream: true, store: false, max_output_tokens: 512, ...reasoningFor(model, "none") }),
     });
 
-    if (!upstream.ok) {
-      const err = await upstream.text().catch(() => "");
-      console.error("[chat] Gemini error:", upstream.status, err.slice(0, 300));
-      return new Response(JSON.stringify({ error: "AI service error. Please try again." }), { status: 502, headers: { "Content-Type": "application/json" } });
+    if (!upstream.ok || !upstream.body) {
+      // Status only: provider error text can echo request details.
+      console.error("[chat] AI provider error:", upstream.status);
+      await upstream.body?.cancel().catch(() => undefined);
+      return jsonError("AI service error. Please try again.", 502);
     }
 
-    // Stream SSE → plain text chunks to client
+    // Stream the answer's text deltas to the client as plain text.
     const encoder = new TextEncoder();
+    const body = upstream.body;
     const stream = new ReadableStream({
       async start(controller) {
-        const reader = upstream.body!.getReader();
-        const decoder = new TextDecoder();
-        let buf = "";
         try {
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            buf += decoder.decode(value, { stream: true });
-            const lines = buf.split("\n");
-            buf = lines.pop() ?? "";
-            for (const line of lines) {
-              if (!line.startsWith("data: ")) continue;
-              const json = line.slice(6).trim();
-              if (!json || json === "[DONE]") continue;
-              try {
-                const parsed = JSON.parse(json);
-                const text: string = parsed?.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
-                if (text) controller.enqueue(encoder.encode(text));
-              } catch { /* skip malformed */ }
-            }
-          }
-        } finally {
-          reader.releaseLock();
-          controller.close();
-        }
+          await readResponseStream(new Response(body), (_text, delta) => controller.enqueue(encoder.encode(delta)));
+        } catch { /* The client shows what arrived; a broken stream just ends it. */ }
+        finally { try { controller.close(); } catch { /* The client already left. */ } }
       },
     });
 
@@ -190,8 +179,7 @@ export async function POST(request: NextRequest) {
       },
     });
   } catch (err) {
-    console.error("[chat] Unexpected error:", err);
-    return new Response(JSON.stringify({ error: "Something went wrong. Please try again." }), { status: 500, headers: { "Content-Type": "application/json" } });
+    console.error("[chat] Unexpected error:", err instanceof Error ? err.name : "unknown");
+    return jsonError("Something went wrong. Please try again.", 500);
   }
 }
-

@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test.beforeEach(() => { test.skip(process.env.E2E_TEST_MODE === "1", "Normal account journeys require LOCAL_TEST_MODE=false."); });
 
-test("browser microphone capture automatically produces a grounded Gemini answer", async ({ page }) => {
+test("browser microphone capture automatically produces a grounded OpenAI answer", async ({ page }) => {
   test.skip(!process.env.E2E_AUDIO_FILE, "Set E2E_AUDIO_FILE to a labeled synthesized question WAV to exercise actual browser capture.");
   test.setTimeout(120000);
   const headers = { "X-InterviewPilot": "1", Origin: "http://localhost:3001" };
@@ -44,7 +44,7 @@ test("browser microphone capture automatically produces a grounded Gemini answer
     await page.getByLabel("Save interview text").uncheck();
     await page.getByLabel("All participants agree to AI assistance", { exact: false }).check();
     // This is the sole live-workflow action. The browser source is a test WAV; the app's
-    // actual AudioWorklet, WebSocket, Gemini transcription, retrieval, and streaming run.
+    // actual AudioWorklet, WebSocket, OpenAI transcription, retrieval, and streaming run.
     await page.getByRole("button", { name: "Start live interview" }).click();
     await expect(page.locator(".answer-text")).toContainText(/Redis/i, { timeout: 80000 });
     await expect(page.locator(".answer-evidence .evidence")).not.toHaveCount(0, { timeout: 15000 });

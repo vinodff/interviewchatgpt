@@ -10,6 +10,7 @@ vi.mock("../lib/capture", () => ({ AudioCapture: class {
 import { LiveController, type LocalEvent } from "../lib/live-controller";
 import { ApiError } from "../lib/api";
 import type { LiveMessage } from "../lib/protocol";
+import { realtimeProvider } from "./fixtures/openai";
 
 class Socket {
   static OPEN = 1;
@@ -282,7 +283,7 @@ describe("mobile voice buffering (predictable full-phrase capture)", () => {
     doubles.api.mockImplementation(async (path: string) => {
       if (path === "/sources" && sources) return sources;
       if (String(path).startsWith("/knowledge/search") && sources) return new Promise(() => undefined);
-      if (path === "/live/speech-ticket") return { token: "auth_tokens/unit-test", expires_at: Date.now() + 30 * 60000 };
+      if (path === "/live/speech-ticket") return { token: "ek_unit-test", expires_at: Date.now() + 30 * 60000 };
       if (path === "/live/answer") return { answer: "A queue processes items in first in first out order.", evidence: [], keywords: [] };
       if (path === "/sessions") return { id: "session", status: "created" };
       if (String(path).endsWith("/ticket")) throw new ApiError("Unavailable", 503);
@@ -304,20 +305,20 @@ describe("mobile voice buffering (predictable full-phrase capture)", () => {
   it("accepts cloud-recognized quiet streaming speech after a manual choice even below the local activity threshold", async () => {
     const { live } = await startBrowserMode(vi.fn(), false, true); await vi.advanceTimersByTimeAsync(0);
     const socket = Socket.instances.at(-1)!; socket.open();
-    const provider = (value: unknown) => socket.onmessage?.({ data: JSON.stringify(value) });
-    provider({ setupComplete: {} }); quietSpeechPackets();
-    provider({ serverContent: { inputTranscription: { text: "What is a list?" } } }); await vi.advanceTimersByTimeAsync(1000);
+    const provider = realtimeProvider(value => socket.onmessage?.({ data: JSON.stringify(value) }));
+    provider.ready(); quietSpeechPackets();
+    provider.final("What is a list?"); await vi.advanceTimersByTimeAsync(1000);
     live.askQuestion("What is DBMS?"); await vi.advanceTimersByTimeAsync(1000);
     const faint = new ArrayBuffer(3201); const view = new DataView(faint); for (let i = 0; i < 1600; i++) view.setInt16(1 + i * 2, Math.round(3 * Math.sin(i / 5)), true);
-    doubles.onAudio?.(faint); provider({ serverContent: { inputTranscription: { text: "SQL means" } } }); await vi.advanceTimersByTimeAsync(500);
+    doubles.onAudio?.(faint); provider.final("SQL means"); await vi.advanceTimersByTimeAsync(500);
     expect(doubles.stream.mock.calls.some(([, options]) => JSON.parse(String(options.body)).question === "SQL means")).toBe(true); await live.stop();
   });
   const streamingProvider = async (sources?: unknown[]) => {
     const started = await startBrowserMode(vi.fn(), false, true, sources); await vi.advanceTimersByTimeAsync(0);
     const socket = Socket.instances.at(-1)!; socket.open();
-    const provider = (value: unknown) => socket.onmessage?.({ data: JSON.stringify(value) });
-    provider({ setupComplete: {} });
-    return { ...started, final: (text: string) => provider({ serverContent: { inputTranscription: { text } } }), interim: (text: string) => provider({ serverContent: { interimInputTranscription: { text } } }) };
+    const provider = realtimeProvider(value => socket.onmessage?.({ data: JSON.stringify(value) }));
+    provider.ready();
+    return { ...started, final: provider.final, interim: provider.interim };
   };
   const askedQuestions = () => doubles.stream.mock.calls.map(([, options]) => JSON.parse(String(options.body)).question);
   it("answers a streamed question that ends in a word like 'is' at once when the recognizer punctuated it", async () => {
@@ -779,7 +780,7 @@ describe("fast start on the hosted site", () => {
   const pendingSession = () => {
     let finish!: (value: unknown) => void;
     doubles.api.mockImplementation((path: string) => path === "/sessions" ? new Promise(resolve => { finish = resolve; })
-      : path === "/live/speech-ticket" ? Promise.resolve({ token: "auth_tokens/unit-test", expires_at: Date.now() + 60000 })
+      : path === "/live/speech-ticket" ? Promise.resolve({ token: "ek_unit-test", expires_at: Date.now() + 60000 })
       : Promise.resolve({ id: "remote", status: "ended" }));
     return (value: unknown) => finish(value);
   };
@@ -814,7 +815,7 @@ describe("fast start on the hosted site", () => {
     hosted();
     let minutesUsed = 1;
     doubles.api.mockImplementation((path: string) => path === "/sessions" ? Promise.resolve({ id: "remote", status: "created" })
-      : path === "/live/speech-ticket" ? Promise.resolve({ token: "auth_tokens/unit-test", expires_at: Date.now() + 60000 })
+      : path === "/live/speech-ticket" ? Promise.resolve({ token: "ek_unit-test", expires_at: Date.now() + 60000 })
       : path === "/sessions/remote/usage" ? Promise.resolve({ user: { id: "u1", minutes_used: (minutesUsed += 0.5), minute_limit: 2.5 } })
       : Promise.resolve({ id: "remote", status: "ended" }));
     const onUsage = vi.fn(); const notify = vi.fn();
@@ -822,7 +823,7 @@ describe("fast start on the hosted site", () => {
     await live.start("microphone", "", false, { streamingMicrophone: true });
     await vi.advanceTimersByTimeAsync(0);
     // Complete the speech handshake so the session stays live.
-    const speech = Socket.instances.at(-1)!; speech.open(); speech.onmessage?.({ data: JSON.stringify({ setupComplete: {} }) });
+    const speech = Socket.instances.at(-1)!; speech.open(); speech.onmessage?.({ data: JSON.stringify({ type: "session.created" }) });
     expect(onUsage).toHaveBeenLastCalledWith(expect.objectContaining({ minutes_used: 1.5 }));
     await vi.advanceTimersByTimeAsync(10000);
     expect(onUsage).toHaveBeenLastCalledWith(expect.objectContaining({ minutes_used: 2 }));

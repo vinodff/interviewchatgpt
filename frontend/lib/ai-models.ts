@@ -1,14 +1,19 @@
 /**
- * Model order and health for every Gemini call: answers, transcription and screen reads.
+ * Model order and health for every OpenAI call: answers, transcription and screen reads.
  *
- * Google sometimes refuses the flash models for minutes at a time ("high demand", HTTP 503) or lets
- * their requests hang, while the lite models keep answering. Every chain therefore ends with the lite
- * models, and a model that just failed is tried last for a while so the next request does not wait
- * on it again. The state lives per server instance; a warm instance serves many requests in a row.
+ * A model can be overloaded (HTTP 5xx), rate limited (429) or hang for a while. Each chain therefore
+ * ends with a backup model, and a model that just failed is tried last for a while so the next request
+ * does not wait on it again. The state lives per server instance; a warm instance serves many requests.
  */
 
-/** Weaker than flash, but often still served when the flash models are overloaded. */
-export const LAST_RESORT_MODELS = ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"] as const;
+/** Answers, screen reads and the site chat. Override with OPENAI_MODEL. */
+export const DEFAULT_MODEL = "gpt-6-luna";
+/** Used only when the main model fails or hangs. OPENAI_FALLBACK_MODEL overrides it; "none" disables it. */
+export const DEFAULT_FALLBACK_MODEL = "gpt-5.6-luna";
+/** Enhanced microphone clips. Override with OPENAI_TRANSCRIPTION_MODEL. */
+export const DEFAULT_TRANSCRIPTION_MODEL = "gpt-transcribe";
+export const BACKUP_TRANSCRIPTION_MODEL = "gpt-4o-mini-transcribe";
+
 const COOLDOWN_MS = 60_000;
 /** A hang is weaker evidence than a refusal (one slow first token can cause it), so it demotes a model for less time. */
 const HANG_COOLDOWN_MS = 20_000;
@@ -17,10 +22,29 @@ const MIN_ATTEMPT_MS = 1_500;
 const MAX_PASSES = 2;
 /** Overload spikes that often clear within seconds: worth a second pass. */
 const TRANSIENT = new Set([500, 502, 503, 504]);
-/** This model is missing or out of quota: try other models, but not this one again in the same request. */
+/** This model is missing or rate limited: try other models, but not this one again in the same request. */
 const MODEL_UNAVAILABLE = new Set([404, 429]);
-/** The key or account is refused, so every model will fail the same way. */
+/**
+ * The key or account is refused, so every model will fail the same way.
+ * 402 stands for an exhausted quota or billing problem (OpenAI reports it as 429 insufficient_quota).
+ */
 const ACCOUNT_REFUSED = new Set([401, 402, 403]);
+
+/** The configured main text model. */
+export function mainModel(): string {
+  return process.env.OPENAI_MODEL?.trim() || DEFAULT_MODEL;
+}
+
+/** The main text model, then its backup unless OPENAI_FALLBACK_MODEL is "none". */
+export function textModels(): string[] {
+  const fallback = process.env.OPENAI_FALLBACK_MODEL?.trim() || DEFAULT_FALLBACK_MODEL;
+  return [...new Set([mainModel(), ...(fallback.toLowerCase() === "none" ? [] : [fallback])])];
+}
+
+/** The configured transcription model, then the backup transcription model. */
+export function transcriptionModels(): string[] {
+  return [...new Set([process.env.OPENAI_TRANSCRIPTION_MODEL?.trim() || DEFAULT_TRANSCRIPTION_MODEL, BACKUP_TRANSCRIPTION_MODEL])];
+}
 
 type Health = { until: number; transient: boolean };
 const health = new Map<string, Health>();
@@ -28,9 +52,9 @@ const health = new Map<string, Health>();
 /** "stop" means no other model can succeed either; "next" means try the next model. */
 export type ModelVerdict = "ok" | "next" | "stop";
 
-/** The preferred models, then the lite models; models that failed recently go to the end. */
+/** The given models in order, without duplicates; models that failed recently go to the end. */
 export function modelChain(preferred: readonly string[], now = Date.now()): string[] {
-  const models = [...new Set([...preferred, ...LAST_RESORT_MODELS])];
+  const models = [...new Set(preferred)];
   const available = (model: string) => (health.get(model)?.until ?? 0) <= now;
   return [...models.filter(available), ...models.filter(model => !available(model))];
 }
@@ -39,14 +63,14 @@ export function modelChain(preferred: readonly string[], now = Date.now()): stri
 export function recordModelResult(task: string, model: string, result: number | "timeout", now = Date.now()): ModelVerdict {
   if (result !== "timeout" && result >= 200 && result < 300) { health.delete(model); return "ok"; }
   if (result !== "timeout" && ACCOUNT_REFUSED.has(result)) {
-    console.error(`[gemini] ${task}: ${model} refused the account (${result})`);
+    console.error(`[ai] ${task}: ${model} refused the account (${result})`);
     return "stop";
   }
   const transient = result === "timeout" || TRANSIENT.has(result);
   if (transient || MODEL_UNAVAILABLE.has(result)) {
     health.set(model, { until: now + (result === "timeout" ? HANG_COOLDOWN_MS : COOLDOWN_MS), transient });
-    console.error(`[gemini] ${task}: ${model} unavailable (${result})`);
-  } else console.error(`[gemini] ${task}: ${model} rejected the request (${result})`);
+    console.error(`[ai] ${task}: ${model} unavailable (${result})`);
+  } else console.error(`[ai] ${task}: ${model} rejected the request (${result})`);
   return "next";
 }
 
@@ -158,11 +182,11 @@ function failedTransiently(model: string, now = Date.now()): boolean {
   return Boolean(state?.transient && state.until > now);
 }
 
-/** The thinking setting each model family accepts; other models keep their default. */
-export function thinkingFor(model: string): { thinkingConfig?: { thinkingLevel: "low" | "minimal" } } {
-  if (/^gemini-3\.8/.test(model)) return { thinkingConfig: { thinkingLevel: "low" } };
-  if (/^gemini-3\.[56]/.test(model)) return { thinkingConfig: { thinkingLevel: "minimal" } };
-  return {};
+export type ReasoningEffort = "none" | "low" | "medium" | "high";
+
+/** Reasoning effort for models that accept it (the GPT-5 and GPT-6 families and o-series); others keep their default. */
+export function reasoningFor(model: string, effort: ReasoningEffort): { reasoning?: { effort: ReasoningEffort } } {
+  return /^(?:gpt-[56]|o\d)/.test(model) ? { reasoning: { effort } } : {};
 }
 
 /** Clears the remembered failures. Used by tests. */

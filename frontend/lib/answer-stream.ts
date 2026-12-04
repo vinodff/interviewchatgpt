@@ -1,11 +1,13 @@
 export type AnswerPreview = { question: string; answer: string; speaker_role: "interviewer" | "user" | "unknown"; transcript?: string };
 export type ProviderUsage = { input_tokens: number; output_tokens: number; thinking_tokens: number };
+/** Token counters from an OpenAI usage object; anything else in it is ignored. */
 export function providerUsage(value: unknown): ProviderUsage | undefined {
   if (!value || typeof value !== "object") return undefined;
   const source = value as Record<string, unknown>;
-  const count = (key: string) => typeof source[key] === "number" && Number.isFinite(source[key]) ? Math.max(0, Math.floor(source[key])) : 0;
-  if (!["promptTokenCount", "candidatesTokenCount", "thoughtsTokenCount"].some(key => typeof source[key] === "number")) return undefined;
-  return { input_tokens: count("promptTokenCount"), output_tokens: count("candidatesTokenCount"), thinking_tokens: count("thoughtsTokenCount") };
+  const details = source.output_tokens_details && typeof source.output_tokens_details === "object" ? source.output_tokens_details as Record<string, unknown> : {};
+  const count = (raw: unknown) => typeof raw === "number" && Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0;
+  if (typeof source.input_tokens !== "number" && typeof source.output_tokens !== "number") return undefined;
+  return { input_tokens: count(source.input_tokens), output_tokens: count(source.output_tokens), thinking_tokens: count(details.reasoning_tokens) };
 }
 
 /** Decode only complete JSON escapes, retaining partial code and Unicode safely. */
@@ -41,24 +43,33 @@ export function previewInterviewJson(raw: string): AnswerPreview | null {
   return { question, answer, speaker_role: role || "unknown", ...(transcript === undefined ? {} : { transcript }) };
 }
 
-/** Gemini SSE envelopes can span arbitrary network chunks. */
-export async function readGeminiStream(response: Response, onText: (text: string) => void): Promise<{ text: string; finishReason: string; usage?: ProviderUsage }> {
+export type StreamedResponse = { text: string; status: "completed" | "incomplete" | "failed"; incompleteReason?: string; usage?: ProviderUsage };
+
+/** OpenAI Responses API server-sent events. Envelopes can span arbitrary network chunks. */
+export async function readResponseStream(response: Response, onText: (text: string, delta: string) => void): Promise<StreamedResponse> {
   if (!response.body) throw new Error("Provider stream was empty");
   const reader = response.body.getReader(); const decoder = new TextDecoder();
-  let buffer = ""; let text = ""; let finishReason = "";
+  let buffer = ""; let text = "";
+  let status: StreamedResponse["status"] = "failed"; let incompleteReason: string | undefined;
   let usage: ProviderUsage | undefined;
   const consume = (event: string) => {
     const data = event.split(/\r?\n/).filter(line => line.startsWith("data:")).map(line => line.slice(5).trimStart()).join("\n");
     if (!data || data === "[DONE]") return;
     const payload = JSON.parse(data);
-    usage = providerUsage(payload.usageMetadata) || usage;
-    const candidate = payload.candidates?.[0];
-    if (payload.error) throw new Error("Provider stream failed");
-    if (typeof candidate?.finishReason === "string") finishReason = candidate.finishReason;
-    const addition = candidate?.content?.parts?.filter((part: { text?: string; thought?: boolean }) => !part.thought && typeof part.text === "string").map((part: { text: string }) => part.text).join("") || "";
-    text += addition;
-    if (text.length > 64000) throw new Error("Provider response exceeded limit");
-    if (addition) onText(text);
+    if (!payload || typeof payload !== "object") throw new Error("Provider stream failed");
+    if (payload.type === "error" || payload.type === "response.failed") throw new Error("Provider stream failed");
+    if (payload.type === "response.output_text.delta" && typeof payload.delta === "string") {
+      text += payload.delta;
+      if (text.length > 64000) throw new Error("Provider response exceeded limit");
+      if (payload.delta) onText(text, payload.delta);
+      return;
+    }
+    if (payload.type === "response.completed" || payload.type === "response.incomplete") {
+      status = payload.type === "response.completed" ? "completed" : "incomplete";
+      usage = providerUsage(payload.response?.usage) || usage;
+      const reason = payload.response?.incomplete_details?.reason;
+      if (typeof reason === "string") incompleteReason = reason;
+    }
   };
   try {
     while (true) {
@@ -72,5 +83,5 @@ export async function readGeminiStream(response: Response, onText: (text: string
       if (done) { if (buffer.trim()) consume(buffer); break; }
     }
   } finally { await reader.cancel().catch(() => undefined); reader.releaseLock(); }
-  return { text, finishReason, ...(usage ? { usage } : {}) };
+  return { text, status, ...(incompleteReason ? { incompleteReason } : {}), ...(usage ? { usage } : {}) };
 }

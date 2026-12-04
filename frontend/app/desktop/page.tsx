@@ -9,6 +9,6 @@ export const metadata: Metadata = { title: "InterviewWin Desktop", robots: { ind
 /** The floating window inside the InterviewWin desktop app. It also renders in a browser for previews. */
 export default function Page() {
   // Start the speech-service connection early so Start does not pay for it.
-  preconnect("https://generativelanguage.googleapis.com");
+  preconnect("https://api.openai.com");
   return <DesktopApp />;
 }

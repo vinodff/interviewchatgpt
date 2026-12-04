@@ -39,7 +39,7 @@ test("browser project, evidence and profile persist across reload and delete cor
 
 test("real AI resolves corrected mixed speech and follow-ups, without retaining opted-out text", async ({ page }) => {
   test.setTimeout(180000);
-  // Replace speech hardware only. The application API, storage and Gemini call are real.
+  // Replace speech hardware only. The application API, storage and OpenAI call are real.
   await page.addInitScript(() => {
     class Recognition {
       continuous = true; interimResults = true; lang = "en-US";

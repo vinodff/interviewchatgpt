@@ -32,7 +32,7 @@ beforeEach(() => {
   doubles.api.mockImplementation(async (path: string) => {
     if (path === "/live/answer") return { requests_answer: true, speaker_role: "interviewer", question: "What is a queue?", answer: "A queue processes items first in, first out.", evidence: [], keywords: [] };
     if (path === "/live/analyze") return { question: "Reverse a list in Python", answer: "```python\nxs[::-1]\n```" };
-    if (path === "/live/speech-ticket") return { token: "auth_tokens/unit-test", expires_at: Date.now() + 60000 };
+    if (path === "/live/speech-ticket") return { token: "ek_unit-test", expires_at: Date.now() + 60000 };
     return undefined;
   });
   doubles.stream.mockImplementation(async (path: string, options: RequestInit, onEvent: (value: unknown) => void) => {

@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { answerStyleRules } from "@/lib/answer-style";
-import { generateAnswerWithGemini } from "@/lib/server-answer";
-import { resetModelHealth } from "@/lib/gemini-models";
+import { generateAnswer } from "@/lib/server-answer";
+import { resetModelHealth } from "@/lib/ai-models";
+import { openAIReply } from "./fixtures/openai";
 
 describe("answer style rules from the user's settings", () => {
   it("spells out the chosen tone, English level, format and length", () => {
@@ -43,15 +44,15 @@ describe("answer style rules from the user's settings", () => {
 describe("answer prompt follows the settings", () => {
   const fetchMock = vi.fn<typeof fetch>();
   const ok = { requests_answer: true, speaker_role: "unknown", question: "What is Java?", answer: "Java is a compiled, object-oriented language.", evidence_indices: [] };
-  const system = () => JSON.parse(String(fetchMock.mock.calls[0][1]?.body)).systemInstruction.parts[0].text as string;
+  const system = () => JSON.parse(String(fetchMock.mock.calls[0][1]?.body)).instructions as string;
   beforeEach(() => {
-    resetModelHealth(); fetchMock.mockReset(); vi.stubGlobal("fetch", fetchMock); vi.stubEnv("GEMINI_API_KEY", "test-only-placeholder");
-    fetchMock.mockResolvedValue(Response.json({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify(ok) }] } }] }));
+    resetModelHealth(); fetchMock.mockReset(); vi.stubGlobal("fetch", fetchMock); vi.stubEnv("OPENAI_API_KEY", "test-only-placeholder");
+    fetchMock.mockImplementation(async () => openAIReply(ok));
   });
   afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
   it("puts the chosen style in the system instruction instead of a vague 'match the tone'", async () => {
-    await generateAnswerWithGemini("What is Java?", { answer_tone: "friendly", english_level: "simple", response_delivery: "structured", answer_style: "balanced" });
+    await generateAnswer("What is Java?", { answer_tone: "friendly", english_level: "simple", response_delivery: "structured", answer_style: "balanced" });
     expect(system()).toContain("ANSWER STYLE");
     expect(system()).toContain("Tone: friendly");
     expect(system()).toContain("Format: step by step");
@@ -59,7 +60,7 @@ describe("answer prompt follows the settings", () => {
   });
 
   it("lets the user's own written instructions refine the chosen style", async () => {
-    await generateAnswerWithGemini("What is Java?", { response_delivery: "natural", custom_instructions: "Always answer in bullet points" });
+    await generateAnswer("What is Java?", { response_delivery: "natural", custom_instructions: "Always answer in bullet points" });
     expect(system().indexOf("ANSWER STYLE")).toBeLessThan(system().indexOf("custom_instructions are the user's own style"));
     expect(system()).toContain("even over the ANSWER STYLE section");
   });
