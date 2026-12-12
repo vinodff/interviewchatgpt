@@ -9,7 +9,7 @@ export type DesktopCapabilities = { systemAudio: SystemAudioSupport; platform: s
 export type DesktopSession = { access_token: string; refresh_token: string };
 export type DesktopAuthEvent = { type: "session"; session: DesktopSession } | { type: "error"; message: string };
 /** Shortcuts the page acts on. The window ones (hide, click-through) are handled by the app itself. */
-export const PAGE_SHORTCUT_NAMES = ["glance", "answer", "analyze", "scroll-up", "scroll-down", "previous", "next"] as const;
+export const PAGE_SHORTCUT_NAMES = ["glance", "answer", "analyze", "add-screen", "scroll-up", "scroll-down", "previous", "next"] as const;
 export type DesktopShortcut = typeof PAGE_SHORTCUT_NAMES[number];
 export type ShortcutName = DesktopShortcut | "toggle-window" | "click-through";
 /** Which global shortcuts the app registered for this session (others are taken by another app). */
@@ -31,7 +31,12 @@ type RawBridge = {
   // Added in desktop 1.2. Older installs lack them, so every use is guarded.
   setClickThrough?(on: boolean): Promise<unknown>;
   onWindowState?(listener: (state: unknown) => void): () => void;
+  // Added in desktop 1.3.
+  openRepo?(): Promise<unknown>;
 };
+
+/** Opening a repository: the files read, "cancelled", or "unsupported" (a browser, or an older desktop app). */
+export type RepoOpenResult = { status: "opened"; snapshot: unknown } | { status: "cancelled" } | { status: "unsupported" } | { status: "error"; message: string };
 
 export type DesktopBridge = {
   layout(layout: DesktopLayout): void;
@@ -48,6 +53,8 @@ export type DesktopBridge = {
   onAuth(listener: (event: DesktopAuthEvent) => void): () => void;
   onShortcut(listener: (name: DesktopShortcut) => void): () => void;
   onWindowState(listener: (state: DesktopWindowState) => void): () => void;
+  /** Ask the user for a code folder and read it (desktop 1.3+). The snapshot is validated by parseRepoSnapshot. */
+  openRepo(): Promise<RepoOpenResult>;
 };
 
 const FALLBACK_CAPABILITIES: DesktopCapabilities = { systemAudio: "none", platform: "web", version: "" };
@@ -118,6 +125,15 @@ export function desktopBridge(): DesktopBridge {
     capabilities: async () => bridge ? parseCapabilities(await bridge.capabilities().catch(() => null)) : FALLBACK_CAPABILITIES,
     onAuth: listener => bridge ? bridge.onAuth(value => { const event = parseAuth(value); if (event) listener(event); }) : () => {},
     onShortcut: listener => bridge ? bridge.onShortcut(name => { if ((PAGE_SHORTCUT_NAMES as readonly unknown[]).includes(name)) listener(name as DesktopShortcut); }) : () => {},
+    openRepo: async () => {
+      if (!bridge || typeof bridge.openRepo !== "function") return { status: "unsupported" };
+      try {
+        const result = await bridge.openRepo();
+        if (result === null || result === undefined) return { status: "cancelled" };
+        if (typeof result === "object" && typeof (result as Record<string, unknown>).error === "string") return { status: "error", message: String((result as Record<string, unknown>).error).slice(0, 300) };
+        return { status: "opened", snapshot: result };
+      } catch { return { status: "error", message: "The folder couldn’t be read. Try again." }; }
+    },
     onWindowState: listener => bridge && typeof bridge.onWindowState === "function"
       ? bridge.onWindowState(value => { if (value && typeof value === "object") listener({ clickThrough: (value as Record<string, unknown>).clickThrough === true }); })
       : () => {},

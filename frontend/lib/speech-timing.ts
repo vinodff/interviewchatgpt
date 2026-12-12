@@ -1,4 +1,4 @@
-import { embeddedRequest, trailingTopicRequest, isIncompleteSpeech } from "./speech-request";
+import { embeddedRequest, trailingTopicRequest, isCandidateQuestion, isIncompleteSpeech } from "./speech-request";
 export { isIncompleteSpeech } from "./speech-request";
 
 /** Follow-ups require an existing task; words alone never establish a new task. */
@@ -10,7 +10,7 @@ export function isContextFollowUp(text: string): boolean {
 
 export type SpeechTiming = { delay_ms: number; allow_interim: boolean; kind: "incomplete" | "request" | "follow_up" | "speech" };
 export function speechTiming({ text, final, hasContext, corrections = 0 }: { text: string; final: boolean; hasContext: boolean; corrections?: number }): SpeechTiming {
-  const request = trailingTopicRequest(text) || embeddedRequest(text, true);
+  const request = trailingTopicRequest(text) || embeddedRequest(text, true) || (isCandidateQuestion(text) ? text : null);
   if (isIncompleteSpeech(request || text)) return { delay_ms: 1900, allow_interim: false, kind: "incomplete" };
   const followUp = hasContext && isContextFollowUp(text);
   if (request || followUp) {

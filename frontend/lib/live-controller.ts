@@ -2,7 +2,9 @@ import { api, ApiError, messageOf, post, streamApi } from "./api";
 import { AudioCapture, type AudioMode } from "./capture";
 import { parseLiveMessage, websocketUrl, type LiveMessage } from "./protocol";
 import type { Evidence, Preferences, Session, User } from "./types";
-import { addTurnToStoredSession, createStoredSession, getStoredUser, getStoredSources, searchStoredEvidence, stopStoredSession } from "./browser-storage";
+import { addTurnToStoredSession, createStoredSession, getStoredUser, getStoredSources, stopStoredSession } from "./browser-storage";
+import { prepareKnowledge, selectEvidence, type KnowledgeBase } from "./knowledge-ranker";
+import { loadKnowledgeChunks } from "./knowledge-cache";
 import { isBrowserWorkspace } from "./workspace-mode";
 import { embeddedRequest, sameRequestKey, trailingTopicRequest, speechRequestFocus } from "./speech-request";
 import { InterviewMemory } from "./interview-memory";
@@ -29,8 +31,21 @@ export type LiveStartOptions = {
   createCapture?: CaptureFactory;
   /** Only use these uploaded sources as evidence. [] uses none; undefined uses all. */
   knowledgeSources?: string[];
+  /** Which of those sources are resumes (personal questions always get the resume); others are recognised by name and layout. */
+  resumeSourceIds?: string[];
+  /** More evidence for a question from outside the uploaded sources (the desktop's STAR stories and opened repo). Listed first. */
+  extraEvidence?: (question: string) => Evidence[];
+  /** Languages streaming recognition listens for; default English. */
+  speechLanguages?: string[];
 };
 export type ScreenImage = { image: string; mime: "image/jpeg" | "image/png" };
+/** Analyze either solves the task on screen or explains the code there. */
+export type AnalyzeFocus = "solve" | "explain";
+const MAX_EVIDENCE = 5;
+/** Passages sent with each question: the resume (for personal questions) and the best matches. */
+const ANSWER_EVIDENCE = 3;
+/** The first questions wait this long, at most, for the session's sources to finish loading. */
+const KNOWLEDGE_WAIT_MS = 1500;
 type Question = Extract<LiveMessage, { type: "question" }>;
 type AnswerTerminal = Extract<LiveMessage, { type: "answer_complete" | "answer_cancelled" }>;
 type HeldAnswer = { question: Question; replayQuestion: boolean; delta: string; terminal: AnswerTerminal | null };
@@ -89,8 +104,10 @@ export class LiveController {
   private answerRequests = new Map<number, AbortController>();
   private latestAnsweredSequence = 0;
   private queuedSpeech: Array<{ text: string; transcriptId?: string; transcriptFinal: boolean }> = [];
-  // Set once the server reports it has no knowledge search, so later questions skip the wait.
-  private remoteSearchUnavailable = false;
+  // The selected sources, loaded once per session and ranked per question with no network wait.
+  private knowledge: KnowledgeBase | null = null;
+  private knowledgeLoad: Promise<void> | null = null;
+  private resumeSourceIds: string[] = [];
   private generationSequence = 0;
   private recognitionRestart: ReturnType<typeof setTimeout> | null = null;
   private browserMode = false;
@@ -115,6 +132,8 @@ export class LiveController {
   private keepListeningInBackground = false;
   private createCapture: CaptureFactory | undefined;
   private knowledgeSources: string[] | null = null;
+  private extraEvidence: ((question: string) => Evidence[]) | null = null;
+  private speechLanguages: string[] = ["en"];
   // With auto-answer off: the latest question heard, answered when the user asks.
   private lastHeardQuestion = "";
 
@@ -135,14 +154,23 @@ export class LiveController {
     } catch { /* A missed beat is billed on the next one or on Stop; never interrupt the interview for it. */ }
   }
   /**
-   * Every question waited up to 350 ms for a server source search, even for accounts that never uploaded a
-   * source. Ask once whether there are any; with none, questions go straight to the answer.
+   * Load the session's sources once. Questions used to search the server one at a time, matching only
+   * passages that contained the whole question word for word, and gave up after 350 ms; resumes were
+   * almost never found. Now every question ranks these passages locally (lib/knowledge-ranker).
    */
-  private skipRemoteSearchWithoutSources(): void {
-    if (this.knowledgeSources !== null || this.remoteSearchUnavailable) return;
-    void api<unknown>("/sources").then(sources => {
-      if (Array.isArray(sources) && sources.length === 0) this.remoteSearchUnavailable = true;
-    }).catch(() => { /* Unknown: keep searching, as before. */ });
+  private loadKnowledge(): void {
+    const allowed = this.knowledgeSources;
+    this.knowledge = null;
+    if (allowed !== null && allowed.length === 0) { this.knowledgeLoad = null; return; }
+    // Usually already loaded by the setup screens (prefetchKnowledge) or an earlier session.
+    const load = loadKnowledgeChunks(allowed).then(chunks => {
+      if (this.knowledgeLoad !== load) return;
+      this.knowledge = prepareKnowledge(chunks, this.resumeSourceIds);
+    }).catch(() => {
+      // Answers still work without sources; they just cannot draw on the resume.
+      if (this.knowledgeLoad === load) this.knowledge = prepareKnowledge([]);
+    });
+    this.knowledgeLoad = load;
   }
 
   private startUsageHeartbeat(): void {
@@ -180,11 +208,14 @@ export class LiveController {
   }
 
   /**
-   * Answer the task visible in a screenshot (a coding problem, a question on a slide).
-   * It joins the same answer pipeline as speech: a newer question supersedes it.
+   * Answer the task visible in a screenshot (a coding problem, a question on a slide), or in the parts of
+   * a long question captured while scrolling. It joins the same answer pipeline as speech: a newer
+   * question supersedes it.
    */
-  async analyzeImage(screen: ScreenImage): Promise<void> {
+  async analyzeImage(screen: ScreenImage | readonly ScreenImage[], focus: AnalyzeFocus = "solve"): Promise<void> {
     if (this.stopped || !this.started || !this.session) return;
+    const screens = (Array.isArray(screen) ? screen : [screen]) as ScreenImage[];
+    if (!screens.length) return;
     this.manualSpeechCutoff = Date.now();
     this.resetPendingBrowserSpeech?.();
     this.cancelPendingBrowserAnswer();
@@ -206,10 +237,12 @@ export class LiveController {
       claimed = true;
       this.deliver({ type: "question", generation_id: genId, question: question.trim() || "Task on your screen", keywords: [] });
     };
-    this.notify({ type: "local", detail: "Reading your screen…", error: "" });
+    const reading = screens.length > 1 ? `${screens.length} screens` : "your screen";
+    this.notify({ type: "local", detail: focus === "explain" ? `Reading the code on ${reading}…` : `Reading ${reading}…`, error: "" });
+    const preferences = focus === "explain" ? { ...(this.currentPreferences || {}), analyze_focus: "explain" } : this.currentPreferences || undefined;
     try {
       await streamApi("/live/analyze", {
-        ...post({ image: screen.image, mime: screen.mime, preferences: this.currentPreferences || undefined, interview_context: this.interviewMemory.context() }), signal: request.signal,
+        ...post({ ...(screens.length === 1 ? { image: screens[0].image, mime: screens[0].mime } : { images: screens.map(part => ({ image: part.image, mime: part.mime })) }), preferences, interview_context: this.interviewMemory.context() }), signal: request.signal,
       }, event => {
         if (superseded() || request.signal.aborted) return;
         if (event.type === "error") throw new Error(typeof event.detail === "string" ? event.detail : "Screen analysis failed. Try again.");
@@ -250,12 +283,17 @@ export class LiveController {
     }
   }
 
+  /** Whether answers go to the server's copy of this session: signed in, and the user chose to keep it. */
+  private keepsTurns(): boolean {
+    return !!this.session && !!this.session.id && !this.session.id.startsWith("local_") && this.session.retention !== false;
+  }
+
   /** Keep a finished answer in this session's history (device copy and, when signed in, the server). */
   private saveTurn(id: string, text: string, question: string, answer: string, evidence: Evidence[], startedAt: number): void {
     if (!this.session) return;
     const createdAt = new Date().toISOString();
     try { addTurnToStoredSession(this.session.id, { id, role: "interviewer", text, question, answer, evidence, created_at: createdAt }); } catch { /* The device copy is optional. */ }
-    if (this.session.id && !this.session.id.startsWith("local_")) {
+    if (this.keepsTurns()) {
       void api(`/sessions/${encodeURIComponent(this.session.id)}/turn`, post({ id, role: "interviewer", text, question, answer, evidence, created_at: createdAt, latency_ms: Date.now() - startedAt })).catch(() => {});
     }
   }
@@ -378,7 +416,6 @@ export class LiveController {
   async start(mode: AudioMode, title: string, retention: boolean, options: LiveStartOptions = {}): Promise<void> {
     if (this.started || this.stopped) return;
     this.started = true;
-    this.nonEnglishWarned = false;
     this.audioLevelCount = 0;
     this.enhancedMicrophone = options.enhancedMicrophone === true;
     this.streamingMicrophone = options.streamingMicrophone === true;
@@ -386,6 +423,11 @@ export class LiveController {
     this.keepListeningInBackground = options.keepListeningInBackground === true;
     this.createCapture = options.createCapture;
     this.knowledgeSources = Array.isArray(options.knowledgeSources) ? [...options.knowledgeSources] : null;
+    this.resumeSourceIds = Array.isArray(options.resumeSourceIds) ? options.resumeSourceIds.filter(id => typeof id === "string") : [];
+    this.extraEvidence = typeof options.extraEvidence === "function" ? options.extraEvidence : null;
+    this.speechLanguages = Array.isArray(options.speechLanguages) && options.speechLanguages.length ? [...options.speechLanguages] : ["en"];
+    // Mixed-language sessions expect non-English words, so they get no "another language" warning.
+    this.nonEnglishWarned = this.speechLanguages.length > 1;
     try {
       if (isBrowserWorkspace()) {
         if (mode !== "microphone") throw new Error("This workspace supports microphone speech only. Shared-tab transcription requires the full backend.");
@@ -701,7 +743,7 @@ export class LiveController {
   private startBrowserLiveMode(): void {
     if (this.stopped) return;
     this.startUsageHeartbeat();
-    this.skipRemoteSearchWithoutSources();
+    this.loadKnowledge();
 
     // Acquire Screen Wake Lock on mobile devices so screen and audio don't sleep.
     // The request resolves asynchronously, so stop() can run first: release the lock
@@ -804,6 +846,7 @@ export class LiveController {
         recognition.continuous = true;
         recognition.interimResults = true;
         recognition.lang = "en-US";
+        if (recognition instanceof StreamingRecognition) recognition.languages = [...this.speechLanguages];
         try { (recognition as unknown as { maxAlternatives?: number }).maxAlternatives = 1; } catch { /* optional */ }
 
         // Utterance buffering: the Web Speech API fragments one spoken
@@ -1162,21 +1205,12 @@ export class LiveController {
     let evidence: Evidence[] = [];
     let user: User | null = null;
     try {
-      const allowed = this.knowledgeSources;
-      const useKnowledge = allowed === null || allowed.length > 0;
-      evidence = useKnowledge ? searchStoredEvidence(focusText).filter(item => allowed === null || allowed.includes(item.source_id)) : [];
       user = getStoredUser();
-      if (useKnowledge && !evidence.length && !this.remoteSearchUnavailable) {
-        const onlySources = allowed ? `&sources=${encodeURIComponent(allowed.join(","))}` : "";
-        const remote = await Promise.race([
-          api<Evidence[]>(`/knowledge/search?q=${encodeURIComponent(focusText)}${onlySources}`).catch(error => {
-            if (error instanceof ApiError && [404, 405, 501].includes(error.status)) this.remoteSearchUnavailable = true;
-            return [];
-          }),
-          new Promise<Evidence[]>(r => setTimeout(() => r([]), 350))
-        ]);
-        if (remote && remote.length) evidence = remote;
-      }
+      // Usually loaded long before the first question; right after Start, wait briefly rather than answer without the resume.
+      if (!this.knowledge && this.knowledgeLoad) await Promise.race([this.knowledgeLoad, new Promise(resolve => setTimeout(resolve, KNOWLEDGE_WAIT_MS))]);
+      evidence = selectEvidence(this.knowledge, focusText, ANSWER_EVIDENCE);
+      const extra = this.extraEvidence ? this.extraEvidence(focusText) : [];
+      if (extra.length) evidence = [...evidence.slice(0, 1), ...extra, ...evidence.slice(1).filter(item => !extra.some(added => added.id === item.id))].slice(0, MAX_EVIDENCE);
     } catch (error) { this.notify({ type: "local", error: messageOf(error) }); }
     const preferences = this.currentPreferences || user?.preferences;
     const timeout = setTimeout(() => request.abort(), 25000);
@@ -1253,7 +1287,7 @@ export class LiveController {
       this.notify({ type: "metrics", questions: this.interviewMemory.context().answered_count, reconnects: 0, audio_dropped: 0, first_token_ms: firstTokenMs ?? Date.now() - startedAt, total_ms: Date.now() - startedAt });
       addTurnToStoredSession(this.session.id, { id: genId, role: "interviewer", text: questionText, question: resolvedQuestion,
         answer, evidence: usedEvidence, created_at: new Date().toISOString() });
-      if (this.session.id && !this.session.id.startsWith("local_")) {
+      if (this.keepsTurns()) {
         void api(`/sessions/${encodeURIComponent(this.session.id)}/turn`, post({
           id: genId, role: "interviewer", text: questionText, question: resolvedQuestion,
           answer, evidence: usedEvidence, created_at: new Date().toISOString(), latency_ms: Date.now() - startedAt

@@ -1,8 +1,11 @@
 import type { Preferences, Source } from "./types";
+import { cleanValues } from "./company-values";
+import { SPEECH_LANGUAGE_OPTIONS, type SpeechLanguage } from "./streaming-speech-config";
 
 /** Everything chosen in the desktop setup steps before a session goes live. */
 export type DesktopSetup = {
-  sessionType: "interview" | "meeting";
+  /** "ai_round": an interview round where the company lets the candidate use an AI assistant. */
+  sessionType: SessionType;
   company: string;
   role: string;
   language: string;
@@ -18,7 +21,41 @@ export type DesktopSetup = {
   customInstructions: string;
   /** "" = the system default microphone. */
   microphoneId: string;
+  /** How answers are laid out: spoken sentences, talking points or numbered steps. */
+  delivery: AnswerDelivery;
+  /** Answer length. */
+  length: AnswerLength;
+  /** Coding questions: a hint, the approach, or full code. */
+  codingHelp: CodingHelp;
+  /** Language for code when the question names none ("auto": the one on screen, else Python). */
+  codingLanguage: CodingLanguage;
+  /** The company's values or principles, tied into behavioral answers. */
+  companyValues: string;
+  /** Languages speech recognition listens for (English, or English mixed with one Indian language). */
+  speechLanguage: SpeechLanguage;
+  /** Keep this session's answers in Past Sessions. Off: nothing is saved, and the title stays generic. */
+  saveSessions: boolean;
 };
+
+export type SessionType = "interview" | "meeting" | "ai_round";
+export const SESSION_TYPES: readonly SessionType[] = ["interview", "meeting", "ai_round"];
+
+export type AnswerDelivery = "natural" | "talking_points" | "structured";
+export type AnswerLength = "concise" | "balanced" | "detailed";
+export type CodingHelp = "hint" | "approach" | "full";
+export const CODING_LANGUAGES = ["auto", "Python", "Java", "C++", "JavaScript", "TypeScript", "Go", "C#", "Kotlin", "SQL"] as const;
+export type CodingLanguage = typeof CODING_LANGUAGES[number];
+export const DELIVERY_OPTIONS: ReadonlyArray<{ value: AnswerDelivery; label: string }> = [
+  { value: "talking_points", label: "Talking points" }, { value: "natural", label: "Natural" }, { value: "structured", label: "Steps" },
+];
+export const LENGTH_OPTIONS: ReadonlyArray<{ value: AnswerLength; label: string }> = [
+  { value: "concise", label: "Short" }, { value: "balanced", label: "Medium" }, { value: "detailed", label: "Detailed" },
+];
+export const CODING_HELP_OPTIONS: ReadonlyArray<{ value: CodingHelp; label: string }> = [
+  { value: "full", label: "Full code" }, { value: "approach", label: "Approach" }, { value: "hint", label: "Hints" },
+];
+/** Extra knowledge for a session beyond uploaded files: the user's STAR stories and an opened code repository. */
+export type SessionExtras = { stories?: number; repo?: boolean };
 
 export const SETUP_STORAGE_KEY = "iw.desktop.setup.v1";
 export const CUSTOM_INSTRUCTIONS_LIMIT = 2000;
@@ -30,11 +67,17 @@ export const ANSWER_LANGUAGES = ["English", "Hindi", "Telugu", "Tamil", "Kannada
 export const DEFAULT_SETUP: DesktopSetup = {
   sessionType: "interview", company: "", role: "", language: "English", model: "fast",
   resumeId: null, docIds: [], humanize: true, glance: false, autoAnswer: true, shortcuts: true, customInstructions: "", microphoneId: "",
+  delivery: "talking_points", length: "balanced", codingHelp: "full", codingLanguage: "auto",
+  companyValues: "", speechLanguage: "en", saveSessions: true,
 };
 
 const text = (value: unknown, limit = TEXT_LIMIT) => typeof value === "string" ? value.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, limit) : "";
 const id = (value: unknown) => typeof value === "string" && /^[\w-]{1,64}$/.test(value) ? value : null;
 const flag = (value: unknown, fallback: boolean) => typeof value === "boolean" ? value : fallback;
+const oneOf = <T extends string>(value: unknown, options: ReadonlyArray<{ value: T }> | readonly T[], fallback: T): T => {
+  const values = options.map(option => typeof option === "string" ? option : option.value) as readonly string[];
+  return typeof value === "string" && values.includes(value) ? value as T : fallback;
+};
 
 /** Parse a stored setup, keeping only valid fields. Profile preferences fill what storage lacks. */
 export function readSetup(stored: string | null, preferences: Preferences = {}): DesktopSetup {
@@ -45,7 +88,7 @@ export function readSetup(stored: string | null, preferences: Preferences = {}):
   } catch { /* A corrupt entry falls back to defaults. */ }
   const language = text(saved.language ?? preferences.language);
   return {
-    sessionType: (saved.sessionType ?? preferences.session_type) === "meeting" ? "meeting" : "interview",
+    sessionType: oneOf(saved.sessionType ?? preferences.session_type, SESSION_TYPES, "interview"),
     company: text(saved.company ?? preferences.company),
     role: text(saved.role ?? preferences.role),
     language: (ANSWER_LANGUAGES as readonly string[]).includes(language) ? language : "English",
@@ -58,6 +101,13 @@ export function readSetup(stored: string | null, preferences: Preferences = {}):
     shortcuts: flag(saved.shortcuts, DEFAULT_SETUP.shortcuts),
     customInstructions: text(saved.customInstructions ?? preferences.custom_instructions, CUSTOM_INSTRUCTIONS_LIMIT),
     microphoneId: typeof saved.microphoneId === "string" && saved.microphoneId.length <= 256 ? saved.microphoneId : "",
+    delivery: oneOf(saved.delivery ?? preferences.response_delivery, DELIVERY_OPTIONS, DEFAULT_SETUP.delivery),
+    length: oneOf(saved.length ?? preferences.answer_style, LENGTH_OPTIONS, DEFAULT_SETUP.length),
+    codingHelp: oneOf(saved.codingHelp ?? preferences.coding_help, CODING_HELP_OPTIONS, DEFAULT_SETUP.codingHelp),
+    codingLanguage: oneOf(saved.codingLanguage ?? preferences.coding_language, CODING_LANGUAGES, DEFAULT_SETUP.codingLanguage),
+    companyValues: cleanValues(saved.companyValues ?? preferences.company_values),
+    speechLanguage: oneOf(saved.speechLanguage, SPEECH_LANGUAGE_OPTIONS, DEFAULT_SETUP.speechLanguage),
+    saveSessions: flag(saved.saveSessions, DEFAULT_SETUP.saveSessions),
   };
 }
 
@@ -75,7 +125,8 @@ export function knowledgeSourcesOf(setup: DesktopSetup): string[] {
 }
 
 /** The answer-shaping preferences for this session, layered over the saved profile. */
-export function setupPreferences(setup: DesktopSetup, base: Preferences = {}): Preferences {
+export function setupPreferences(setup: DesktopSetup, base: Preferences = {}, extras: SessionExtras = {}): Preferences {
+  const groundedExtras = (extras.stories ?? 0) > 0 || extras.repo === true;
   return {
     ...base,
     session_type: setup.sessionType,
@@ -85,13 +136,23 @@ export function setupPreferences(setup: DesktopSetup, base: Preferences = {}): P
     answer_model: setup.model,
     humanize: setup.humanize,
     custom_instructions: setup.customInstructions,
-    // Without any uploaded knowledge, personal claims cannot be grounded: keep answers technical.
-    ...(knowledgeSourcesOf(setup).length === 0 ? { personalization: "technical" as const } : {}),
+    response_delivery: setup.delivery,
+    answer_style: setup.length,
+    coding_help: setup.codingHelp,
+    coding_language: setup.codingLanguage === "auto" ? undefined : setup.codingLanguage,
+    // Values shape interview answers only; a meeting has none to tie a story to.
+    company_values: setup.sessionType !== "meeting" && cleanValues(setup.companyValues) ? cleanValues(setup.companyValues) : undefined,
+    // Without any uploaded knowledge, stories or repository, personal claims cannot be grounded: keep answers technical.
+    ...(knowledgeSourcesOf(setup).length === 0 && !groundedExtras ? { personalization: "technical" as const } : {}),
   };
 }
 
+export const SESSION_TYPE_LABELS: Record<SessionType, string> = { interview: "Interview", meeting: "Meeting", ai_round: "AI-allowed round" };
+
+/** The saved session's title. A session the user chose not to keep names no company or role. */
 export function sessionTitle(setup: DesktopSetup): string {
-  const kind = setup.sessionType === "meeting" ? "Meeting" : "Interview";
+  const kind = SESSION_TYPE_LABELS[setup.sessionType];
+  if (!setup.saveSessions) return `${kind} (not saved)`;
   const detail = [setup.company, setup.role].filter(Boolean).join(" · ");
   return detail ? `${kind} · ${detail}` : `${kind} (desktop)`;
 }

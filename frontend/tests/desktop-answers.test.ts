@@ -8,7 +8,7 @@ const question = (id: string, text = `Question ${id}?`): LiveMessage => ({ type:
 describe("reduceAnswerEntries", () => {
   it("builds an entry from a question, streamed deltas and the final answer", () => {
     const entries = run([question("g1", "What is Python?"), { type: "answer_delta", generation_id: "g1", text: "Python is " }, { type: "answer_delta", generation_id: "g1", text: "a language." }]);
-    expect(entries).toEqual([{ id: "g1", question: "What is Python?", answer: "Python is a language.", done: false }]);
+    expect(entries).toEqual([{ id: "g1", question: "What is Python?", answer: "Python is a language.", done: false, kind: "concept" }]);
     const final = run([{ type: "answer_complete", generation_id: "g1", answer: "Python is a high-level language.", evidence: [], keywords: [], latency_ms: 10 }], entries);
     expect(final[0]).toMatchObject({ answer: "Python is a high-level language.", done: true });
   });

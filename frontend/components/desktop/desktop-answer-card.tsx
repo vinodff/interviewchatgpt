@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useMemo, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsDown, Copy, Eye, HelpCircle, Pause, Play, Trash2 } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsDown, Copy, Eye, FileText, HelpCircle, Pause, Play, Trash2, Zap } from "lucide-react";
 import { glanceOf } from "@/lib/glance";
-import { REFINE_OPTIONS, stepEntry, visibleEntryIndex, type AnswerEntry, type RefineKind } from "@/lib/desktop-answers";
+import { latencyLabel, latencyTone, refineOptionsFor, stepEntry, visibleEntryIndex, type AnswerEntry, type RefineKind } from "@/lib/desktop-answers";
+import { QUESTION_KIND_LABELS } from "@/lib/question-kind";
 import { AnswerText, CodeBlock } from "./answer-text";
 
 /** Answer text size, in percent of the default. */
@@ -55,7 +56,7 @@ function AnswerActions({ entry, onRefine }: { entry: AnswerEntry; onRefine: (kin
     try { await navigator.clipboard.writeText(entry.answer); setCopied(true); } catch { setCopied(false); }
   }
   return <div className="iwd-answer-actions" role="group" aria-label="Answer actions">
-    {entry.done && REFINE_OPTIONS.map(option => <button key={option.kind} type="button" className="iwd-chip" onClick={() => onRefine(option.kind, entry.question)}>{option.label}</button>)}
+    {entry.done && refineOptionsFor(entry).map(option => <button key={option.kind} type="button" className="iwd-chip" onClick={() => onRefine(option.kind, entry.question)}>{option.label}</button>)}
     <span className="iwd-spacer" />
     <button type="button" className="iwd-chip" onClick={() => { void copy(); }} aria-label="Copy answer">{copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}{copied ? "Copied" : "Copy"}</button>
   </div>;
@@ -93,12 +94,17 @@ export function DesktopAnswerCard(props: Props) {
         <h2 className="iwd-question"><HelpCircle size={18} aria-hidden="true" /><span>{entry.question}</span></h2>
         <div className="iwd-mode-row">
           <span className={`iwd-mode-chip ${glance ? "is-glance" : ""}`}><Eye size={13} aria-hidden="true" />{glance ? condensable ? "GLANCE" : "GLANCE · SHORT ANSWER" : "FULL ANSWER"}</span>
+          {entry.kind && QUESTION_KIND_LABELS[entry.kind] && <span className={`iwd-kind is-${entry.kind}`}>{QUESTION_KIND_LABELS[entry.kind]}</span>}
+          {entry.latencyMs !== undefined && <span className={`iwd-latency is-${latencyTone(entry.latencyMs)}`} title="Time from the question to the first words on screen"><Zap size={11} aria-hidden="true" />{latencyLabel(entry.latencyMs)}</span>}
           {!entry.done && <span className="iwd-composing"><i aria-hidden="true" />Composing…</span>}
           <button type="button" className="iwd-mode-toggle" onClick={onToggleGlance}>{glance ? "Full answer" : "Glance"}{glanceHint}</button>
         </div>
         <div ref={bodyRef} className="iwd-answer-body" style={{ height: bodyHeight }} tabIndex={0} aria-live={following ? "polite" : "off"}>
           {entry.answer ? glance ? <GlanceView answer={entry.answer} /> : <AnswerText answer={entry.answer} /> : <p className="iwd-dim">Working on it…</p>}
         </div>
+        {entry.sources && entry.sources.length > 0 && <div className="iwd-sources" aria-label="Sources this answer used">
+          <span>SOURCES</span>{entry.sources.map(source => <span key={source} className="iwd-source" title={source}><FileText size={11} aria-hidden="true" />{source}</span>)}
+        </div>}
         {entry.answer && <AnswerActions key={entry.id} entry={entry} onRefine={onRefine} />}
       </> : <div className="iwd-answer-empty" style={{ height: bodyHeight + 64 }}>
         <span className={`iwd-pulse ${listening ? "is-live" : ""}`} aria-hidden="true" />

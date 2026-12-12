@@ -1,7 +1,7 @@
 "use strict";
 
 // The only surface the page gets from the desktop app: window control (including click-through),
-// screen capture for Analyze, Google sign-in hand-off and shortcuts. No Node access reaches the page. The main process also
+// screen capture for Analyze, a user-picked code folder for Repo mode, Google sign-in hand-off and shortcuts. No Node access reaches the page. The main process also
 // checks that every call comes from InterviewWin's own pages before acting on it.
 const { contextBridge, ipcRenderer } = require("electron");
 
@@ -21,6 +21,8 @@ contextBridge.exposeInMainWorld("iwDesktop", {
   setClickThrough: (on) => ipcRenderer.invoke("win:click-through", Boolean(on)),
   onWindowState: (listener) => subscribe("window:state", listener),
   captureScreen: () => ipcRenderer.invoke("screen:capture"),
+  /** Repo mode: pick a code folder; resolves to its text files, null when cancelled, or { error }. */
+  openRepo: () => ipcRenderer.invoke("repo:open"),
   openExternal: (url) => ipcRenderer.invoke("shell:open", String(url)),
   capabilities: () => ipcRenderer.invoke("app:capabilities"),
   retry: () => ipcRenderer.invoke("app:retry"),

@@ -61,6 +61,9 @@ export function speechThreshold(recentLevels: readonly number[]): number {
 /** Persistent, text-only speech recognition. No long-lived provider key enters the browser. */
 export class StreamingRecognition {
   continuous = true; interimResults = true; lang = "en-US";
+  /** Languages to listen for, e.g. ["en", "hi"] for English mixed with Hindi. */
+  languages: string[] = ["en"];
+  private languageNoticeShown = false;
   onresult: ((event: SpeechEvent) => void) | null = null;
   onerror: ((event: { error?: string; detail?: string }) => void) | null = null;
   onend: (() => void) | null = null;
@@ -149,8 +152,13 @@ export class StreamingRecognition {
     const request = new AbortController(); this.request = request;
     this.handshake = setTimeout(() => this.fail("Streaming speech recognition timed out. Select Enhanced microphone and restart."), 8000);
     try {
-      const ticket = await api<StreamingSpeechTicket>("/live/speech-ticket", { ...post({}), signal: request.signal });
+      const mixed = this.languages.length > 1;
+      const ticket = await api<StreamingSpeechTicket>("/live/speech-ticket", { ...post(mixed ? { languages: this.languages } : {}), signal: request.signal });
       if (this.stopped || request.signal.aborted) return;
+      if (mixed && Array.isArray(ticket.languages) && ticket.languages.length < this.languages.length && !this.languageNoticeShown) {
+        this.languageNoticeShown = true;
+        this.onStatus("Mixed-language recognition isn’t available right now, so speech is recognized as English.");
+      }
       if (typeof ticket.token !== "string" || !ticket.token.startsWith(CLIENT_SECRET_PREFIX) || ticket.token.length > 8192 || !/^[\w-]+$/.test(ticket.token) || !Number.isFinite(ticket.expires_at) || ticket.expires_at <= Date.now()) throw new Error();
       // Browsers cannot set headers on a WebSocket; the realtime API takes the short-lived secret as a subprotocol.
       const ws = new WebSocket(REALTIME_TRANSCRIPTION_URL, ["realtime", `openai-insecure-api-key.${ticket.token}`]);

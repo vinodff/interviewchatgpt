@@ -3,6 +3,7 @@ import { AudioLines, BookOpen, Briefcase, Check, CheckCircle2, ChevronDown, Cloc
 import { isBrowserWorkspace } from "@/lib/workspace-mode";
 import { api, messageOf } from "@/lib/api";
 import { LiveController, type LocalEvent } from "@/lib/live-controller";
+import { forgetKnowledge, prefetchKnowledge } from "@/lib/knowledge-cache";
 import { initialLiveState, reduceLiveMessage, type LiveMessage, type LiveState } from "@/lib/protocol";
 import { ANSWER_HEIGHT_DEFAULT, ANSWER_HEIGHT_KEY, ANSWER_HEIGHT_MAX, ANSWER_HEIGHT_MIN, answerHeightFor, answerHeightFromDrag, answerHeightFromKey, clampAnswerHeight, displayedAnswerHeight, readAnswerHeight } from "@/lib/mobile-live-layout";
 import type { Health, Session, Source, User } from "@/lib/types";
@@ -94,6 +95,7 @@ export function LivePanel({ sources, health, user, mobile, visible, headerBrand,
         const formData = new FormData();
         formData.append("file", file);
         const newSource = await api<Source>("/sources/upload", { method: "POST", body: formData });
+        forgetKnowledge();
         if (newSource) setActiveResume(newSource);
       } catch (remoteErr) {
         if (!localSource) throw remoteErr;
@@ -143,6 +145,9 @@ export function LivePanel({ sources, health, user, mobile, visible, headerBrand,
   const visibleAnswerHeight = displayedAnswerHeight(answerHeightFor(answerHeight, codeAnswerOpen), mobile ? viewportHeight : null);
   const resizeAnswer = (height: number) => { setCodeExpandDismissed(state.generation); setAnswerHeight(height); };
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; void controller.current?.stop(); }; }, []);
+  // Load the uploaded resume and notes while the user sets up, so the first question never waits for them.
+  const hasReadySources = sources.some(source => source.status === "ready");
+  useEffect(() => { if (visible && hasReadySources) prefetchKnowledge(null); }, [visible, hasReadySources]);
   useEffect(() => {
     // The Android host emits this before its WebView is paused or replaced.
     const pause = () => { void controller.current?.stop(); };

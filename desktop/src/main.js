@@ -8,7 +8,7 @@
 // screen sharing (OS content protection) and has no taskbar or Alt+Tab entry; IW_ALLOW_CAPTURE=1
 // makes it an ordinary window again, e.g. to record a demo.
 
-const { app, BrowserWindow, desktopCapturer, globalShortcut, ipcMain, net, screen, session, shell, systemPreferences } = require("electron");
+const { app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, net, screen, session, shell, systemPreferences } = require("electron");
 if (!app) {
   // Some tools (for example editor extension hosts) set ELECTRON_RUN_AS_NODE, which turns Electron into plain Node.
   console.error("InterviewWin must run inside Electron. Unset ELECTRON_RUN_AS_NODE and start it again.");
@@ -22,9 +22,10 @@ const { createUrlPolicy, hostOf, safeExternalUrl } = require("./url-policy");
 const { fitBounds, sanitizeLayout } = require("./window-layout");
 const { captureScreen } = require("./screen-capture");
 const { startExternalGoogleLogin } = require("./auth");
-const { isWindowShortcut, registerShortcuts, sanitizeLiveOptions } = require("./shortcuts");
+const { APP_SHORTCUTS, isWindowShortcut, registerShortcuts, sanitizeLiveOptions } = require("./shortcuts");
 const { loadWindowState, restorePosition, saveWindowState, withPosition } = require("./window-state");
 const { keepOnTop } = require("./stay-on-top");
+const { readRepo } = require("./repo-reader");
 
 // In-window sign-in (the fallback when Google can't open in the browser) may only pass through
 // this project's Supabase host and Google's account pages — not every *.google.com or *.supabase.co site.
@@ -58,6 +59,7 @@ let lastLoginStart = 0;
 let rendererRestarts = [];
 let live = false;
 let liveShortcuts = null; // { registered, unavailable, release } while a session is live
+let appShortcuts = null; // hide/show, from start-up until quit
 let clickThrough = false;
 let windowState = {}; // where the user last put the card and the overlay
 let windowStateFile = "";
@@ -260,7 +262,11 @@ function smokeShot(file) {
 
 // ---------- Live session ----------
 
-const shortcutStatus = () => liveShortcuts ? { registered: [...liveShortcuts.registered], unavailable: [...liveShortcuts.unavailable] } : null;
+const shortcutStatus = () => {
+  if (!liveShortcuts) return null;
+  const all = [appShortcuts, liveShortcuts].filter(Boolean);
+  return { registered: all.flatMap((set) => set.registered), unavailable: all.flatMap((set) => set.unavailable) };
+};
 
 /**
  * Start or end the live-session extras: global shortcuts, and (when ending) click-through and a hidden window.
@@ -363,6 +369,7 @@ function registerIpc() {
   ipcMain.handle("live:set", (event, on, options) => fromDesktopPage(event) ? setLive(on === true, sanitizeLiveOptions(options)) : null);
   ipcMain.handle("win:click-through", (event, on) => fromDesktopPage(event) ? setClickThrough(on === true) : false);
   ipcMain.handle("screen:capture", async (event) => fromApp(event) ? captureScreen(win).catch(() => null) : null);
+  ipcMain.handle("repo:open", (event) => fromDesktopPage(event) ? openRepo() : null);
   ipcMain.handle("auth:google", (event) => fromApp(event) ? beginGoogleLogin() : { ok: false, message: "Sign-in is only available in InterviewWin." });
   ipcMain.handle("auth:pending", (event) => {
     if (!fromApp(event) || !pendingAuth) return null;
@@ -372,6 +379,25 @@ function registerIpc() {
   });
   // The page received the session over the live channel: drop the main process's copy now.
   ipcMain.handle("auth:consumed", (event) => { if (fromApp(event)) pendingAuth = null; });
+}
+
+// ---------- Repo mode: a code folder the user picks ----------
+
+let repoOpening = false;
+/** Ask for a folder and read its source files. null when cancelled; { error } when it can't be read. */
+async function openRepo() {
+  if (!win || repoOpening) return null;
+  repoOpening = true;
+  try {
+    const choice = await dialog.showOpenDialog(win, { title: "Open a code repository", buttonLabel: "Open repository", properties: ["openDirectory"] });
+    if (choice.canceled || !choice.filePaths.length) return null;
+    const snapshot = await readRepo(choice.filePaths[0], fs);
+    debug("repo", snapshot.name, snapshot.files.length, "files", snapshot.skipped, "skipped");
+    if (!snapshot.files.length) return { error: "No source files were found in that folder. Pick the project's top folder." };
+    return snapshot;
+  } catch {
+    return { error: "The folder couldn't be read. Check that you can open it, then try again." };
+  } finally { repoOpening = false; }
 }
 
 // ---------- Permissions: microphone, system audio and clipboard for our pages only ----------
@@ -414,6 +440,8 @@ if (!app.requestSingleInstanceLock()) {
     configureSession();
     if (process.platform === "darwin") systemPreferences.askForMediaAccess("microphone").catch(() => {});
     createWindow();
+    appShortcuts = registerShortcuts(globalShortcut, { shortcuts: APP_SHORTCUTS, onShortcut: handleShortcut });
+    debug("app shortcuts", appShortcuts.registered.join(", ") || "none", appShortcuts.unavailable.length ? `(taken: ${appShortcuts.unavailable.join(", ")})` : "");
     app.on("activate", () => { if (!win) createWindow(); });
   });
   app.on("will-quit", () => globalShortcut.unregisterAll());

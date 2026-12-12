@@ -1,7 +1,7 @@
 "use strict";
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { PAGE_SHORTCUTS, WINDOW_SHORTCUTS, isWindowShortcut, registerShortcuts, sanitizeLiveOptions, shortcutsFor } = require("../src/shortcuts");
+const { APP_SHORTCUTS, PAGE_SHORTCUTS, WINDOW_SHORTCUTS, isWindowShortcut, registerShortcuts, sanitizeLiveOptions, shortcutsFor } = require("../src/shortcuts");
 
 /** A stand-in for Electron's globalShortcut; `taken` accelerators belong to another app. */
 function fakeGlobalShortcut(taken = []) {
@@ -15,14 +15,14 @@ function fakeGlobalShortcut(taken = []) {
 }
 
 test("every shortcut has a unique name and accelerator", () => {
-  const all = [...PAGE_SHORTCUTS, ...WINDOW_SHORTCUTS];
+  const all = [...APP_SHORTCUTS, ...PAGE_SHORTCUTS, ...WINDOW_SHORTCUTS];
   assert.equal(new Set(all.map((s) => s.name)).size, all.length);
   assert.equal(new Set(all.map((s) => s.accelerator)).size, all.length);
 });
 
 test("never takes the keys meeting apps use mid-call (Teams: Ctrl+Shift+M mute, +A accept, +H hang up)", () => {
   const meetingKeys = ["M", "A", "H", "O", "E", "D", "S", "K", "Space"].map((key) => `CommandOrControl+Shift+${key}`);
-  for (const shortcut of [...PAGE_SHORTCUTS, ...WINDOW_SHORTCUTS]) assert.ok(!meetingKeys.includes(shortcut.accelerator), shortcut.accelerator);
+  for (const shortcut of [...APP_SHORTCUTS, ...PAGE_SHORTCUTS, ...WINDOW_SHORTCUTS]) assert.ok(!meetingKeys.includes(shortcut.accelerator), shortcut.accelerator);
 });
 
 test("only Ctrl+G stays on when the user turned shortcuts off", () => {
@@ -62,6 +62,21 @@ test("release frees only the accelerators this session took, once", () => {
   session.release();
   session.release();
   assert.deepEqual([...keys.handlers.keys()], ["CommandOrControl+Shift+X"]);
+});
+
+test("hide/show is registered for the whole time the app runs, not per session", () => {
+  assert.deepEqual(APP_SHORTCUTS, [{ name: "toggle-window", accelerator: "CommandOrControl+Alt+H" }]);
+  assert.ok(!shortcutsFor(true).some((s) => s.name === "toggle-window"));
+  const keys = fakeGlobalShortcut();
+  const pressed = [];
+  const app = registerShortcuts(keys, { shortcuts: APP_SHORTCUTS, onShortcut: (name) => pressed.push(name) });
+  assert.deepEqual(app.registered, ["toggle-window"]);
+  // A live session registers its own keys beside it without taking Ctrl+Alt+H twice.
+  const session = registerShortcuts(keys, { extended: true, onShortcut: () => {} });
+  assert.deepEqual(session.unavailable, []);
+  session.release();
+  keys.handlers.get("CommandOrControl+Alt+H")();
+  assert.deepEqual(pressed, ["toggle-window"]);
 });
 
 test("window shortcuts are handled by the main process", () => {

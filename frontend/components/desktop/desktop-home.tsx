@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
-import { ArrowLeft, ChevronRight, Clock3, Copy, Download, Loader2, RefreshCw, Search } from "lucide-react";
+import { ArrowLeft, ChevronRight, ClipboardCheck, Clock3, Copy, Download, Loader2, RefreshCw, Search } from "lucide-react";
 import { answeredTurns, filterSessions, sessionFileName, sessionMarkdown } from "@/lib/desktop-export";
+import { debriefFromSavedSession, type DebriefSource } from "@/lib/debrief";
 import { api, formatDate, messageOf } from "@/lib/api";
 import type { Session, User } from "@/lib/types";
 import { InfoTip, Notice, Segmented, minutesLeft } from "./desktop-ui";
@@ -18,9 +19,13 @@ type Props = {
   onCreate: () => void;
   onBuyMinutes: () => void;
   onRefresh: () => void;
+  /** Open the debrief (absent in the home page preview, which has no debrief) for a session: the one that just ended, or a saved one. */
+  onDebrief?: (source: DebriefSource) => void;
+  /** The session that just ended, when it has answers to debrief. */
+  lastDebrief?: DebriefSource | null;
 };
 
-export function DesktopHome({ user, sessions, notice, onDismissNotice, onCreate, onBuyMinutes, onRefresh }: Props) {
+export function DesktopHome({ user, sessions, notice, onDismissNotice, onCreate, onBuyMinutes, onRefresh, onDebrief, lastDebrief = null }: Props) {
   const [tab, setTab] = useState<"create" | "past">("create");
   const left = minutesLeft(user.minute_limit, user.minutes_used);
   const canStart = left === null || left >= 1;
@@ -28,6 +33,11 @@ export function DesktopHome({ user, sessions, notice, onDismissNotice, onCreate,
   return <div className="iwd-body">
     <Segmented label="Sessions" value={tab} onChange={setTab} options={[{ value: "create", label: "Create" }, { value: "past", label: "Past Sessions" }]} />
     {notice && <Notice tone="info" onDismiss={onDismissNotice}>{notice}</Notice>}
+    {lastDebrief && onDebrief && tab === "create" && <button type="button" className="iwd-extra-row iwd-debrief-cta" onClick={() => onDebrief(lastDebrief)}>
+      <ClipboardCheck size={15} aria-hidden="true" />
+      <span><strong>Debrief this session</strong><small>What to prepare next, likely follow-ups and a thank-you email</small></span>
+      <ChevronRight size={15} aria-hidden="true" />
+    </button>}
     {tab === "create" ? <>
       <div className="iwd-label-row"><span className="iwd-section-title">Select session type</span><InfoTip text="Sessions use your live minutes while they run. Minutes stop the moment you end the session." /></div>
       <div className="iwd-choice-row">
@@ -38,11 +48,11 @@ export function DesktopHome({ user, sessions, notice, onDismissNotice, onCreate,
         <button type="button" className="iwd-choice iwd-choice-dark" onClick={onBuyMinutes}>Buy minutes</button>
       </div>
       {!canStart && <p className="iwd-hint">You’re out of live minutes. Buy a minute pack to start a session — it opens in your browser.</p>}
-    </> : <PastSessions sessions={sessions} onRefresh={onRefresh} />}
+    </> : <PastSessions sessions={sessions} onRefresh={onRefresh} onDebrief={onDebrief} />}
   </div>;
 }
 
-function PastSessions({ sessions, onRefresh }: { sessions: Session[]; onRefresh: () => void }) {
+function PastSessions({ sessions, onRefresh, onDebrief }: { sessions: Session[]; onRefresh: () => void; onDebrief?: (source: DebriefSource) => void }) {
   const [open, setOpen] = useState<Session | null>(null);
   const [loading, setLoading] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -53,7 +63,7 @@ function PastSessions({ sessions, onRefresh }: { sessions: Session[]; onRefresh:
     catch (caught) { setError(messageOf(caught)); }
     finally { setLoading(null); }
   }
-  if (open) return <SessionDetail session={open} onBack={() => setOpen(null)} />;
+  if (open) return <SessionDetail session={open} onBack={() => setOpen(null)} onDebrief={onDebrief} />;
   const shown = filterSessions(sessions, query).slice(0, MAX_LISTED);
   const empty = sessions.length ? `No sessions match “${query.trim()}”.` : "Your sessions appear here after you run one.";
   return <div className="iwd-past">
@@ -79,7 +89,7 @@ function saveTextFile(name: string, text: string): void {
   setTimeout(() => URL.revokeObjectURL(url), REVOKE_DELAY_MS);
 }
 
-function SessionDetail({ session, onBack }: { session: Session; onBack: () => void }) {
+function SessionDetail({ session, onBack, onDebrief }: { session: Session; onBack: () => void; onDebrief?: (source: DebriefSource) => void }) {
   const [status, setStatus] = useState("");
   useEffect(() => {
     if (!status) return;
@@ -101,6 +111,7 @@ function SessionDetail({ session, onBack }: { session: Session; onBack: () => vo
       <button type="button" className="iwd-btn iwd-btn-ghost iwd-small" onClick={onBack}><ArrowLeft size={14} aria-hidden="true" /> All sessions</button>
       <span className="iwd-spacer" />
       {answered.length > 0 && <>
+        {onDebrief && <button type="button" className="iwd-btn iwd-btn-ghost iwd-small" onClick={() => onDebrief(debriefFromSavedSession(session))}><ClipboardCheck size={13} aria-hidden="true" /> Debrief</button>}
         <button type="button" className="iwd-btn iwd-btn-ghost iwd-small" onClick={() => { void copy(); }}><Copy size={13} aria-hidden="true" /> Copy</button>
         <button type="button" className="iwd-btn iwd-btn-ghost iwd-small" onClick={save}><Download size={13} aria-hidden="true" /> Save .md</button>
       </>}

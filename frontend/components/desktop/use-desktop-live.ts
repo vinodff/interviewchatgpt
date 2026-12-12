@@ -1,18 +1,28 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { LiveController, type LocalEvent, type ScreenImage } from "@/lib/live-controller";
-import { initialLiveState, reduceLiveMessage, type LiveMessage, type LiveState } from "@/lib/protocol";
+import { LiveController, type AnalyzeFocus, type LocalEvent, type ScreenImage } from "@/lib/live-controller";
+import { initialLiveState, reduceLiveMessage, type LiveMessage, type LiveState, type Transcript } from "@/lib/protocol";
 import { DesktopAudioCapture, type AudioSource, type DesktopAudioLevels } from "@/lib/desktop-audio";
 import { reduceAnswerEntries, refinePrompt, type AnswerEntry, type RefineKind, type SessionStats } from "@/lib/desktop-answers";
 import { desktopMessage, knowledgeSourcesOf, sessionTitle, setupPreferences, type DesktopSetup } from "@/lib/desktop-setup";
-import type { Session, User } from "@/lib/types";
+import { speechLanguageCodes } from "@/lib/streaming-speech-config";
+import { storyEvidence, type Story } from "@/lib/story-bank";
+import { repoEvidence, type RepoIndex } from "@/lib/repo-index";
+import type { Preferences, Session, User } from "@/lib/types";
 
-type Callbacks = { onUser: (user: User) => void; onSession: (session: Session) => void; onEnded: (reason: string, stats: SessionStats) => void };
+/** Knowledge kept on this device that answers may draw on, besides uploaded files. */
+export type SessionKnowledge = { stories?: Story[]; repo?: RepoIndex | null };
+
+/** What the session left behind, for the debrief: its answers, what was heard, and the saved session. */
+export type SessionSnapshot = { entries: AnswerEntry[]; transcripts: Transcript[]; session: Session | null };
+type Callbacks = { onUser: (user: User) => void; onSession: (session: Session) => void; onEnded: (reason: string, stats: SessionStats, snapshot: SessionSnapshot) => void };
 
 /** The session's controls. Every function is stable for the hook's lifetime, so polling children never restart. */
 export type DesktopLiveActions = {
   /** Must be called from a click handler: capture permissions need the user's gesture. */
-  start(setup: DesktopSetup, user: User, includeSystemAudio: boolean): void;
+  start(setup: DesktopSetup, user: User, includeSystemAudio: boolean, knowledge?: SessionKnowledge): void;
+  /** Change answer settings mid-session (format, length, coding help); the next answer uses them. */
+  updatePreferences(patch: Partial<Preferences>): void;
   stop(): Promise<void>;
   answerLatest(fallbackText: string): boolean;
   /** A typed question: it is echoed into the transcript. */
@@ -21,7 +31,8 @@ export type DesktopLiveActions = {
   answerHeard(text: string): void;
   /** A one-tap follow-up (shorter, more detail, an example) on an answer. */
   refine(kind: RefineKind, question: string): void;
-  analyze(screen: ScreenImage): Promise<void>;
+  /** One screenshot, or the parts of a long question in the order they were added. */
+  analyze(screen: ScreenImage | readonly ScreenImage[], focus?: AnalyzeFocus): Promise<void>;
   setHeld(held: boolean): void;
   setAutoAnswer(on: boolean): void;
   setSource(source: AudioSource, on: boolean): void;
@@ -48,12 +59,19 @@ export function useDesktopLive(callbacks: Callbacks): DesktopLive {
   const [running, setRunning] = useState(false);
   const controller = useRef<LiveController | null>(null);
   const capture = useRef<DesktopAudioCapture | null>(null);
+  const preferences = useRef<Preferences>({});
   const mounted = useRef(true);
   const endedReported = useRef(false);
   // Counted from events rather than the visible history, which is capped and can be cleared.
   const stats = useRef({ startedAt: 0, answers: 0 });
   const latest = useRef(callbacks);
   useEffect(() => { latest.current = callbacks; }, [callbacks]);
+  // Mirrors for the end-of-session snapshot, which is taken outside React's render.
+  const entriesRef = useRef<AnswerEntry[]>([]);
+  const transcriptsRef = useRef<Transcript[]>([]);
+  const sessionRef = useRef<Session | null>(null);
+  useEffect(() => { entriesRef.current = entries; }, [entries]);
+  useEffect(() => { transcriptsRef.current = state.transcripts; }, [state.transcripts]);
 
   const reportEnd = useCallback((reason: string) => {
     if (endedReported.current) return;
@@ -61,7 +79,8 @@ export function useDesktopLive(callbacks: Callbacks): DesktopLive {
     controller.current = null; capture.current = null;
     setRunning(false);
     const { startedAt, answers } = stats.current;
-    latest.current.onEnded(reason, { answers, seconds: startedAt ? (Date.now() - startedAt) / 1000 : 0 });
+    latest.current.onEnded(reason, { answers, seconds: startedAt ? (Date.now() - startedAt) / 1000 : 0 },
+      { entries: entriesRef.current, transcripts: transcriptsRef.current, session: sessionRef.current });
   }, []);
 
   const notify = useCallback((event: LiveMessage | LocalEvent) => {
@@ -92,19 +111,25 @@ export function useDesktopLive(callbacks: Callbacks): DesktopLive {
   }, []);
 
   const actions = useMemo<DesktopLiveActions>(() => ({
-    start(setup, user, includeSystemAudio) {
+    start(setup, user, includeSystemAudio, knowledge = {}) {
       if (controller.current) return;
+      const stories = knowledge.stories ?? [];
+      const repo = knowledge.repo ?? null;
       endedReported.current = false;
       stats.current = { startedAt: Date.now(), answers: 0 };
       setState({ ...initialLiveState, phase: "capturing", detail: "Starting your audio…" });
       setEntries([]); setPendingQuestion(""); setRunning(true);
-      const live = new LiveController(notify, session => latest.current.onSession(session), usage => latest.current.onUser(usage));
-      live.setPreferences(setupPreferences(setup, user.preferences));
+      sessionRef.current = null; entriesRef.current = []; transcriptsRef.current = [];
+      const live = new LiveController(notify, session => { sessionRef.current = session; latest.current.onSession(session); }, usage => latest.current.onUser(usage));
+      preferences.current = setupPreferences(setup, user.preferences, { stories: stories.length, repo: repo !== null });
+      live.setPreferences(preferences.current);
       controller.current = live;
       // No await before start(): the capture below is created inside this click's gesture.
-      void live.start("microphone", sessionTitle(setup), true, {
+      void live.start("microphone", sessionTitle(setup), setup.saveSessions, {
+        speechLanguages: speechLanguageCodes(setup.speechLanguage),
         streamingMicrophone: true, browserTransport: true, keepListeningInBackground: true,
-        autoAnswer: setup.autoAnswer, knowledgeSources: knowledgeSourcesOf(setup),
+        autoAnswer: setup.autoAnswer, knowledgeSources: knowledgeSourcesOf(setup), resumeSourceIds: setup.resumeId ? [setup.resumeId] : [],
+        extraEvidence: stories.length || repo ? question => [...storyEvidence(stories, question), ...repoEvidence(repo, question)] : undefined,
         createCapture: (onPacket, onEnded) => {
           const audio = new DesktopAudioCapture(onPacket, onEnded, { microphoneId: setup.microphoneId || undefined, includeMicrophone: true, includeSystem: includeSystemAudio });
           capture.current = audio;
@@ -117,7 +142,11 @@ export function useDesktopLive(callbacks: Callbacks): DesktopLive {
     ask: text => controller.current?.askQuestion(text),
     answerHeard: text => controller.current?.askQuestion(text, false),
     refine: (kind, question) => controller.current?.askQuestion(refinePrompt(kind, question), false, true),
-    analyze: async screen => { await controller.current?.analyzeImage(screen); },
+    analyze: async (screen, focus) => { await controller.current?.analyzeImage(screen, focus); },
+    updatePreferences: patch => {
+      preferences.current = { ...preferences.current, ...patch };
+      controller.current?.setPreferences(preferences.current);
+    },
     setHeld: held => controller.current?.setAnswerLocked(held),
     setAutoAnswer: on => { controller.current?.setAutoAnswer(on); if (on) setPendingQuestion(""); },
     setSource: (source, on) => capture.current?.setEnabled(source, on),

@@ -3,12 +3,34 @@ function requestMarkers(text: string) {
   return [...text.matchAll(/\b(?:what(?:'s|\s+(?:is|are|was|were|does|do|would|should))|how\s+(?:do|does|did|would|can|could|is|are)|why\s+(?:do|does|did|is|are|would|should)|can\s+you|could\s+you|would\s+you|tell\s+me|explain|describe|compare|implement|write\s+(?:a|an|the|code))\b/gi)];
 }
 
+/**
+ * A finished question that ends in a preposition belonging to its verb: "What projects have you worked
+ * on", "Which tools are you comfortable with", "What are you good at". Not "Tell me about" or
+ * "What is the difference between", which wait for the rest.
+ */
+const STRANDED_PREPOSITION = /^(?:what|which|who|where)\b.*\b(?:you|you've|you're)\b.*\b(?:worked|work|working|used|use|using|done|built|build|building|involved|familiar|comfortable|experienced|good|great|strong|interested|proud|focused|based|stuck)\s+(?:on|with|in|at|of|for)$/;
+
 export function isIncompleteSpeech(text: string): boolean {
   if (/^why[?!.]$/i.test(text.trim())) return false;
   const normalized = text.toLowerCase().replace(/[^a-z0-9 ']/g, " ").replace(/\s+/g, " ").trim();
+  if (STRANDED_PREPOSITION.test(normalized)) return false;
   return /\b(what|what's|whats|how|why|who|where|when|which|is|are|was|were|do|does|did|can|could|would|should|tell|explain|describe|about|of|in|on|for|to|with|and|or|the|a|an|using|without|between|than|most)\s*$/.test(normalized)
     || /^(tell me|tell me about|what about|how about|can you|could you|would you)$/.test(normalized);
 }
+/**
+ * A question put to the candidate ("Walk me through your resume", "Which certifications do you have",
+ * "Introduce yourself"). Their answer needs the resume, not a definition, but it is just as clearly a
+ * request, so it is answered as quickly as a technical question.
+ */
+const CANDIDATE_QUESTION = /^(?:(?:so|okay|ok|and|now|alright|great|right|fine)[, ]+)*(?:(?:have|has|did|do|are|were|would|will|can|could) you\b|(?:what|what's|which|why|how|where|when|who|tell (?:me|us)|talk (?:me|us)|walk (?:me|us)|introduce|share|give (?:me|us)|describe|explain)\b[^.?!]*\b(?:you|your|yourself)\b)/i;
+
+export function isCandidateQuestion(text: string): boolean {
+  const clause = (text.split(/[.!?;]\s+/).filter(part => part.trim()).at(-1) || text).trim();
+  // "Which data structure would you…" is still being spoken.
+  if (/\b(?:you|your)[?!.]?$/i.test(clause)) return false;
+  return CANDIDATE_QUESTION.test(clause);
+}
+
 export function embeddedRequest(text: string, latest = false): string | null {
   const matches = requestMarkers(text);
   if (!matches.length) return null;

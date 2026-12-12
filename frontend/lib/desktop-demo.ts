@@ -1,4 +1,4 @@
-import { REFINE_OPTIONS, type RefineKind, type SessionStats } from "./desktop-answers";
+import { ALL_REFINE_OPTIONS, isBasicRefine, refineLabel, type RefineKind, type SessionStats } from "./desktop-answers";
 import { DEMO_ANSWERS, DEMO_CLIP, DEMO_FALLBACK_ANSWER, DEMO_LINES, type DemoAnswer, type DemoLine } from "./desktop-demo-script";
 
 /**
@@ -106,14 +106,15 @@ export function demoReply(text: string): DemoReply {
   return { question: DEMO_ANSWERS[index].question, answer: DEMO_ANSWERS[index].answer };
 }
 
-const REFINE_PREFIX = new RegExp(`^(?:${REFINE_OPTIONS.map(option => escape(option.label)).join("|")}): `);
+const REFINE_PREFIX = new RegExp(`^(?:${ALL_REFINE_OPTIONS.map(option => escape(option.label)).join("|")}): `);
 
 /** A one-tap follow-up ("Shorter", "More detail", "Example") on an answer the card shows. */
 export function demoRefine(kind: RefineKind, question: string): DemoReply {
   const base = question.replace(REFINE_PREFIX, "").trim();
-  const label = REFINE_OPTIONS.find(option => option.kind === kind)?.label ?? kind;
+  const label = refineLabel(kind);
   const index = matchDemoAnswer(base);
-  return { question: `${label}: ${base}`, answer: index === null ? DEMO_FALLBACK_ANSWER : DEMO_ANSWERS[index].followups[kind] };
+  // The demo scripts the three basic follow-ups; the code and design ones get the general reply.
+  return { question: `${label}: ${base}`, answer: index === null || !isBasicRefine(kind) ? DEMO_FALLBACK_ANSWER : DEMO_ANSWERS[index].followups[kind] };
 }
 
 /** The note after a preview session. Unlike the app's, it does not claim anything was saved. */

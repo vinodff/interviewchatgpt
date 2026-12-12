@@ -13,22 +13,33 @@ browser. Same account, same minutes, same sessions as the website.
 
 1. **Sign in.** Continue with Google opens your default browser; when you finish there, the window
    signs itself in ("You're all set"). Email and password work right in the window.
-2. **Home.** `Create` or `Past Sessions`. The title bar shows minutes left (`8 / 10 min`), a drag
-   handle, a menu (dashboard, buy minutes, sign out), collapse and close.
-3. **Context.** Interview or Meeting, company, position, answer language, AI model (Fast or Smart),
-   resume and reference docs (`+` uploads a new file). Answers only draw on the files you pick;
-   with none picked, they stay technical.
-4. **Answer options.** Humanize, start in Glance mode, Auto AI answer, keyboard shortcuts, custom
-   instructions.
-5. **Audio setup.** Pick a microphone, test the Mic and System meters, then **Start**.
+2. **Home.** `Create` or `Past Sessions`. The title bar
+   shows minutes left (`8 / 10 min`), a drag handle, a menu (dashboard, buy minutes, sign out),
+   collapse and close.
+3. **Context.** A saved **Profile** to load in one click (or save this setup as one), session type
+   (Interview, **AI-allowed** round or Meeting), company, position, answer language, AI model (Fast
+   or Smart), resume and reference docs (`+` uploads a new file), **Company values**, your **STAR
+   stories** and an optional **Code repository**. Answers only draw on what you pick; with nothing
+   picked, they stay technical.
+4. **Answer options.** Answer format (Talking points, Natural, Steps), length (Short, Medium,
+   Detailed), coding help (Full code, Approach, Hints), coding language, **speech recognition
+   language**, Humanize, start in Glance mode, Auto AI answer, keyboard shortcuts, **Save to Past
+   Sessions**, custom instructions.
+5. **Audio setup.** Pick a microphone, test the Mic and System meters, tick the consent box (it starts
+   unticked every session), then **Start**.
 6. **Live.** A pill toolbar: listening wave, system-audio and mic toggles, **Answer** (answer the
-   latest question now), **Analyze** (answer the question on your screen), **Chat** (type a
-   question), **Transcript**, minutes countdown, drag handle, options and End. Below it, the latest
+   latest question now), **Analyze** (answer the question on your screen), **Add screen** (for a
+   question longer than the screen: add it, scroll, add the next part, up to 4, then **Analyze**
+   answers from all the parts plus the screen you are on), **Chat** (type a question), **Transcript**, minutes countdown, drag handle, options and End. Below it, the latest
    speech and the answer card: `‹ 2 / 5 ›` history, follow latest, hold, text size, opacity, clear,
-   collapse, a resize grip, and Glance ⇄ Full answer (**Ctrl+G**). Under each answer: **Shorter**,
-   **More detail**, **Example** (one-tap follow-ups) and **Copy**.
-7. **After.** The home card sums up the session (`Session ended · 18 min · 6 answers`). Past Sessions
-   can be searched, and any session copied or saved as a Markdown file.
+   collapse, a resize grip, and Glance ⇄ Full answer (**Ctrl+G**). Each answer shows its question
+   type (Coding, System design, Behavioral, Concept), the time to its first words, and the files it
+   drew on. Its one-tap follow-ups fit the answer: **Shorter** / **More detail** / **Example** in
+   general, **Approach** / **Full code** after a coding hint, **Test cases** / **Explain line by
+   line** / **Optimize** under code, and **Requirements** / **Estimates** / **Trade-offs** /
+   **Diagram** for system design. Plus **Copy**.
+7. **After.** The home card sums up the session (`Session ended · 18 min · 6 answers`) and offers
+   a **Debrief**. Past Sessions can be searched, debriefed, and copied or saved as a Markdown file.
 
 ## While you're live
 
@@ -42,18 +53,61 @@ browser. Same account, same minutes, same sessions as the website.
   | Action | Windows / Linux | macOS |
   |---|---|---|
   | Answer the latest question | Ctrl+Alt+Enter | ⌘⌥↩ |
-  | Analyze the question on your screen | Ctrl+Alt+A | ⌘⌥A |
+  | Analyze the question on your screen (with any added screens) | Ctrl+Alt+A | ⌘⌥A |
+  | Add this screen as one part of a long question | Ctrl+Alt+S | ⌘⌥S |
   | Glance ⇄ full answer | Ctrl+G | ⌘G |
   | Hide / show the window | Ctrl+Alt+H | ⌘⌥H |
   | Click-through on / off | Ctrl+Alt+M | ⌘⌥M |
   | Scroll the answer | Ctrl+Alt+↑ / ↓ | ⌘⌥↑ / ↓ |
   | Previous / next answer | Ctrl+Alt+← / → | ⌘⌥← / → |
 
+- **Options menu (⋮).** Switch the answer format, length and coding help mid-session (the next
+  answer uses them), **Explain the code on screen** (Analyze, but a block-by-block explanation with
+  any bug and its fix), and **Repo walkthrough** when a repository is open.
 - **Click-through.** Clicks pass through the overlay to the app behind it (your code editor, the
   meeting window) while you keep reading. It can only be turned on when its shortcut is registered,
   because that shortcut is the way back; it also switches off by itself when the session ends.
 - **Remembered position.** The setup card and the live overlay each reopen where you last dragged
   them, including after a restart. If that monitor is gone, the window goes back to the top centre.
+
+## Answers that fit the question
+
+- **Question types.** Each question is sorted locally (no extra AI call) as coding, system design,
+  behavioral, concept or general. Behavioral answers take a STAR shape, system design answers a
+  Requirements → Components → Data → Scale → Trade-offs outline ending with a question to ask back,
+  and full code ends with an edge-cases line after a self-check.
+- **STAR stories.** Write your real stories once (Situation, Task, Action, Result, tags). A
+  behavioral question uses the best match; with no match, the answer gives the STAR structure with
+  `[placeholders]` instead of inventing anything. Stories stay on this computer.
+- **Profiles.** Save the company, role, files and answer settings for a kind of interview and load
+  them next time. Kept on this computer; the microphone choice stays per machine.
+- **Repo mode.** *Open folder* reads a project from disk (take-home, your own project) and builds a
+  map of its languages, folders, entry points, dependencies and functions. Questions about the code
+  get answers that cite the file and lines. It is read on this computer and kept in memory for the
+  session only; only the few matching excerpts are sent with a question. Dependency and build
+  folders, binaries, symlinks, lock files and secret files (`.env*`, keys, credentials) are skipped,
+  and API keys and tokens inside the files read are replaced with `[redacted]`. Limits: 1,500 files,
+  200 KB per file, 6 MB in all.
+
+## Debrief and privacy
+
+- **AI-allowed rounds.** For rounds where the company gives you an AI assistant inside the interview
+  tool (Meta's AI-enabled coding round, for example), which score how you direct it, check its
+  output and explain your reasoning. Answers come as `Plan`, `Prompt` (one request to give your
+  assistant), `Check`, `Test` and `Say` lines instead of a finished solution.
+- **Company values.** Paste a company's values, or use the one-click preset for Amazon, Meta,
+  Microsoft, Infosys, TCS or Flipkart (each taken from the company's own careers page). Behavioral
+  answers name the value a story shows.
+- **Debrief.** After a session, or from Past Sessions: what was covered, what to prepare next, likely
+  follow-up questions, and a thank-you email to copy. Feedback on how you
+  answered is given only when your own speech was recognized; it is never guessed from the
+  suggested answers.
+- **Mixed-language speech.** Speech recognition can listen for English plus Hindi, Telugu, Tamil,
+  Kannada, Malayalam, Marathi or Bengali, for interviews that switch languages mid-sentence. If the
+  speech service refuses a mix, the session still starts in English and says so.
+- **Privacy.** Turn off **Save to Past Sessions** and nothing from the session is stored (the server
+  refuses to keep its answers, and the title names no company or role); you can still debrief it
+  before leaving the screen. A saved session can be deleted from its debrief.
 
 ## Platform support
 

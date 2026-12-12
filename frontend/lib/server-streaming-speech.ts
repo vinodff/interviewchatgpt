@@ -11,12 +11,25 @@ const MAX_SECRET_LENGTH = 8192;
 /** "refused": the provider refuses this account (bad key, exhausted quota or billing), so no speech mode can work. */
 export type SpeechTicketResult = StreamingSpeechTicket | "refused" | null;
 
-/** A busy provider sometimes drops one request; one quick retry keeps the session from failing to start. */
-export async function createSpeechTicket(signal: AbortSignal): Promise<SpeechTicketResult> {
+/**
+ * A busy provider sometimes drops one request; one quick retry keeps the session from failing to start.
+ * When a second language is refused (an unsupported code or prompt), the session still starts in English
+ * and the ticket says so.
+ */
+export async function createSpeechTicket(signal: AbortSignal, languages: readonly string[] = ["en"]): Promise<SpeechTicketResult> {
   const key = openAIKey();
   if (!key) return null;
+  if (languages.length <= 1) return mintWithRetry(key, signal, ["en"]);
+  const mixed = await mintWithRetry(key, signal, languages);
+  if (mixed === "refused" || signal.aborted) return mixed;
+  if (mixed) return { ...mixed, languages: [...languages] };
+  const english = await mintWithRetry(key, signal, ["en"]);
+  return english && english !== "refused" ? { ...english, languages: ["en"] } : english;
+}
+
+async function mintWithRetry(key: string, signal: AbortSignal, languages: readonly string[]): Promise<SpeechTicketResult> {
   for (let attempt = 1; attempt <= MINT_ATTEMPTS; attempt++) {
-    const result = await mintOnce(key, signal);
+    const result = await mintOnce(key, signal, languages);
     if (result !== "retry") return result;
     if (signal.aborted) return null;
   }
@@ -24,14 +37,14 @@ export async function createSpeechTicket(signal: AbortSignal): Promise<SpeechTic
 }
 
 /** "retry": the provider was busy or unreachable; null: it refused the request for good. */
-async function mintOnce(key: string, signal: AbortSignal): Promise<SpeechTicketResult | "retry"> {
+async function mintOnce(key: string, signal: AbortSignal, languages: readonly string[]): Promise<SpeechTicketResult | "retry"> {
   try {
     const response = await fetch(`${OPENAI_API}/realtime/client_secrets`, {
       method: "POST", headers: openAIHeaders(key),
       signal: AbortSignal.any([signal, AbortSignal.timeout(MINT_TIMEOUT_MS)]), cache: "no-store",
       body: JSON.stringify({
         expires_after: { anchor: "created_at", seconds: SECRET_LIFETIME_S },
-        session: streamingSpeechSession(process.env.OPENAI_REALTIME_TRANSCRIPTION_MODEL?.trim() || STREAMING_SPEECH_MODEL),
+        session: streamingSpeechSession(process.env.OPENAI_REALTIME_TRANSCRIPTION_MODEL?.trim() || STREAMING_SPEECH_MODEL, languages),
       }),
     });
     if (!response.ok) {

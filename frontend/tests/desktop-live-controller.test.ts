@@ -9,6 +9,7 @@ vi.mock("../lib/capture", () => ({ AudioCapture: class {
 } }));
 import { LiveController, type LocalEvent } from "../lib/live-controller";
 import type { LiveMessage } from "../lib/protocol";
+import { forgetKnowledge } from "../lib/knowledge-cache";
 
 class FakeRecognition {
   static instances: FakeRecognition[] = [];
@@ -26,6 +27,7 @@ const answers = (notify: ReturnType<typeof vi.fn>) => notify.mock.calls.map(([ev
 const askedQuestions = () => doubles.stream.mock.calls.filter(([path]) => path === "/live/answer").map(([, options]) => JSON.parse(String((options as RequestInit).body)).question);
 
 beforeEach(() => {
+  forgetKnowledge();
   vi.useFakeTimers(); vi.clearAllMocks(); FakeRecognition.instances = [];
   vi.stubEnv("NEXT_PUBLIC_WORKSPACE_MODE", "browser");
   vi.stubGlobal("window", { location: { protocol: "http:", host: "localhost:3001", hostname: "localhost" }, localStorage: memoryStorage(), SpeechRecognition: FakeRecognition });
@@ -82,18 +84,19 @@ describe("desktop auto-answer switch", () => {
 });
 
 describe("desktop evidence scope", () => {
-  it("skips knowledge search entirely when the session has no resume or documents", async () => {
+  it("loads no knowledge at all when the session has no resume or documents", async () => {
     const { live } = await startDesktop(vi.fn(), { knowledgeSources: [] });
     live.askQuestion("Tell me about your project"); await vi.advanceTimersByTimeAsync(500);
-    expect(doubles.api.mock.calls.some(([path]) => String(path).startsWith("/knowledge/search"))).toBe(false);
+    expect(doubles.api.mock.calls.some(([path]) => String(path).startsWith("/knowledge/"))).toBe(false);
     await live.stop();
   });
 
-  it("limits knowledge search to the selected sources", async () => {
+  it("loads only the selected sources, once, when the session starts", async () => {
     const { live } = await startDesktop(vi.fn(), { knowledgeSources: ["11111111-1111-1111-1111-111111111111"] });
     live.askQuestion("Tell me about your project"); await vi.advanceTimersByTimeAsync(500);
-    const search = doubles.api.mock.calls.map(([path]) => String(path)).find(path => path.startsWith("/knowledge/search"));
-    expect(search).toContain("&sources=11111111-1111-1111-1111-111111111111");
+    live.askQuestion("What is a deadlock?"); await vi.advanceTimersByTimeAsync(500);
+    const loads = doubles.api.mock.calls.map(([path]) => String(path)).filter(path => path.startsWith("/knowledge/"));
+    expect(loads).toEqual(["/knowledge/chunks?sources=11111111-1111-1111-1111-111111111111"]);
     await live.stop();
   });
 });
@@ -156,6 +159,18 @@ describe("desktop screen analysis", () => {
     const analyze = doubles.stream.mock.calls.find(([path]) => path === "/live/analyze");
     expect(JSON.parse(String((analyze?.[1] as RequestInit).body))).toMatchObject({ image: "AAAA", mime: "image/jpeg" });
     expect(notify).toHaveBeenCalledWith(expect.objectContaining({ type: "question", question: "Reverse a list in Python" }));
+    expect(answers(notify)[0]?.answer).toContain("xs[::-1]");
+    await live.stop();
+  });
+
+  it("sends the parts of a long question together, in order", async () => {
+    const { live, notify } = await startDesktop();
+    await live.analyzeImage([{ image: "AAAA", mime: "image/jpeg" }, { image: "BBBB", mime: "image/jpeg" }]);
+    const analyze = doubles.stream.mock.calls.find(([path]) => path === "/live/analyze");
+    const body = JSON.parse(String((analyze?.[1] as RequestInit).body));
+    expect(body.images).toEqual([{ image: "AAAA", mime: "image/jpeg" }, { image: "BBBB", mime: "image/jpeg" }]);
+    expect(body.image).toBeUndefined();
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ type: "local", detail: "Reading 2 screens…" }));
     expect(answers(notify)[0]?.answer).toContain("xs[::-1]");
     await live.stop();
   });

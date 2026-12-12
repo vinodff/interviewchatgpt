@@ -73,7 +73,7 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
     isBrowserWorkspace() &&
     !path.startsWith("/billing") &&
     !path.startsWith("/supabase") &&
-    !["/health", "/provider/check", "/live/answer", "/live/transcribe", "/live/speech-ticket"].includes(path)
+    !["/health", "/provider/check", "/live/answer", "/live/transcribe", "/live/speech-ticket", "/live/debrief"].includes(path)
   ) {
     const { handleBrowserStorageRequest } = await import("./browser-storage");
     options.signal?.throwIfAborted();

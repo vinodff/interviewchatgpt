@@ -1,4 +1,5 @@
 import type { Evidence, Health, Preferences, Project, Session, Source, Turn, User } from "./types";
+import { cleanKnowledgeChunks } from "./knowledge-ranker";
 
 const KEY_USER = "interviewpilot_user_v1";
 const KEY_PROJECTS = "interviewpilot_projects_v1";
@@ -516,6 +517,14 @@ export async function handleBrowserStorageRequest<T>(path: string, options: Requ
   if (sourceMatch && method === "DELETE") {
     deleteStoredSource(sourceMatch[1]);
     return { ok: true } as T;
+  }
+
+  // /knowledge/chunks?sources=a,b — the readable pieces a session ranks per question.
+  if (cleanPath === "/knowledge/chunks") {
+    const url = new URL(`http://localhost${path}`);
+    const only = (url.searchParams.get("sources") || "").split(",").map(id => id.trim()).filter(Boolean);
+    const chunks = getItem<StoredChunk[]>(KEY_CHUNKS, []).filter(chunk => !only.length || only.includes(chunk.source_id));
+    return cleanKnowledgeChunks(chunks.map(chunk => ({ id: chunk.id, source_id: chunk.source_id, project_id: chunk.project_id, source_name: chunk.source_name, text: chunk.text, locator: chunk.locator }))) as T;
   }
 
   // /knowledge/search?q=...

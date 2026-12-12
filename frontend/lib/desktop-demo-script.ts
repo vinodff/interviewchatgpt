@@ -1,4 +1,4 @@
-import type { RefineKind } from "./desktop-answers";
+import type { BasicRefineKind } from "./desktop-answers";
 
 /**
  * Content for the home page preview of the desktop app. Answers are written the way the live
@@ -10,7 +10,7 @@ export type DemoAnswer = {
   answer: string;
   /** Words that identify this question when a visitor types or picks it. */
   keywords: readonly string[];
-  followups: Readonly<Record<RefineKind, string>>;
+  followups: Readonly<Record<BasicRefineKind, string>>;
 };
 
 export type DemoLine = {

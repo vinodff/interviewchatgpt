@@ -6,7 +6,11 @@ import { isBrowserWorkspace } from "@/lib/workspace-mode";
 import { sanitizeInterviewContext } from "@/lib/interview-memory";
 import { transcribeMicrophone, validMicrophoneWav } from "@/lib/server-transcription";
 import { createSpeechTicket } from "@/lib/server-streaming-speech";
-import { SPEECH_SERVICE_UNAVAILABLE } from "@/lib/streaming-speech-config";
+import { SPEECH_SERVICE_UNAVAILABLE, validSpeechLanguages } from "@/lib/streaming-speech-config";
+import { sessionDebrief } from "@/lib/server-coach";
+import { sanitizeDebriefRequest } from "@/lib/debrief";
+import { extractDocxText } from "@/lib/docx-text";
+import { cleanKnowledgeChunks, isReadableText, KNOWLEDGE_LIMITS, prepareKnowledge, selectEvidence, type KnowledgeChunk } from "@/lib/knowledge-ranker";
 import {
   chunkText,
   clearSessionCookie,
@@ -16,20 +20,22 @@ import {
   setSessionCookie
 } from "@/lib/server-supabase";
 import { chargeSession, type BillableSession } from "@/lib/session-usage";
-import { analyzeScreen, MAX_SCREEN_IMAGE_BASE64, validScreenImage } from "@/lib/server-analyze";
+import { analyzeScreen, MAX_SCREEN_IMAGE_BASE64, validScreenImages } from "@/lib/server-analyze";
 
 export const maxDuration = 30;
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 const limits = new Map<string, { count: number; expires: number }>();
 
-type LimitKind = "answer" | "audio" | "ticket" | "analyze";
-const LIMIT_PER_MINUTE: Record<LimitKind, number> = { answer: 30, audio: 60, ticket: 4, analyze: 8 };
-const LIVE_ROUTES = ["live/answer", "live/transcribe", "live/speech-ticket", "live/analyze"];
-const BODY_LIMIT: Record<string, number> = { "live/speech-ticket": 2048, "live/transcribe": 400000, "live/analyze": MAX_SCREEN_IMAGE_BASE64 + 100000 };
+type LimitKind = "answer" | "audio" | "ticket" | "analyze" | "coach";
+const LIMIT_PER_MINUTE: Record<LimitKind, number> = { answer: 30, audio: 60, ticket: 4, analyze: 8, coach: 12 };
+const LIVE_ROUTES = ["live/answer", "live/transcribe", "live/speech-ticket", "live/analyze", "live/debrief"];
+/** The debrief calls the AI outside a live session: signed in, limited per account. */
+const COACH_ROUTES = ["live/debrief"];
+const BODY_LIMIT: Record<string, number> = { "live/speech-ticket": 2048, "live/transcribe": 400000, "live/analyze": MAX_SCREEN_IMAGE_BASE64 + 100000, "live/debrief": 64000 };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function limitKind(path: string): LimitKind {
-  return path === "live/transcribe" ? "audio" : path === "live/speech-ticket" ? "ticket" : path === "live/analyze" ? "analyze" : "answer";
+  return path === "live/transcribe" ? "audio" : path === "live/speech-ticket" ? "ticket" : path === "live/analyze" ? "analyze" : COACH_ROUTES.includes(path) ? "coach" : "answer";
 }
 
 /** Per-minute limit by client address, or by account when `account` is given (headers can't spoof that). */
@@ -48,6 +54,21 @@ function sourceFilter(value: string | null): string[] | null {
   if (!value) return null;
   const ids = value.split(",").map(id => id.trim()).filter(id => UUID.test(id)).slice(0, 20);
   return ids.length ? ids : null;
+}
+
+/** The readable text of a user's sources (the given ones, or their newest), each piece once, with its source name. */
+async function loadKnowledge(supabase: NonNullable<ReturnType<typeof getServerSupabase>>, userId: string, onlySources: string[] | null): Promise<KnowledgeChunk[]> {
+  let sourceQuery = supabase.from("sources").select("id, name, created_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(KNOWLEDGE_LIMITS.sources);
+  if (onlySources) sourceQuery = sourceQuery.in("id", onlySources);
+  const { data: sources } = await sourceQuery;
+  if (!sources?.length) return [];
+  const lists = await Promise.all(sources.map(source => supabase.from("chunks").select("id, source_id, project_id, text, locator")
+    .eq("user_id", userId).eq("source_id", source.id).limit(KNOWLEDGE_LIMITS.chunksPerSource)));
+  const chunks = lists.flatMap((list, index) => (list.data || []).map(chunk => ({
+    id: String(chunk.id), source_id: String(chunk.source_id), project_id: chunk.project_id ?? null, source_name: String(sources[index].name || "Uploaded source"),
+    text: String(chunk.text || ""), locator: String(chunk.locator || ""),
+  })));
+  return cleanKnowledgeChunks(chunks);
 }
 
 async function handle(request: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
@@ -213,8 +234,9 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
         project_id: s.project_id || null,
         name: s.name,
         kind: s.kind || "document",
-        status: s.status || "ready",
-        error: s.error || null,
+        // An upload whose text could not be read has no pieces to search: show it as failed, not ready.
+        status: (s.chunk_count ?? 0) === 0 && (s.status || "ready") === "ready" ? "failed" : s.status || "ready",
+        error: (s.chunk_count ?? 0) === 0 && (s.status || "ready") === "ready" ? "No text could be read from this file. Upload a text PDF, .docx or .txt version." : s.error || null,
         chunk_count: s.chunk_count || 0,
         created_at: s.created_at,
       })));
@@ -243,10 +265,18 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
         console.warn("PDF extraction warning:", e);
       }
     }
-    if (!extractedText) {
+    if (!extractedText && (ext === "docx" || file.type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document")) {
+      try { extractedText = extractDocxText(await file.arrayBuffer()); } catch (e) { console.warn("DOCX extraction warning:", e); }
+    }
+    if (!extractedText && !["pdf", "docx", "doc"].includes(ext)) {
       try { extractedText = await file.text(); } catch { extractedText = ""; }
     }
-    const cleaned = extractedText.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F\uFFFD]/g, " ").trim();
+    const cleaned = extractedText.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F\uFFFD]/g, " ").replace(/[ \t]{2,}/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+    // Scanned PDFs and binary files have no readable text: say so instead of saving an empty "ready" source.
+    const junk = (extractedText.match(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F\uFFFD]/g) || []).length;
+    if (junk > extractedText.length * 0.05 || !isReadableText(cleaned) || cleaned.length < 40) {
+      return json({ detail: "No text could be read from this file. If it is a scanned PDF, upload a text PDF, .docx or .txt version." }, 422);
+    }
     const chunks = chunkText(cleaned, 800, 100);
     const sourceId = crypto.randomUUID();
     const kind = ext === "pdf" ? "pdf" : ext === "docx" ? "docx" : "document";
@@ -284,7 +314,14 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
         metadata_json: {}
       }));
       for (let i = 0; i < chunkRows.length; i += 50) {
-        await serverSupabase.from("chunks").insert(chunkRows.slice(i, i + 50));
+        const { error: chunkError } = await serverSupabase.from("chunks").insert(chunkRows.slice(i, i + 50));
+        if (chunkError) {
+          // A source without its text would look ready but never reach an answer.
+          console.error("Chunks insert error:", chunkError);
+          await serverSupabase.from("chunks").delete().eq("source_id", sourceId).eq("user_id", auth.authId);
+          await serverSupabase.from("sources").delete().eq("id", sourceId).eq("user_id", auth.authId);
+          return json({ detail: "Could not save this file's text. Try again." }, 500);
+        }
       }
     }
     return json({
@@ -393,6 +430,9 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
       const auth = await getAuthenticatedUser(request);
       if (!auth) return json({ detail: "Sign in is required." }, 401);
       const sessionId = segments[1];
+      // Only the owner's session, and only its turns: never delete turns by a session id alone.
+      const { data: owned } = await serverSupabase.from("live_sessions").select("id").eq("id", sessionId).eq("user_id", auth.authId).maybeSingle();
+      if (!owned) return json({ detail: "Session not found." }, 404);
       await serverSupabase.from("turns").delete().eq("session_id", sessionId);
       await serverSupabase.from("live_sessions").delete().eq("id", sessionId).eq("user_id", auth.authId);
       return json({ ok: true });
@@ -433,8 +473,10 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
     let body: Record<string, unknown> = {};
     try { body = await request.json(); } catch { /* ignore */ }
     // The session must belong to the caller before a turn may be appended to it.
-    const { data: ownedSession } = await serverSupabase.from("live_sessions").select("id").eq("id", sessionId).eq("user_id", auth.authId).maybeSingle();
+    const { data: ownedSession } = await serverSupabase.from("live_sessions").select("id, retention").eq("id", sessionId).eq("user_id", auth.authId).maybeSingle();
     if (!ownedSession) return json({ detail: "Session not found." }, 404);
+    // The user chose not to keep this session: accept the turn but store nothing.
+    if (ownedSession.retention === false) return json({ ok: true, stored: false }, 202);
     const turnRow = {
       // turns.id is unique across every session and user, so a per-session label such as "gen_3" collided and the save failed.
       id: typeof body.id === "string" && UUID.test(body.id) ? body.id : crypto.randomUUID(),
@@ -452,31 +494,18 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
     return json({ ok: true }, 201);
   }
 
-  // 7. Knowledge search
-  if (request.method === "GET" && path === "knowledge/search") {
+  // 7. Knowledge: a session loads its sources once (knowledge/chunks) and ranks them per question in the
+  // browser. knowledge/search ranks on the server for callers that ask per question.
+  if (request.method === "GET" && (path === "knowledge/chunks" || path === "knowledge/search")) {
     if (!serverSupabase) return json([]);
     const auth = await getAuthenticatedUser(request);
+    if (!auth) return json([]);
     const searchParams = new URL(request.url).searchParams;
     const query = searchParams.get("q") || "";
-    if (!auth || !query.trim()) return json([]);
-    const onlySources = sourceFilter(searchParams.get("sources"));
-    let search = serverSupabase
-      .from("chunks")
-      .select("id, source_id, project_id, text, locator")
-      .eq("user_id", auth.authId)
-      .ilike("text", `%${query.trim()}%`);
-    if (onlySources) search = search.in("source_id", onlySources);
-    const { data: chunks } = await search.limit(5);
-    return json((chunks || []).map(c => ({
-      id: c.id,
-      source_id: c.source_id,
-      project_id: c.project_id,
-      source_name: "Uploaded source",
-      text: c.text,
-      score: 0.95,
-      locator: c.locator || "",
-      verified_contribution: false
-    })));
+    if (path === "knowledge/search" && !query.trim()) return json([]);
+    const chunks = await loadKnowledge(serverSupabase, auth.authId, sourceFilter(searchParams.get("sources")));
+    if (path === "knowledge/chunks") return json(chunks);
+    return json(selectEvidence(prepareKnowledge(chunks), query.slice(0, 4000), 5));
   }
 
   // 8. Live AI routes: live/answer, live/transcribe, live/speech-ticket, provider/check
@@ -507,6 +536,12 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
     if (auth.user.minute_limit !== null && auth.user.minute_limit - auth.user.minutes_used <= 0) return json({ detail: "You have no live minutes left. Add minutes to use Analyze." }, 402);
     if (limited(request, "analyze", auth.authId)) return json({ detail: "Too many screen analyses. Wait a minute and try again." }, 429);
   }
+  let coachAuth: Awaited<ReturnType<typeof getAuthenticatedUser>> = null;
+  if (COACH_ROUTES.includes(path)) {
+    coachAuth = serverSupabase ? await getAuthenticatedUser(request) : null;
+    if (!coachAuth) return json({ detail: "Sign in is required." }, 401);
+    if (limited(request, "coach", coachAuth.authId)) return json({ detail: "Too many requests. Wait a minute and try again." }, 429);
+  }
 
   // Limit actual bytes as well as Content-Length before parsing untrusted JSON.
   const reader = request.body?.getReader();
@@ -526,16 +561,19 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
   } catch { return json({ detail: "Send a valid JSON object." }, 400); }
 
   if (path === "live/speech-ticket") {
-    if (Object.keys(body).length) return json({ detail: "Speech configuration is managed by the server." }, 400);
-    const ticket = await createSpeechTicket(request.signal);
+    // The browser may only choose among the offered language combinations; everything else is the server's.
+    const keys = Object.keys(body);
+    const languages = keys.length === 0 ? ["en"] : keys.length === 1 && keys[0] === "languages" ? validSpeechLanguages(body.languages) : null;
+    if (!languages) return json({ detail: "Speech configuration is managed by the server." }, 400);
+    const ticket = await createSpeechTicket(request.signal, languages);
     // 503 means no microphone mode can work (like a missing key above); 502 means only the token failed.
     if (ticket === "refused") return json({ detail: SPEECH_SERVICE_UNAVAILABLE }, 503);
     return ticket ? json(ticket) : json({ detail: "Streaming recognition is unavailable. Select Enhanced microphone and restart." }, 502);
   }
 
   if (path === "live/analyze") {
-    const image = validScreenImage(body.image, body.mime);
-    if (!image) return json({ detail: "Send one JPEG or PNG screenshot of at most about 3 MB." }, 400);
+    const images = validScreenImages(body);
+    if (!images) return json({ detail: "Send one JPEG or PNG screenshot of at most about 3 MB, or up to 4 parts of one long question." }, 400);
     if (body.preferences !== undefined && (!body.preferences || typeof body.preferences !== "object" || Array.isArray(body.preferences))) return json({ detail: "Preferences must be an object." }, 400);
     const context = body.interview_context === undefined ? null : sanitizeInterviewContext(body.interview_context);
     if (body.interview_context !== undefined && !context) return json({ detail: "Interview context has an unsupported format." }, 400);
@@ -546,7 +584,7 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
       async start(controller) {
         const send = (event: unknown) => { if (!cancellation.signal.aborted) controller.enqueue(encoder.encode(JSON.stringify(event) + "\n")); };
         try {
-          const reply = await analyzeScreen(image, preferences, context, preview => send({ type: "preview", question: preview.question, answer: preview.answer }), AbortSignal.any([request.signal, cancellation.signal]));
+          const reply = await analyzeScreen(images, preferences, context, preview => send({ type: "preview", question: preview.question, answer: preview.answer }), AbortSignal.any([request.signal, cancellation.signal]));
           if (!reply) send({ type: "error", detail: "Screen analysis is unavailable right now. Try again in a moment." });
           else send({ type: "complete", requests_answer: Boolean(reply.answer), speaker_role: "unknown", question: reply.question, answer: reply.answer, evidence: [], keywords: [], latency_ms: Date.now() - started });
         } catch { send({ type: "error", detail: "The screen analysis was interrupted. Try again." }); }
@@ -555,6 +593,13 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
       cancel() { cancellation.abort(); },
     });
     return new Response(stream, { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-cache, no-store, no-transform", "X-Accel-Buffering": "no" } });
+  }
+
+  if (path === "live/debrief" && coachAuth) {
+    const debriefRequest = sanitizeDebriefRequest(body);
+    if (!debriefRequest) return json({ detail: "This session has no answered questions to debrief." }, 400);
+    const debrief = await sessionDebrief(debriefRequest, request.signal);
+    return debrief ? json({ debrief }) : json({ detail: "The debrief is unavailable right now. Try again in a moment." }, 503);
   }
 
   if (path === "live/transcribe") {

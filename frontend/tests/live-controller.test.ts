@@ -11,6 +11,7 @@ import { LiveController, type LocalEvent } from "../lib/live-controller";
 import { ApiError } from "../lib/api";
 import type { LiveMessage } from "../lib/protocol";
 import { realtimeProvider } from "./fixtures/openai";
+import { forgetKnowledge } from "../lib/knowledge-cache";
 
 class Socket {
   static OPEN = 1;
@@ -29,6 +30,7 @@ const delta = (id: string, text: string): LiveMessage => ({ type: "answer_delta"
 const complete = (id: string, answer: string): LiveMessage => ({ type: "answer_complete", generation_id: id, answer, evidence: [], keywords: [], latency_ms: 100 });
 
 beforeEach(() => {
+  forgetKnowledge();
   vi.useFakeTimers(); vi.clearAllMocks(); doubles.ready = null; Socket.instances = [];
   vi.stubEnv("NEXT_PUBLIC_WS_URL", "");
   vi.stubGlobal("window", { location: { protocol: "http:", host: "localhost:3001", hostname: "localhost" } });
@@ -272,7 +274,7 @@ describe("mobile voice buffering (predictable full-phrase capture)", () => {
     chunks.forEach((chunk, i) => { results[i] = { 0: { transcript: chunk.t }, isFinal: chunk.final, length: 1 }; });
     return { resultIndex, results };
   };
-  const startBrowserMode = async (notify: (event: LiveMessage | LocalEvent) => void, enhancedMicrophone = false, streamingMicrophone = false, sources?: unknown[]) => {
+  const startBrowserMode = async (notify: (event: LiveMessage | LocalEvent) => void, enhancedMicrophone = false, streamingMicrophone = false, chunks?: unknown[] | "pending") => {
     FakeRecognition.instances = [];
     vi.stubEnv("NEXT_PUBLIC_WORKSPACE_MODE", "browser");
     vi.stubGlobal("window", {
@@ -281,8 +283,7 @@ describe("mobile voice buffering (predictable full-phrase capture)", () => {
       SpeechRecognition: FakeRecognition,
     });
     doubles.api.mockImplementation(async (path: string) => {
-      if (path === "/sources" && sources) return sources;
-      if (String(path).startsWith("/knowledge/search") && sources) return new Promise(() => undefined);
+      if (String(path).startsWith("/knowledge/chunks")) return chunks === "pending" ? new Promise(() => undefined) : chunks ?? [];
       if (path === "/live/speech-ticket") return { token: "ek_unit-test", expires_at: Date.now() + 30 * 60000 };
       if (path === "/live/answer") return { answer: "A queue processes items in first in first out order.", evidence: [], keywords: [] };
       if (path === "/sessions") return { id: "session", status: "created" };
@@ -313,8 +314,8 @@ describe("mobile voice buffering (predictable full-phrase capture)", () => {
     doubles.onAudio?.(faint); provider.final("SQL means"); await vi.advanceTimersByTimeAsync(500);
     expect(doubles.stream.mock.calls.some(([, options]) => JSON.parse(String(options.body)).question === "SQL means")).toBe(true); await live.stop();
   });
-  const streamingProvider = async (sources?: unknown[]) => {
-    const started = await startBrowserMode(vi.fn(), false, true, sources); await vi.advanceTimersByTimeAsync(0);
+  const streamingProvider = async (chunks?: unknown[] | "pending") => {
+    const started = await startBrowserMode(vi.fn(), false, true, chunks); await vi.advanceTimersByTimeAsync(0);
     const socket = Socket.instances.at(-1)!; socket.open();
     const provider = realtimeProvider(value => socket.onmessage?.({ data: JSON.stringify(value) }));
     provider.ready();
@@ -353,18 +354,34 @@ describe("mobile voice buffering (predictable full-phrase capture)", () => {
     final("Polymorphism with an example"); await vi.advanceTimersByTimeAsync(2000);
     expect(askedQuestions()).toEqual(["What is a queue?", "Polymorphism with an example"]); await live.stop();
   });
-  it("sends the question at once when the account has no uploaded sources to search", async () => {
+  const sentEvidence = () => doubles.stream.mock.calls.map(([, options]) => JSON.parse(String(options.body)).evidence as Array<{ id: string; text: string; locator: string }>);
+  const resumeChunks = [
+    { id: "r1", source_id: "resume-1", source_name: "Vinod_Resume.pdf", text: "Vinod Kumar\nEducation: B.Tech Computer Science, 2027\nSkills: Python, React, Salesforce", locator: "Section 1" },
+    { id: "r2", source_id: "resume-1", source_name: "Vinod_Resume.pdf", text: "Projects: InterviewWin, a live AI interview assistant built with Next.js and Supabase", locator: "Section 2" },
+    { id: "r3", source_id: "resume-1", source_name: "Vinod_Resume.pdf", text: "Experience: Salesforce developer intern at Acme, automated lead routing with Apex", locator: "Section 3" },
+  ];
+  it("sends the question at once when the session has no sources", async () => {
     const { live, final } = await streamingProvider([]);
     final("What is a deadlock?"); await vi.advanceTimersByTimeAsync(50);
     expect(askedQuestions()).toEqual(["What is a deadlock?"]);
     expect(doubles.api.mock.calls.some(([path]) => String(path).startsWith("/knowledge/search"))).toBe(false); await live.stop();
   });
-  it("still searches uploaded sources, for at most 350 ms, when the account has some", async () => {
-    const { live, final } = await streamingProvider([{ id: "resume", status: "ready" }]);
-    final("What is a deadlock?"); await vi.advanceTimersByTimeAsync(50);
+  it("loads the sources once at start and sends the whole resume with a personal question, without a wait", async () => {
+    const { live, final } = await streamingProvider(resumeChunks);
+    final("Can you walk me through your projects?"); await vi.advanceTimersByTimeAsync(50);
+    expect(askedQuestions()).toEqual(["Can you walk me through your projects?"]);
+    const [evidence] = sentEvidence();
+    expect(evidence[0]).toMatchObject({ id: "resume:resume-1", locator: "Whole resume" });
+    expect(evidence[0].text).toContain("InterviewWin"); expect(evidence[0].text).toContain("Apex");
+    final("What is a deadlock?"); await vi.advanceTimersByTimeAsync(2000);
+    expect(sentEvidence()[1]).toEqual([]);
+    expect(doubles.api.mock.calls.filter(([path]) => String(path).startsWith("/knowledge/")).length).toBe(1); await live.stop();
+  });
+  it("waits at most 1.5 s for sources that are still loading", async () => {
+    const { live, final } = await streamingProvider("pending");
+    final("What is a deadlock?"); await vi.advanceTimersByTimeAsync(1000);
     expect(askedQuestions()).toEqual([]);
-    expect(doubles.api.mock.calls.some(([path]) => String(path).startsWith("/knowledge/search"))).toBe(true);
-    await vi.advanceTimersByTimeAsync(350); expect(askedQuestions()).toEqual(["What is a deadlock?"]); await live.stop();
+    await vi.advanceTimersByTimeAsync(600); expect(askedQuestions()).toEqual(["What is a deadlock?"]); await live.stop();
   });
   it("joins a streamed fragment with the words that continue it after a short pause", async () => {
     const { live, final, interim } = await streamingProvider();

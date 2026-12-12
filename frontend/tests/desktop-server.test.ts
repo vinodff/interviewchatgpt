@@ -9,7 +9,7 @@ vi.mock("../lib/server-supabase", async importOriginal => ({
 }));
 import { POST } from "../app/api/[...path]/route";
 import { generateAnswer } from "../lib/server-answer";
-import { analyzeScreen, validScreenImage } from "../lib/server-analyze";
+import { analyzeScreen, validScreenImage, validScreenImages } from "../lib/server-analyze";
 import { resetModelHealth } from "../lib/ai-models";
 import { openAIReply, openAIStream } from "./fixtures/openai";
 
@@ -43,6 +43,14 @@ describe("desktop session settings in the answer prompt", () => {
     expect(system()).toContain("live work meeting");
     expect(system()).toContain("Humanize");
     expect(system()).toContain("custom_instructions are the user's own style");
+  });
+
+  it("puts the settings and the resume before the question, so the provider can reuse them from its prompt cache", async () => {
+    fetchMock.mockResolvedValueOnce(reply(ok));
+    const resume = { id: "resume:r1", source_id: "r1", project_id: null, source_name: "Resume.pdf", text: "Built BizPilot AI.", locator: "Whole resume", score: 0.95, verified_contribution: false };
+    await generateAnswer("Tell me about yourself", { language: "English" }, [resume]);
+    expect(Object.keys(input()).slice(0, 3)).toEqual(["preferences", "evidence", "latest_speech"]);
+    expect(input().evidence[0]).toMatchObject({ locator: "Whole resume", text: "Built BizPilot AI." });
   });
 
   it("adds no session rules for the web workspace's existing preferences", async () => {
@@ -83,6 +91,18 @@ describe("screenshot validation", () => {
     expect(validScreenImage("not base64!", "image/jpeg")).toBeNull();
     expect(validScreenImage(42, "image/jpeg")).toBeNull();
   });
+
+  it("accepts one to four parts of a long question, all valid and within the total size", () => {
+    expect(validScreenImages({ image: JPEG, mime: "image/jpeg" })).toEqual([{ data: JPEG, mime: "image/jpeg" }]);
+    expect(validScreenImages({ images: [{ image: JPEG, mime: "image/jpeg" }, { image: PNG, mime: "image/png" }] })).toHaveLength(2);
+    expect(validScreenImages({ images: Array(5).fill({ image: JPEG, mime: "image/jpeg" }) })).toBeNull();
+    expect(validScreenImages({ images: [] })).toBeNull();
+    expect(validScreenImages({ images: [{ image: JPEG, mime: "image/jpeg" }, { image: PNG, mime: "image/jpeg" }] })).toBeNull();
+    expect(validScreenImages({ images: [{ image: JPEG, mime: "image/jpeg" }, "x"] })).toBeNull();
+    expect(validScreenImages({ image: JPEG, mime: "image/jpeg", images: [{ image: JPEG, mime: "image/jpeg" }] })).toBeNull();
+    const large = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(1_400_000, 3)]).toString("base64");
+    expect(validScreenImages({ images: [{ image: large, mime: "image/jpeg" }, { image: large, mime: "image/jpeg" }] })).toBeNull();
+  });
 });
 
 describe("live/analyze route", () => {
@@ -107,6 +127,24 @@ describe("live/analyze route", () => {
     expect(String(fetchMock.mock.calls[0][0])).toBe("https://api.openai.com/v1/responses");
     expect(body).toMatchObject({ model: "gpt-6-luna", stream: true, store: false, text: { format: { type: "json_schema", strict: true } } });
     expect(body.input[0].content[1]).toEqual({ type: "input_image", image_url: `data:image/jpeg;base64,${JPEG}`, detail: "high" });
+  });
+
+  it("reads the parts of a long question in order, as one page", async () => {
+    fetchMock.mockResolvedValueOnce(sse({ requests_answer: true, question: "Merge intervals", answer: "```python\nmerge(xs)\n```" }));
+    const response = await POST(request("live/analyze", { images: [{ image: JPEG, mime: "image/jpeg" }, { image: PNG, mime: "image/png" }, { image: JPEG, mime: "image/jpeg" }] }, { "x-real-ip": "parts-1" }), params("live/analyze"));
+    const events = (await response.text()).trim().split("\n").map(line => JSON.parse(line));
+    expect(events.at(-1)).toMatchObject({ type: "complete", question: "Merge intervals" });
+    const content = sent().input[0].content;
+    expect(content.filter((part: { type: string }) => part.type === "input_image")).toHaveLength(3);
+    expect(content[1]).toEqual({ type: "input_text", text: "Screenshot 1 of 3" });
+    expect(content[4]).toEqual({ type: "input_image", image_url: `data:image/png;base64,${PNG}`, detail: "high" });
+    expect(system()).toContain("SEVERAL SCREENSHOTS");
+  });
+
+  it("rejects more than four parts before contacting the AI provider", async () => {
+    const response = await POST(request("live/analyze", { images: Array(5).fill({ image: JPEG, mime: "image/jpeg" }) }, { "x-real-ip": "parts-2" }), params("live/analyze"));
+    expect(response.status).toBe(400);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("requires a signed-in account, even where accounts are not configured", async () => {

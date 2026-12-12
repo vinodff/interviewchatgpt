@@ -7,9 +7,10 @@ export type ShortcutAvailability = "on" | "taken" | "off";
 /** What the help panel lists. The accelerators mirror desktop/src/shortcuts.js. */
 export const SHORTCUTS: readonly ShortcutInfo[] = [
   { name: "answer", keys: ["Mod", "Alt", "Enter"], label: "Answer the latest question" },
-  { name: "analyze", keys: ["Mod", "Alt", "A"], label: "Analyze the question on your screen" },
+  { name: "analyze", keys: ["Mod", "Alt", "A"], label: "Analyze the question on your screen (with any added screens)" },
+  { name: "add-screen", keys: ["Mod", "Alt", "S"], label: "Add this screen as one part of a long question (up to 4), then scroll" },
   { name: "glance", keys: ["Mod", "G"], label: "Switch Glance and full answer" },
-  { name: "toggle-window", keys: ["Mod", "Alt", "H"], label: "Hide or show this window" },
+  { name: "toggle-window", keys: ["Mod", "Alt", "H"], label: "Hide or show this window (any time, even between sessions)" },
   { name: "scroll-up", keys: ["Mod", "Alt", "↑"], label: "Scroll the answer up" },
   { name: "scroll-down", keys: ["Mod", "Alt", "↓"], label: "Scroll the answer down" },
   { name: "previous", keys: ["Mod", "Alt", "←"], label: "Previous answer" },
@@ -40,7 +41,7 @@ export function shortcutAvailability(name: ShortcutName, status: ShortcutStatus 
 }
 
 type KeyPress = { key: string; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean };
-const ALT_KEYS: Record<string, DesktopShortcut> = { Enter: "answer", a: "analyze", ArrowUp: "scroll-up", ArrowDown: "scroll-down", ArrowLeft: "previous", ArrowRight: "next" };
+const ALT_KEYS: Record<string, DesktopShortcut> = { Enter: "answer", a: "analyze", s: "add-screen", ArrowUp: "scroll-up", ArrowDown: "scroll-down", ArrowLeft: "previous", ArrowRight: "next" };
 
 /**
  * The page shortcut a key press means. In the desktop app these are global shortcuts; this is the

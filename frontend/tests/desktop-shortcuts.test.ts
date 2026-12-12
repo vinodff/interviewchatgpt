@@ -15,6 +15,7 @@ describe("shortcut catalog", () => {
   it("labels keys for Windows and macOS", () => {
     expect(shortcutLabel("analyze", "win32")).toBe("Ctrl+Alt+A");
     expect(shortcutLabel("analyze", "darwin")).toBe("⌘⌥A");
+    expect(shortcutLabel("add-screen", "win32")).toBe("Ctrl+Alt+S");
     expect(keyLabels(["Mod", "Alt", "↓"], "darwin")).toEqual(["⌘", "⌥", "↓"]);
     expect(keyLabels(["Mod", "Shift", "Enter"], "web")).toEqual(["Ctrl", "Shift", "Enter"]);
     expect(keyLabels(["Mod", "Shift", "Enter"], "darwin")).toEqual(["⌘", "⇧", "↩"]);
@@ -26,6 +27,7 @@ describe("shortcutFromKey (browser preview)", () => {
     expect(shortcutFromKey(press("g", { ctrl: true }))).toBe("glance");
     expect(shortcutFromKey(press("Enter", { ctrl: true, alt: true }))).toBe("answer");
     expect(shortcutFromKey(press("A", { meta: true, alt: true }))).toBe("analyze");
+    expect(shortcutFromKey(press("s", { ctrl: true, alt: true }))).toBe("add-screen");
     expect(shortcutFromKey(press("ArrowDown", { ctrl: true, alt: true }))).toBe("scroll-down");
     expect(shortcutFromKey(press("ArrowLeft", { ctrl: true, alt: true }))).toBe("previous");
   });

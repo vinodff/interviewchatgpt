@@ -184,6 +184,8 @@ export function chunkText(text: string, chunkSize = 800, overlap = 100): string[
     }
     const chunk = cleaned.slice(start, end).trim();
     if (chunk) chunks.push(chunk);
+    // The last piece ends the text. Stepping on from it made ~100 overlapping scraps of the final lines.
+    if (end >= cleaned.length) break;
     start = Math.max(start + 1, end - overlap);
   }
   return chunks;

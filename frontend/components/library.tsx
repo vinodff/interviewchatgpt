@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { ArrowUpFromLine, BookOpen, CheckCircle2, FileText, FolderPlus, Github, LoaderCircle, Plus, RefreshCw, Search, Trash2, UploadCloud } from "lucide-react";
 import { formatDate, messageOf, post } from "@/lib/api";
+import { forgetKnowledge } from "@/lib/knowledge-cache";
 import { useOwnedApi } from "@/lib/use-owned-api";
 import type { Evidence, Project, Source } from "@/lib/types";
 import { Alert, Button, Empty, EvidenceList, Modal, SectionHeader } from "./ui";
@@ -31,6 +32,7 @@ export function Library({ projects, sources, refresh, notice, loading }: { proje
         if (file.size > 20 * 1024 * 1024) throw new Error(`${file.name} is larger than the 20 MB limit.`);
         const form = new FormData(); form.append("file", file); if (project) form.append("project_id", project);
         await api<Source>("/sources/upload", { method: "POST", body: form });
+        forgetKnowledge();
         count++;
 
       }
@@ -61,6 +63,7 @@ export function Library({ projects, sources, refresh, notice, loading }: { proje
     setBusy(true); setError("");
     try {
       await api(`/${deleting.type === "project" ? "projects" : "sources"}/${deleting.id}`, { method: "DELETE" });
+      forgetKnowledge();
       if (deleting.type === "project" && project === deleting.id) setProject("");
       setDeleting(null); notice("Removed from your knowledge library."); await refresh();
     } catch (error) { setError(messageOf(error)); } finally { setBusy(false); }
