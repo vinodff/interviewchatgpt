@@ -23,7 +23,7 @@ import { addUsageSeconds, chargeSession, type BillableSession } from "@/lib/sess
 import { analyzeScreen, MAX_SCREEN_IMAGE_BASE64, validScreenImages } from "@/lib/server-analyze";
 import { MAX_SCREEN_PARTS } from "@/lib/screen-parts";
 import { MCQ_SECONDS_PER_SCREENSHOT } from "@/lib/desktop-setup";
-import { queueWelcomeEmail } from "@/lib/email-sender";
+import { queueWelcomeIfNew } from "@/lib/email-sender";
 
 export const maxDuration = 30;
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -149,10 +149,13 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
         created_at: new Date().toISOString(),
       }).select().single();
       userRow = created;
-      // A brand-new account: the welcome email goes out after this response.
-      if (created) queueWelcomeEmail(serverSupabase, { id: created.id, email: created.email, name: created.name });
     }
     if (!userRow) return json({ detail: "Could not create user record." }, 500);
+    // A brand-new account gets its welcome email after this response. (Supabase usually makes the
+    // users row itself on sign-up, so "new" is judged by the account's age, not by this insert.)
+    // The same name as verifySupabaseUser gives, so a second request's send is the identical, deduplicated one.
+    const welcomeName = authUser.user_metadata?.full_name || authUser.user_metadata?.name || authUser.email?.split("@")[0] || "";
+    queueWelcomeIfNew(serverSupabase, { id: authUser.id, email: authUser.email || "", name: welcomeName, created_at: authUser.created_at, app_metadata: authUser.app_metadata });
     const userObj = await formatUserResponse(serverSupabase, userRow);
     const response = json(userObj);
     setSessionCookie(response, token);

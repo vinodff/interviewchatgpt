@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { User } from "./types";
-import { queueWelcomeEmail } from "./email-sender";
+import { queueWelcomeIfNew } from "./email-sender";
 
 /**
  * Vercel + Supabase ONLY server layer, LOGIN FIRST.
@@ -49,7 +49,11 @@ export function getServiceClientSafe(): SupabaseClient | null {
   return createClient(supabaseUrl(), key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
-export type VerifiedAuthUser = { id: string; email: string; name: string; email_confirmed_at?: string | null };
+export type VerifiedAuthUser = {
+  id: string; email: string; name: string; email_confirmed_at?: string | null;
+  /** From Supabase Auth: when the account was made, and server-only metadata (the welcome-email marker). */
+  created_at?: string | null; app_metadata?: Record<string, unknown> | null;
+};
 
 /** Validate the caller's Supabase JWT via Supabase Auth (getUser). The token itself is never trusted as an identity claim. */
 export async function verifySupabaseUser(request: Request): Promise<VerifiedAuthUser> {
@@ -74,7 +78,7 @@ export async function verifySupabaseUser(request: Request): Promise<VerifiedAuth
     (typeof metadata.full_name === "string" && metadata.full_name) ||
     (typeof metadata.name === "string" && metadata.name) ||
     data.user.email.split("@")[0];
-  return { id: data.user.id, email: data.user.email, name, email_confirmed_at: data.user.email_confirmed_at };
+  return { id: data.user.id, email: data.user.email, name, email_confirmed_at: data.user.email_confirmed_at, created_at: data.user.created_at, app_metadata: data.user.app_metadata };
 }
 
 export type UserRow = {
@@ -88,6 +92,8 @@ export type UserRow = {
 
 /** Find the users row by email, or create one (plan free) for a first-time Google sign-in. Keyed by the Supabase Auth user id. */
 export async function findOrCreateUser(db: SupabaseClient, authUser: VerifiedAuthUser): Promise<UserRow> {
+  // A brand-new account gets its welcome email after this response, however its row was made.
+  queueWelcomeIfNew(db, authUser);
   const { data: byId } = await db.from("users").select("*").eq("id", authUser.id).maybeSingle();
   if (byId) return byId as UserRow;
   if (authUser.email && authUser.email_confirmed_at) {
@@ -100,8 +106,6 @@ export async function findOrCreateUser(db: SupabaseClient, authUser: VerifiedAut
     credit_seconds: 0,
   }).select("*").single();
   if (error || !data) throw new Error("Could not load your account from Supabase. Please try again.");
-  // A brand-new account: the welcome email goes out after this response.
-  queueWelcomeEmail(db, { id: data.id, email: data.email, name: data.name });
   return data as UserRow;
 }
 

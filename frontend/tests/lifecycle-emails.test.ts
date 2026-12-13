@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { LIFECYCLE_ORDER, nextLifecycleEmail, SERIES_STARTED_AT, renderLifecycleEmail, unsubscribeToken, unsubscribeUrl, verifyUnsubscribeToken, type LifecycleState } from "@/lib/lifecycle-emails";
-import { queueWelcomeEmail, runDailyLifecycleEmails, sendLifecycleEmail } from "@/lib/email-sender";
+import { queueWelcomeEmail, queueWelcomeIfNew, runDailyLifecycleEmails, sendLifecycleEmail } from "@/lib/email-sender";
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.UTC(2026, 11, 20, 4, 30);
@@ -192,5 +192,36 @@ describe("sending through Resend", () => {
   it("the daily job skips cleanly without a key", async () => {
     vi.stubEnv("RESEND_API_KEY", "");
     expect((await runDailyLifecycleEmails(fakeDb([]), NOW)).skipped).toMatch(/RESEND_API_KEY/);
+  });
+});
+
+describe("welcoming a new account when it first signs in", () => {
+  // Supabase makes the users row itself (a trigger), so the app judges "new" by the account's age.
+  afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+  const NOW_LIVE = SERIES_STARTED_AT + 3 * 60 * 60 * 1000;
+
+  it("sends the welcome once for a fresh account, however many requests load it", async () => {
+    vi.stubEnv("RESEND_API_KEY", "re_test");
+    vi.stubEnv("EMAIL_LINK_SECRET", "link-secret");
+    const { calls, fetcher } = fakeResend();
+    vi.stubGlobal("fetch", fetcher);
+    const db = fakeDb([{ id: "fresh", email: "fresh@example.com", name: "Fresh", created_at: new Date(NOW_LIVE - 60_000).toISOString() }]);
+    const account = { id: "fresh", email: "fresh@example.com", name: "Fresh User", created_at: new Date(NOW_LIVE - 60_000).toISOString(), app_metadata: {} };
+    expect(queueWelcomeIfNew(db, account, NOW_LIVE)).toBe(true);
+    expect(queueWelcomeIfNew(db, account, NOW_LIVE + 1000)).toBe(false);
+    await vi.waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0].headers["Idempotency-Key"]).toBe("welcome/fresh");
+    expect(calls[0].body.to).toEqual(["fresh@example.com"]);
+  });
+
+  it("skips accounts that already got it, old accounts, and runs without a key", () => {
+    vi.stubEnv("RESEND_API_KEY", "re_test");
+    const db = fakeDb([]);
+    const base = { email: "a@example.com", name: "A" };
+    expect(queueWelcomeIfNew(db, { ...base, id: "done", created_at: new Date(NOW_LIVE - 60_000).toISOString(), app_metadata: { email_lifecycle: { welcome: new Date(NOW_LIVE).toISOString() } } }, NOW_LIVE)).toBe(false);
+    expect(queueWelcomeIfNew(db, { ...base, id: "old", created_at: new Date(NOW_LIVE - 3 * DAY).toISOString(), app_metadata: {} }, NOW_LIVE)).toBe(false);
+    expect(queueWelcomeIfNew(db, { ...base, id: "before-launch", created_at: new Date(SERIES_STARTED_AT - 60_000).toISOString(), app_metadata: {} }, NOW_LIVE)).toBe(false);
+    vi.stubEnv("RESEND_API_KEY", "");
+    expect(queueWelcomeIfNew(db, { ...base, id: "nokey", created_at: new Date(NOW_LIVE - 60_000).toISOString(), app_metadata: {} }, NOW_LIVE)).toBe(false);
   });
 });

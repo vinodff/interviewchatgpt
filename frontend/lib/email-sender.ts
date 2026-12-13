@@ -100,6 +100,28 @@ export function queueWelcomeEmail(db: SupabaseClient, user: EmailRecipient) {
   try { after(task); } catch { void task(); }
 }
 
+/** Accounts a welcome was queued for in this server instance, so a failing send isn't retried on every request. */
+const recentWelcomeAttempts = new Map<string, number>();
+const WELCOME_RETRY_GAP = 10 * 60 * 1000;
+
+export type SignedInAccount = EmailRecipient & { created_at?: string | null; app_metadata?: Record<string, unknown> | null };
+
+/**
+ * Called whenever a signed-in user's account is loaded. Supabase creates the users row itself (a
+ * database trigger on sign-up), so the app never sees the moment an account is created; instead the
+ * welcome goes out the first time a new account (under two days old) without one is seen. The saved
+ * marker, the idempotency key and this instance's short memory keep it to one email.
+ */
+export function queueWelcomeIfNew(db: SupabaseClient, account: SignedInAccount, now = Date.now()) {
+  if (!emailConfigured() || !account.email || !account.created_at) return false;
+  const state = ((account.app_metadata || {}) as { email_lifecycle?: LifecycleState }).email_lifecycle || {};
+  if (nextLifecycleEmail({ createdAt: account.created_at, now, state, triedLive: false }) !== "welcome") return false;
+  if (now - (recentWelcomeAttempts.get(account.id) || 0) < WELCOME_RETRY_GAP) return false;
+  recentWelcomeAttempts.set(account.id, now);
+  queueWelcomeEmail(db, account);
+  return true;
+}
+
 /** Marks an account as unsubscribed from the series. */
 export async function optOutOfEmails(db: SupabaseClient, userId: string) {
   return writeState(db, userId, { opted_out: new Date().toISOString() });
