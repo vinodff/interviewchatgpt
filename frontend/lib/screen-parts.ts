@@ -6,8 +6,9 @@ export type ScreenShot = { image: string; mime: "image/jpeg" | "image/png" };
 export type ScreenPart = ScreenShot & { at: number };
 
 /** The most parts one question may have. */
-export const MAX_SCREEN_PARTS = 4;
-/** All parts of one request together, in base64 characters: hosting refuses requests over 4.5 MB. */
+export const MAX_SCREEN_PARTS = 8;
+/** All parts of one request together, in base64 characters: hosting refuses requests over 4.5 MB. With 8
+ * parts each gets about 450 KB, which keeps a 1600-pixel-wide screenshot of text sharp (JPEG quality 0.7). */
 export const MAX_SCREEN_PARTS_BASE64 = 3_600_000;
 /** Parts added longer ago than this belong to an earlier question and are left out. */
 export const SCREEN_PART_TTL_MS = 5 * 60_000;

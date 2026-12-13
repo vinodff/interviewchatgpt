@@ -159,8 +159,9 @@ export function latencyTone(ms: number): "fast" | "ok" | "slow" {
 /** What happened in a session, for the note shown after it ends. */
 export type SessionStats = { answers: number; seconds: number };
 
-export function sessionEndNotice(reason: string, stats: SessionStats): string {
+export function sessionEndNotice(reason: string, stats: SessionStats, screenOnly = false): string {
   if (reason) return `Session ended: ${reason}`;
+  if (screenOnly) return `MCQ test ended · ${stats.answers === 1 ? "1 answer" : `${stats.answers} answers`}. Each answered screenshot used 1 minute.`;
   const minutes = Math.round(stats.seconds / 60);
   const duration = minutes < 1 ? "under a minute" : `${minutes} min`;
   const answers = stats.answers === 1 ? "1 answer" : `${stats.answers} answers`;

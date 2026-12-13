@@ -33,6 +33,8 @@ type RawBridge = {
   onWindowState?(listener: (state: unknown) => void): () => void;
   // Added in desktop 1.3.
   openRepo?(): Promise<unknown>;
+  // Added with the minimized bubble (desktop 1.3).
+  moveBy?(dx: number, dy: number): Promise<unknown>;
 };
 
 /** Opening a repository: the files read, "cancelled", or "unsupported" (a browser, or an older desktop app). */
@@ -42,6 +44,10 @@ export type DesktopBridge = {
   layout(layout: DesktopLayout): void;
   minimize(): void;
   close(): void;
+  /** Whether the page can move the window itself (the minimized bubble is dragged this way). */
+  canMove: boolean;
+  /** Move the window by a drag step; a no-op where canMove is false. */
+  moveBy(dx: number, dy: number): void;
   /** Resolves to the session's shortcut status; null outside the app or once the session ends. */
   setLive(on: boolean, options?: { shortcuts: boolean }): Promise<ShortcutStatus | null>;
   /** Resolves to whether clicks now pass through the window to the app behind it. */
@@ -114,6 +120,8 @@ export function desktopBridge(): DesktopBridge {
     layout: layout => { if (bridge) quietly(() => bridge.layout(layout)); },
     minimize: () => { if (bridge) quietly(() => bridge.minimize()); },
     close: () => { if (bridge) quietly(() => bridge.close()); },
+    canMove: Boolean(bridge && typeof bridge.moveBy === "function"),
+    moveBy: (dx, dy) => { if (bridge && typeof bridge.moveBy === "function") quietly(() => bridge.moveBy!(dx, dy)); },
     setLive: async (on, options) => bridge ? parseShortcutStatus(await bridge.setLive(on, options).catch(() => undefined), on) : null,
     setClickThrough: async on => bridge && typeof bridge.setClickThrough === "function" ? (await bridge.setClickThrough(on).catch(() => false)) === true : false,
     captureScreen: async () => bridge ? parseCapture(await bridge.captureScreen().catch(() => null)) : null,

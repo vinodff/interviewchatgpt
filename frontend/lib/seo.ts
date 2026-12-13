@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { PAID_PLANS } from "./plans";
 import { businessName, supportEmail, supportPhone } from "./site-content";
+import { DEMO_VIDEO, demoVideoEmbedUrl, demoVideoWatchUrl } from "./demo-video";
 
 /** The one public origin. Canonicals, the sitemap and structured data all build on it. */
 export const SITE_URL = "https://www.interviewwin.live";
@@ -70,6 +71,22 @@ export function organizationJsonLd(): JsonLd {
 
 export function websiteJsonLd(): JsonLd {
   return { "@context": "https://schema.org", "@type": "WebSite", "@id": `${SITE_URL}/#website`, name: SITE_NAME, url: absoluteUrl("/"), publisher: { "@id": `${SITE_URL}/#organization` }, inLanguage: "en" };
+}
+
+/** The demo video in the home hero, so search results can show it as a video. */
+export function videoJsonLd(): JsonLd {
+  return {
+    "@context": "https://schema.org",
+    "@type": "VideoObject",
+    name: DEMO_VIDEO.title,
+    description: DEMO_VIDEO.description,
+    thumbnailUrl: [absoluteUrl(DEMO_VIDEO.poster), `https://i.ytimg.com/vi/${DEMO_VIDEO.id}/hqdefault.jpg`],
+    uploadDate: DEMO_VIDEO.uploadDate,
+    duration: DEMO_VIDEO.isoDuration,
+    embedUrl: demoVideoEmbedUrl(),
+    url: demoVideoWatchUrl(),
+    publisher: { "@id": `${SITE_URL}/#organization` },
+  };
 }
 
 /** The product, with its real one-time INR minute packs as the offer range. */

@@ -403,6 +403,7 @@ html:has(.site-shell) { scroll-behavior: smooth; scroll-padding-top: 110px; }
   .site-menu-whatsapp svg { color: #12614a; }
   .landing .site-menu-whatsapp:hover { text-decoration: none; background: #f3f8f2; border-color: #12614a; }
   .site-menu-signin { padding: 8px; text-align: center; font-size: 14px; color: #5a6b62; }
+  .site-menu-free { margin: -2px 0 4px; text-align: center; font-size: 13px; font-weight: 600; color: #12614a; }
   .site-menu-backdrop { display: none; }
   .site-mobile-menu[open] .site-menu-backdrop { display: block; position: fixed; top: var(--site-header-height, 68px); left: 0; width: 100%; height: calc(100dvh - var(--site-header-height, 68px)); z-index: 1; border: 0; background: rgba(15, 33, 27, .38); backdrop-filter: blur(2px); animation: site-fade .3s ease both; cursor: default; }
 }

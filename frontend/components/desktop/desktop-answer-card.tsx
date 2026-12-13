@@ -32,6 +32,8 @@ type Props = {
   onResizeStart: (event: ReactPointerEvent<HTMLElement>) => void;
   listening: boolean;
   autoAnswer: boolean;
+  /** An MCQ test: nothing is heard, every answer comes from a screenshot. */
+  screenOnly?: boolean;
   /** Tooltip hints, e.g. "Ctrl+G". Empty when the shortcut is off. */
   keys: { glance: string };
 };
@@ -63,7 +65,7 @@ function AnswerActions({ entry, onRefine }: { entry: AnswerEntry; onRefine: (kin
 }
 
 export function DesktopAnswerCard(props: Props) {
-  const { entries, selected, onSelect, glance, onToggleGlance, held, onToggleHeld, opacity, onOpacity, textScale, onTextScale, onClear, onRefine, collapsed, onCollapse, bodyHeight, bodyRef, onResizeStart, listening, autoAnswer, keys } = props;
+  const { entries, selected, onSelect, glance, onToggleGlance, held, onToggleHeld, opacity, onOpacity, textScale, onTextScale, onClear, onRefine, collapsed, onCollapse, bodyHeight, bodyRef, onResizeStart, listening, autoAnswer, screenOnly = false, keys } = props;
   const index = visibleEntryIndex(entries.length, selected);
   const entry = index >= 0 ? entries[index] : null;
   const following = selected === null;
@@ -108,8 +110,13 @@ export function DesktopAnswerCard(props: Props) {
         {entry.answer && <AnswerActions key={entry.id} entry={entry} onRefine={onRefine} />}
       </> : <div className="iwd-answer-empty" style={{ height: bodyHeight + 64 }}>
         <span className={`iwd-pulse ${listening ? "is-live" : ""}`} aria-hidden="true" />
+        {screenOnly ? <>
+          <h2>Ready for your first question</h2>
+          <p>Open a question on screen, then press Analyze. For a long question, add each part as you scroll, then Analyze.</p>
+        </> : <>
         <h2>{listening ? "Listening for the next question" : "Getting ready…"}</h2>
         <p>{autoAnswer ? "Answers appear here as soon as a question is asked." : "Questions you hear wait for you. Press Answer when you want a suggestion."} Use Analyze for a question on your screen, or Chat to type one.</p>
+        </>}
       </div>}
       <span className="iwd-resize" role="separator" aria-label="Resize answer card" onPointerDown={onResizeStart} />
     </>}

@@ -15,22 +15,30 @@ browser. Same account, same minutes, same sessions as the website.
    signs itself in ("You're all set"). Email and password work right in the window.
 2. **Home.** `Create` or `Past Sessions`. The title bar
    shows minutes left (`8 / 10 min`), a drag handle, a menu (dashboard, buy minutes, sign out),
-   collapse and close.
-3. **Context.** A saved **Profile** to load in one click (or save this setup as one), session type
-   (Interview, **AI-allowed** round or Meeting), company, position, answer language, AI model (Fast
-   or Smart), resume and reference docs (`+` uploads a new file), **Company values**, your **STAR
-   stories** and an optional **Code repository**. Answers only draw on what you pick; with nothing
-   picked, they stay technical.
-4. **Answer options.** Answer format (Talking points, Natural, Steps), length (Short, Medium,
-   Detailed), coding help (Full code, Approach, Hints), coding language, **speech recognition
-   language**, Humanize, start in Glance mode, Auto AI answer, keyboard shortcuts, **Save to Past
-   Sessions**, custom instructions.
-5. **Audio setup.** Pick a microphone, test the Mic and System meters, tick the consent box (it starts
-   unticked every session), then **Start**.
-6. **Live.** A pill toolbar: listening wave, system-audio and mic toggles, **Answer** (answer the
+   **minimize** and close. Minimized, the window is just a small round logo: click it to open
+   everything again, drag it to move it. While live, the bubble keeps listening, shows a dot, and
+   counts answers that arrived; any shortcut opens it.
+3. **Set up and start, on one screen.** Pick what this is:
+   - **Interview**: company, position and your resume.
+   - **Meeting**: what the meeting is about, in your own words (who you are, what you offer, the
+     outcome you want, e.g. "Sales call with a US client about my website service, plans from
+     $499/month. Goal: close the deal today."), plus who it is with and your role. Suggestions
+     answer what the other side says, including concerns and objections, not only questions, and
+     steer toward your goal. Prices or promises you did not give show as placeholders like
+     `[your price]`.
+   - **MCQ test**: no microphone and no timer. Each screenshot you analyze uses 1 minute, charged
+     only when an answer comes back.
+
+   Everything else waits under **More options**: answer language, AI model (Fast or Smart),
+   reference docs, **Company values**, **STAR stories**, a **Code repository**, answer format and
+   length, coding help and language, speech language, Humanize, Glance, Auto AI answer, keyboard
+   shortcuts, Save to Past Sessions, custom instructions, the audio check and saved **Profiles**.
+   Answers only draw on what you pick; with nothing picked, they stay technical. Tick the consent
+   box (it starts unticked every session), then **Start**.
+4. **Live.** A pill toolbar: listening wave, system-audio and mic toggles, **Answer** (answer the
    latest question now), **Analyze** (answer the question on your screen), **Add screen** (for a
-   question longer than the screen: add it, scroll, add the next part, up to 4, then **Analyze**
-   answers from all the parts plus the screen you are on), **Chat** (type a question), **Transcript**, minutes countdown, drag handle, options and End. Below it, the latest
+   question longer than the screen: add it, scroll, add the next part, up to 8, then **Analyze**
+   answers from all the parts plus the screen you are on), **Chat** (type a question), **Transcript**, minutes countdown, minimize, drag handle, options and End. Below it, the latest
    speech and the answer card: `‹ 2 / 5 ›` history, follow latest, hold, text size, opacity, clear,
    collapse, a resize grip, and Glance ⇄ Full answer (**Ctrl+G**). Each answer shows its question
    type (Coding, System design, Behavioral, Concept), the time to its first words, and the files it
@@ -38,7 +46,7 @@ browser. Same account, same minutes, same sessions as the website.
    general, **Approach** / **Full code** after a coding hint, **Test cases** / **Explain line by
    line** / **Optimize** under code, and **Requirements** / **Estimates** / **Trade-offs** /
    **Diagram** for system design. Plus **Copy**.
-7. **After.** The home card sums up the session (`Session ended · 18 min · 6 answers`) and offers
+5. **After.** The home card sums up the session (`Session ended · 18 min · 6 answers`) and offers
    a **Debrief**. Past Sessions can be searched, debriefed, and copied or saved as a Markdown file.
 
 ## While you're live
@@ -91,10 +99,10 @@ browser. Same account, same minutes, same sessions as the website.
 
 ## Debrief and privacy
 
-- **AI-allowed rounds.** For rounds where the company gives you an AI assistant inside the interview
-  tool (Meta's AI-enabled coding round, for example), which score how you direct it, check its
-  output and explain your reasoning. Answers come as `Plan`, `Prompt` (one request to give your
-  assistant), `Check`, `Test` and `Say` lines instead of a finished solution.
+- **MCQ tests.** Only **Analyze** and **Add screen** show. Each answer covers every question on the
+  screenshots: the number, the correct option and a one-line reason (all options for "select all
+  that apply"). The toolbar shows minutes left instead of a timer, and an MCQ test is not saved to
+  Past Sessions.
 - **Company values.** Paste a company's values, or use the one-click preset for Amazon, Meta,
   Microsoft, Infosys, TCS or Flipkart (each taken from the company's own careers page). Behavioral
   answers name the value a story shows.

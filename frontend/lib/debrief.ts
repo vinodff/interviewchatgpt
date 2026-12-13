@@ -8,7 +8,7 @@ import type { Transcript } from "./protocol";
  * interviewer's, so delivery feedback is given only from those lines.
  */
 export type DebriefItem = { question: string; answer: string };
-export type DebriefRequest = { title: string; company: string; role: string; session_type: "interview" | "meeting" | "ai_round"; items: DebriefItem[]; candidate_lines: string[] };
+export type DebriefRequest = { title: string; company: string; role: string; session_type: "interview" | "meeting"; items: DebriefItem[]; candidate_lines: string[] };
 export type Debrief = { summary: string; topics: string[]; went_well: string[]; to_fix: string[]; to_prepare: string[]; practice: string[]; thank_you_email: string };
 /** What the debrief view needs: the request, plus the saved session it came from, if any. */
 export type DebriefSource = { request: DebriefRequest; sessionId: string | null; saved: boolean };
@@ -51,7 +51,7 @@ export function candidateLines(transcripts: readonly Transcript[]): string[] {
 /** A saved session as a debrief source. Only speech recognized as the user's counts as theirs. */
 export function debriefFromSavedSession(session: Session): DebriefSource {
   const turns = session.turns ?? [];
-  const type = /^Meeting\b/.test(session.title) ? "meeting" : /^AI-allowed round\b/.test(session.title) ? "ai_round" : "interview";
+  const type = /^Meeting\b/.test(session.title) ? "meeting" : "interview";
   return {
     request: {
       title: clean(session.title, DEBRIEF_LIMITS.title), company: "", role: "", session_type: type, items: debriefItemsFromTurns(turns),
@@ -64,7 +64,7 @@ export function debriefFromSavedSession(session: Session): DebriefSource {
 export function sanitizeDebriefRequest(body: Record<string, unknown>): DebriefRequest | null {
   const items = Array.isArray(body.items) ? uniqueItems(body.items.filter((item): item is Record<string, unknown> => !!item && typeof item === "object") as Array<{ question?: string; answer?: string }>) : [];
   if (!items.length) return null;
-  const type = body.session_type === "meeting" || body.session_type === "ai_round" ? body.session_type : "interview";
+  const type = body.session_type === "meeting" ? "meeting" : "interview";
   return {
     title: clean(body.title, DEBRIEF_LIMITS.title), company: clean(body.company, 80), role: clean(body.role, 120), session_type: type,
     items, candidate_lines: list(body.candidate_lines, DEBRIEF_LIMITS.line, DEBRIEF_LIMITS.lines),

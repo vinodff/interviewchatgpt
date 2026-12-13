@@ -7,6 +7,7 @@
   position: relative; max-width: none; padding: 6px 0 64px; isolation: isolate;
 }
 .hhi-copy { position: relative; z-index: 2; max-width: 1040px; margin: 0 auto; text-align: center; }
+.hhi-text { min-width: 0; }
 
 /* ---------- backdrop: mint wash + slow light beams ---------- */
 .hhi-glow {
@@ -87,10 +88,21 @@
   box-shadow: 0 10px 24px -18px #173b3080; transition: transform .3s var(--hhi-ease), box-shadow .3s var(--hhi-ease), border-color .2s;
 }
 .hhi-secondary:hover { transform: translateY(-2px); border-color: #bcd3c2; box-shadow: 0 16px 30px -18px #173b3099; }
+button.hhi-secondary { font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
+/* Phones and tablets can't install the desktop app, so they get the demo instead. */
+.home-hero .hhi .hhi-touch-only { display: none; }
+@media (hover: none) and (pointer: coarse) {
+  .home-hero .hhi .hhi-pointer-only { display: none; }
+  .home-hero .hhi .hhi-touch-only { display: inline-flex; }
+}
 .hhi-os { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--hhi-deep); color: #fff; }
 .hhi-cta:focus-visible, .hhi-secondary:focus-visible { outline: 3px solid var(--hhi-green); outline-offset: 3px; }
 
-.hhi-fineprint { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; margin: 22px 0 0; font-size: 13px; color: var(--hhi-muted); animation: hhi-rise .9s var(--hhi-ease) 1s both; }
+/* What a visitor gets for free, right under the buttons: answers "is it free?" before it is asked. */
+.hhi-free { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; margin: 18px 0 0; padding: 0; list-style: none; font-size: 14px; font-weight: 600; color: var(--hhi-ink); animation: hhi-rise .9s var(--hhi-ease) .9s both; }
+.hhi-free li { display: inline-flex; align-items: center; gap: 6px; }
+.hhi-free svg { flex: none; padding: 2px; border-radius: 50%; background: #d7efe1; color: var(--hhi-green); }
+.hhi-fineprint { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; margin: 14px 0 0; font-size: 13px; color: var(--hhi-muted); animation: hhi-rise .9s var(--hhi-ease) 1s both; }
 .hhi-fineprint span, .hhi-fineprint a { display: inline-flex; align-items: center; gap: 7px; }
 .hhi-fineprint a { color: var(--hhi-green); font-weight: 600; }
 .hhi-fineprint svg { color: var(--hhi-green); }
@@ -98,7 +110,7 @@
 /* ---------- floating tiles ---------- */
 /* Spans the whole screen width so tiles live in the side margins, never over the copy. */
 .hhf { --mx: 0; --my: 0; position: absolute; top: 0; bottom: 0; left: 50%; width: min(100vw, 1720px); transform: translateX(-50%); z-index: 1; pointer-events: none; }
-.hhf-tile, .hhf-card {
+.hhf-tile {
   --depth: 1;
   position: absolute; left: var(--x); top: var(--y);
   transform: translate(-50%, -50%) translate3d(calc(var(--mx) * var(--depth) * -46px), calc(var(--my) * var(--depth) * -34px), 0);
@@ -115,23 +127,63 @@
 }
 .hhf-icon { display: grid; place-items: center; width: 46%; height: 46%; color: var(--hhi-green); }
 .hhf-icon svg { width: 100%; height: 100%; }
-.hhf-near { --size: 104px; --depth: 1.4; }
-.hhf-mid { --size: 82px; --depth: .9; }
-.hhf-far { --size: 64px; --depth: .5; filter: blur(3px); opacity: .75; }
+.hhf-near { --size: 78px; --depth: 1.4; }
+.hhf-mid { --size: 64px; --depth: .9; }
+.hhf-far { --size: 52px; --depth: .5; filter: blur(2px); opacity: .75; }
 
-.hhf-card .hhf-face {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px 16px; border-radius: 16px;
-  background: #fffffff5; border: 1px solid #ffffff;
-  box-shadow: 0 0 0 1px #dfe8dbcc, 0 24px 40px -22px #173b3066;
-  font-size: 14px; font-weight: 600; color: var(--hhi-ink); white-space: nowrap;
-}
-.hhf-card { --depth: 1.1; }
-.hhf-card-label { display: flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--hhi-green); }
-.hhf-card-ready { display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 8px; border-radius: 999px; background: var(--hhi-green); color: #fff; font-size: 13px; }
-.hhf-card-source { font-size: 12px; font-weight: 500; color: var(--hhi-muted); padding-left: 2px; }
 
 @keyframes hhf-in { from { opacity: 0; scale: .6; translate: 0 24px; } to { opacity: 1; scale: 1; translate: 0 0; } }
 @keyframes hhf-bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -12px; } }
+
+/* ---------- demo video ---------- */
+.hhv { margin: 46px auto 0; max-width: 780px; animation: hhi-rise .9s var(--hhi-ease) .45s both; }
+.hhv-frame {
+  position: relative; aspect-ratio: 16 / 9; border-radius: 22px; overflow: hidden; background: var(--hhi-deep);
+  box-shadow: 0 0 0 1px #d5e2d8, 0 0 0 8px #ffffffb3, 0 46px 80px -40px #0f2a2299, 0 20px 40px -26px #173b3066;
+}
+.hhv-frame iframe, .hhv-poster { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.hhv-poster { display: block; padding: 0; margin: 0; cursor: pointer; background: var(--hhi-deep); color: #fff; text-align: left; }
+.hhv-poster img { object-fit: cover; transition: transform .7s var(--hhi-ease); }
+.hhv-poster:hover img { transform: scale(1.03); }
+.hhv-poster::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, #0b1f19f2 0%, #0b1f19b3 16%, transparent 36%, transparent 70%, #0f2a2266 100%); }
+.hhv-top { position: absolute; z-index: 1; left: 18px; top: 16px; display: flex; align-items: center; gap: 12px; }
+.hhv-logo { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(145deg, #1d8270, #12614a); box-shadow: 0 0 0 2px #ffffff40, 0 8px 18px -8px #000; }
+.hhv-heading { display: flex; flex-direction: column; gap: 2px; text-shadow: 0 1px 8px #00000080; }
+.hhv-heading b { font-size: 20px; font-weight: 800; letter-spacing: -.01em; }
+.hhv-heading small { font-size: 13px; font-weight: 500; opacity: .9; }
+.hhv-play {
+  position: absolute; z-index: 1; left: 50%; top: 50%; translate: -50% -50%; display: grid; place-items: center; width: 84px; height: 58px; border-radius: 16px;
+  background: #ff0033; box-shadow: 0 14px 30px -10px #00000099; transition: scale .25s var(--hhi-ease), background .2s;
+}
+.hhv-poster:hover .hhv-play { scale: 1.08; background: #ff1a1a; }
+.hhv-poster:focus-visible { outline: 3px solid var(--hhi-mint); outline-offset: -3px; }
+.hhv figcaption { margin-top: 16px; text-align: center; font-size: 15px; font-weight: 500; color: var(--hhi-muted); }
+
+/* ---------- two columns: copy on the left (about 40%), the video on the right (about 60%) ---------- */
+@media (min-width: 1100px) {
+  .home-hero .hhi { padding-top: 0; }
+  .hhi-copy {
+    display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: center; gap: clamp(32px, 3.2vw, 56px);
+    width: min(1380px, calc(100vw - 112px)); max-width: none; left: 50%; translate: -50% 0; text-align: left;
+  }
+  /* The headline is sized from its own column, so it keeps its two lines at every width. */
+  .hhi-text { container-type: inline-size; }
+  .hhi-eyebrow { margin: 0; padding: 6px 18px 6px 6px; font-size: 16px; }
+  .hhi-eyebrow-rank { padding: 6px 12px 6px 10px; font-size: 16px; }
+  .home-hero .hhi .hhi-title { margin: 20px 0 18px; font-size: clamp(34px, 9.5cqi, 56px); }
+  .home-hero .hhi .hhi-intro { margin: 0; max-width: none; font-size: 17px; line-height: 1.65; }
+  .home-hero .hhi .hhi-actions { justify-content: flex-start; gap: 12px; margin-top: 28px; }
+  .home-hero .hhi .hhi-cta, .hhi .hhi-secondary { min-height: 54px; padding-inline: 24px; font-size: 15.5px; }
+  .hhi .hhi-free, .hhi .hhi-fineprint { justify-content: flex-start; }
+  .hhv { margin: 0; max-width: none; }
+  .hhv figcaption { margin-top: 14px; }
+}
+@media (min-width: 1100px) and (max-width: 1299px) {
+  .hhi-copy { grid-template-columns: minmax(0, 2.15fr) minmax(0, 2.85fr); }
+  .home-hero .hhi .hhi-cta, .hhi .hhi-secondary { min-height: 50px; padding-inline: 16px; font-size: 14.5px; }
+  .home-hero .hhi .hhi-actions { gap: 10px; }
+  .hhi .hhi-free { font-size: 13px; gap: 6px 14px; }
+}
 
 /* ---------- shared motion ---------- */
 @keyframes hhi-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
@@ -139,13 +191,8 @@
 @keyframes hhi-shine { 0%, 70% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
 
 /* ---------- responsive ---------- */
-@media (max-width: 1360px) {
-  .hhf-near { --size: 84px; }
-  .hhf-mid { --size: 66px; }
-  .hhf-far { --size: 52px; }
-  .hhf-card { display: none; }
-}
-@media (max-width: 1100px) {
+/* The tiles sit in the side margins, which are only wide enough on large screens. */
+@media (max-width: 1559px) {
   .hhf { display: none; }
 }
 @media (max-width: 760px) {
@@ -156,6 +203,21 @@
   .home-hero .hhi-intro { font-size: 15.5px; max-width: 460px; }
   .home-hero .hhi-actions { flex-direction: column; align-items: stretch; width: min(100%, 380px); margin-inline: auto; }
   .home-hero .hhi-cta, .hhi-secondary { justify-content: center; width: 100%; }
+  .hhi-free { margin-top: 14px; font-size: 13.5px; gap: 6px 14px; }
+  .hhv { margin-top: 32px; }
+  .hhv-frame { border-radius: 14px; box-shadow: 0 0 0 1px #d5e2d8, 0 26px 50px -30px #0f2a2299; }
+  .hhv-top { left: 12px; top: 10px; gap: 9px; }
+  .hhv-logo { width: 34px; height: 34px; border-radius: 9px; }
+  .hhv-logo svg { width: 18px; height: 18px; }
+  .hhv-heading b { font-size: 15px; }
+  .hhv-heading small { font-size: 11.5px; }
+  .hhv-play { width: 64px; height: 44px; border-radius: 12px; }
+  .hhv figcaption { font-size: 13.5px; margin-top: 12px; }
+}
+/* Phones: the demo video above already shows the app, and this desktop preview ends in a download
+   button a phone can't use, so it is left out to bring the features one long scroll closer. */
+@media (max-width: 760px) {
+  .home-hero .home-product-scroll { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .hhi *, .hhi { animation: none !important; }

@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { User } from "./types";
+import { queueWelcomeEmail } from "./email-sender";
 
 /**
  * Vercel + Supabase ONLY server layer, LOGIN FIRST.
@@ -99,6 +100,8 @@ export async function findOrCreateUser(db: SupabaseClient, authUser: VerifiedAut
     credit_seconds: 0,
   }).select("*").single();
   if (error || !data) throw new Error("Could not load your account from Supabase. Please try again.");
+  // A brand-new account: the welcome email goes out after this response.
+  queueWelcomeEmail(db, { id: data.id, email: data.email, name: data.name });
   return data as UserRow;
 }
 

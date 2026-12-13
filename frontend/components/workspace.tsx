@@ -30,7 +30,7 @@ const navigation = [
   { id: "billing", label: "Plans & billing", icon: CreditCard },
 ] as const;
 
-export function Workspace({ initialPage = "overview", initialRegister = false, initialPlan }: { initialPage?: Page; initialRegister?: boolean; initialPlan?: "starter" | "pro" | "value" }) {
+export function Workspace({ initialPage = "overview", initialRegister = false, initialPlan, authIntent = "signin" }: { initialPage?: Page; initialRegister?: boolean; initialPlan?: "starter" | "pro" | "value"; authIntent?: "signup" | "signin" }) {
   const [resetActive, setResetActive] = useState(() => {
     if (typeof window === "undefined") return false;
     return Boolean(new URLSearchParams(window.location.search).get("reset"));
@@ -262,6 +262,7 @@ export function Workspace({ initialPage = "overview", initialRegister = false, i
     return (
       <Auth
         initialRegister={initialRegister}
+        intent={authIntent}
         onResetDone={() => setResetActive(false)}
         onAuthenticated={value => {
           setResetActive(false);

@@ -2,14 +2,14 @@
 import { ChevronDown, Eye, History, Keyboard, Sparkles, Zap } from "lucide-react";
 import { CODING_HELP_OPTIONS, CODING_LANGUAGES, CUSTOM_INSTRUCTIONS_LIMIT, DELIVERY_OPTIONS, LENGTH_OPTIONS, type CodingLanguage, type DesktopSetup } from "@/lib/desktop-setup";
 import { SPEECH_LANGUAGE_OPTIONS } from "@/lib/streaming-speech-config";
-import { FieldLabel, Segmented, StepFooter, ToggleRow } from "./desktop-ui";
+import { FieldLabel, Segmented, ToggleRow } from "./desktop-ui";
 
-type Props = { setup: DesktopSetup; onChange: (setup: DesktopSetup) => void; onBack: () => void; onNext: () => void };
+type Props = { setup: DesktopSetup; onChange: (setup: DesktopSetup) => void };
 
-export function DesktopSetupOptions({ setup, onChange, onBack, onNext }: Props) {
+/** How answers look and behave: under "More options" on the setup screen. All of it can also change while live. */
+export function AnswerOptions({ setup, onChange }: Props) {
   const set = (patch: Partial<DesktopSetup>) => onChange({ ...setup, ...patch });
-  return <div className="iwd-body">
-    <p className="iwd-lead">How answers look and behave. You can change format, length, coding help, Glance and Auto answer while you’re live.</p>
+  return <>
     <FieldLabel tip="Talking points are easiest to glance at while you speak. Natural reads like spoken sentences. Steps numbers each part.">Answer format</FieldLabel>
     <Segmented label="Answer format" value={setup.delivery} onChange={delivery => set({ delivery })} options={DELIVERY_OPTIONS.map(option => ({ ...option }))} />
     <FieldLabel tip="Short is about 50 words, Medium about 120, Detailed about 220. Code answers are as long as the code needs.">Answer length</FieldLabel>
@@ -29,7 +29,7 @@ export function DesktopSetupOptions({ setup, onChange, onBack, onNext }: Props) 
       </div>
     </div>
     <div className="iwd-field">
-      <FieldLabel htmlFor="iwd-speech-language" tip="What speech recognition listens for. Pick a mix if you or the interviewer switch between English and another language mid-sentence. Answers use the answer language from the previous step.">Speech recognition</FieldLabel>
+      <FieldLabel htmlFor="iwd-speech-language" tip="What speech recognition listens for. Pick a mix if you or the interviewer switch between English and another language mid-sentence. Answers use the answer language above.">Speech recognition</FieldLabel>
       <div className="iwd-select"><select id="iwd-speech-language" value={setup.speechLanguage} onChange={event => set({ speechLanguage: SPEECH_LANGUAGE_OPTIONS.find(option => option.value === event.target.value)?.value ?? "en" })}>
         {SPEECH_LANGUAGE_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select><ChevronDown size={14} aria-hidden="true" /></div>
@@ -50,6 +50,5 @@ export function DesktopSetupOptions({ setup, onChange, onBack, onNext }: Props) 
       <textarea id="iwd-instructions" rows={3} maxLength={CUSTOM_INSTRUCTIONS_LIMIT} value={setup.customInstructions} placeholder="e.g. Write in points and be concise." onChange={event => set({ customInstructions: event.target.value.slice(0, CUSTOM_INSTRUCTIONS_LIMIT) })} />
       <span className="iwd-counter" aria-live="polite">{setup.customInstructions.length} / {CUSTOM_INSTRUCTIONS_LIMIT}</span>
     </div>
-    <StepFooter onBack={onBack} primary={onNext} primaryLabel="Continue" />
-  </div>;
+  </>;
 }

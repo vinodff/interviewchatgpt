@@ -1404,3 +1404,17 @@ dialog.modal { max-width:620px; width:calc(100% - 32px); max-height:calc(100vh -
 /* Live minutes remaining, next to the session clock */
 .live-minutes-left { margin: 8px 0 0; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .live-minutes-left strong { color: var(--teal); font-size: 14px; }
+
+/* Sign-in screen for a new visitor: what they get free, and the form first on phones. */
+.auth-perks { display: grid; gap: 8px; margin: 18px 0 0; padding: 0; list-style: none; font-size: 14px; font-weight: 600; color: #173b30; }
+.auth-perks li { display: flex; align-items: center; gap: 8px; }
+.auth-perks svg { flex: none; padding: 2px; border-radius: 50%; background: #d7efe1; color: #12614a; }
+.auth-copy-link { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: #92400e; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+@media (max-width: 760px) {
+  .auth-page { grid-template-rows: auto 1fr; }
+  .auth-story { padding: 16px 22px; }
+  .auth-copy, .auth-story .decorative-orbit { display: none; }
+  .auth-form-section { justify-content: flex-start; padding-top: 26px; }
+  .auth-form-wrap { margin: 0 auto; }
+  .auth-form-wrap h2 { margin-top: 10px; }
+}

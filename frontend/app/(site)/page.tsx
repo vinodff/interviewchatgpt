@@ -5,9 +5,10 @@ import { ArrowRight, AudioLines, FileText, ShieldCheck, SlidersHorizontal } from
 import { ProductPreview } from "@/components/product-preview";
 import { DemoReels } from "@/components/demo-reels/demo-reels";
 import { HomeHeroIntro } from "@/components/home-hero-intro";
-import { HomeCompanies, HomeMoments, HomePlatforms } from "@/components/home-proof/home-proof";
-import { HomeShowcase } from "@/components/home-showcase";
-import { ShowcaseMotion } from "@/components/showcase-motion";
+import { HomeCompanies, HomePlatforms } from "@/components/home-proof/home-proof";
+import { HomeFeatureTour } from "@/components/home-feature-tour/home-feature-tour";
+import { HomeOfferBand } from "@/components/offer/home-offer-band";
+import { MobileCtaBar } from "@/components/offer/mobile-cta-bar";
 import { ScrollMotion } from "@/components/scroll-motion";
 import { isBrowserWorkspace } from "@/lib/workspace-mode";
 import { desktopPlatformFrom } from "@/lib/desktop-download";
@@ -15,7 +16,8 @@ import { PricingSection } from "@/components/pricing-section";
 import { legacyInterviewUrl } from "@/lib/interview-navigation";
 import { JsonLd } from "@/components/json-ld";
 import { homeFaq } from "@/lib/home-faq";
-import { DEFAULT_DESCRIPTION, DEFAULT_TITLE, faqJsonLd, organizationJsonLd, pageMetadata, softwareJsonLd, websiteJsonLd } from "@/lib/seo";
+import { FREE_MONTHLY_MINUTES, SIGNUP_HREF } from "@/lib/feature-tour";
+import { DEFAULT_DESCRIPTION, DEFAULT_TITLE, faqJsonLd, organizationJsonLd, pageMetadata, softwareJsonLd, videoJsonLd, websiteJsonLd } from "@/lib/seo";
 import "./home.css";
 
 export const metadata = pageMetadata({ title: DEFAULT_TITLE, description: DEFAULT_DESCRIPTION, path: "/", absoluteTitle: true });
@@ -33,24 +35,24 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const requestHeaders = await headers();
   const platform = desktopPlatformFrom(requestHeaders.get("user-agent"), requestHeaders.get("sec-ch-ua-platform"));
   const faq = homeFaq(browser);
-  return <ScrollMotion><ShowcaseMotion><div className="home-page">
-    <JsonLd data={[organizationJsonLd(), websiteJsonLd(), softwareJsonLd(), faqJsonLd(faq)]} />
+  return <ScrollMotion><div className="home-page">
+    <JsonLd data={[organizationJsonLd(), websiteJsonLd(), softwareJsonLd(), videoJsonLd(), faqJsonLd(faq)]} />
     <section className="home-hero landing-container" data-scroll-scene>
       <HomeHeroIntro platform={platform} />
       <div className="home-product-scroll" data-scroll-layer="hero"><div className="home-product-stage" data-reveal data-reveal-delay="100"><ProductPreview /></div></div>
     </section>
     <DemoReels />
+    <HomeFeatureTour />
+    <HomeOfferBand />
     <HomePlatforms />
-    <HomeShowcase />
-    <HomeMoments />
     <HomeCompanies />
     <section className="home-process" id="how-it-works"><div className="landing-container"><div className="home-process-heading" data-reveal><div><p className="home-kicker">A SIMPLE START</p><h2>Your next conversation,<br /><em>three steps away.</em></h2></div><Link href="/how-it-works" className="home-light-link">See the full walkthrough <ArrowRight size={17} /></Link></div><div className="home-steps">{steps.map(({ icon: Icon, title, text }, index) => <article key={title} data-reveal data-reveal-delay={index * 70}><div><Icon size={24} strokeWidth={1.6} /><span>0{index + 1}</span></div><h3>{title}</h3><p>{text}</p></article>)}</div><div className="home-consent"><ShieldCheck size={21} /><p><strong>You stay in control.</strong> Start and stop capture yourself. Use assistance only where everyone has agreed and the organizer’s rules allow it.</p></div></div></section>
     <PricingSection />
     <section id="questions" className="landing-section landing-container landing-faq"><div className="landing-section-heading"><p className="home-kicker">GOOD QUESTIONS.</p><h2>A few things<br /><em>before you begin.</em></h2><p>More answers in our <Link href="/help">help center <ArrowRight size={14} /></Link></p></div><div>
       {faq.map(({ question, answer, link }) => <details key={question}><summary>{question}</summary><p>{answer}{link && <> <Link href={link.href}>{link.label}</Link>.</>}</p></details>)}
     </div></section>
-    <section className="home-final"><div className="landing-container" data-reveal><span className="home-final-icon"><AudioLines size={30} /></span><p className="home-kicker">BRING YOUR EXPERIENCE. FIND YOUR FLOW.</p><h2>Your story deserves<br /><em>a clear delivery.</em></h2><p>Take your first step toward a more focused conversation.</p><Link href="/interview?view=live" className="button button-primary">Start live interview <ArrowRight size={18} /></Link><small>Start with free interview minutes — no card needed.</small></div></section>
-  </div></ShowcaseMotion></ScrollMotion>;
+    <section className="home-final"><div className="landing-container" data-reveal><span className="home-final-icon"><AudioLines size={30} /></span><p className="home-kicker">BRING YOUR EXPERIENCE. FIND YOUR FLOW.</p><h2>Your story deserves<br /><em>a clear delivery.</em></h2><p>Take your first step toward a more focused conversation.</p><Link href={SIGNUP_HREF} className="button button-primary">Sign up free <ArrowRight size={18} /></Link><small>Start with {FREE_MONTHLY_MINUTES} free live minutes every month. No card needed.</small></div></section>
+  </div><MobileCtaBar /></ScrollMotion>;
 }
 
 

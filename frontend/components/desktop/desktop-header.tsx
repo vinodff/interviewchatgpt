@@ -1,20 +1,20 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronUp, CreditCard, ExternalLink, LogOut, MoreVertical, Move, X } from "lucide-react";
+import { CreditCard, ExternalLink, LogOut, Minus, MoreVertical, Move, X } from "lucide-react";
 import { BrandMark } from "./desktop-ui";
 
 type Props = {
   minutes: string | null;
-  collapsed: boolean;
-  onCollapse: () => void;
+  /** Shrink the window to the round logo; clicking that opens it again. */
+  onMinimize: () => void;
   onClose: () => void;
   onDashboard: () => void;
   onBuyMinutes: () => void;
   onSignOut: (() => void) | null;
 };
 
-/** The card's title bar: drag anywhere on it, plus minutes, menu, collapse and close. */
-export function DesktopHeader({ minutes, collapsed, onCollapse, onClose, onDashboard, onBuyMinutes, onSignOut }: Props) {
+/** The card's title bar: drag anywhere on it, plus minutes, menu, minimize and close. */
+export function DesktopHeader({ minutes, onMinimize, onClose, onDashboard, onBuyMinutes, onSignOut }: Props) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -38,7 +38,7 @@ export function DesktopHeader({ minutes, collapsed, onCollapse, onClose, onDashb
           {onSignOut && <button type="button" role="menuitem" onClick={pick(onSignOut)}><LogOut size={14} aria-hidden="true" /> Sign out</button>}
         </div>}
       </div>
-      <button type="button" className="iwd-icon-btn" aria-label={collapsed ? "Expand" : "Collapse"} aria-expanded={!collapsed} onClick={onCollapse}>{collapsed ? <ChevronDown size={15} /> : <ChevronUp size={15} />}</button>
+      <button type="button" className="iwd-icon-btn" aria-label="Minimize" title="Minimize to a small bubble. Click it to open again." onClick={onMinimize}><Minus size={15} /></button>
       <button type="button" className="iwd-icon-btn iwd-close" aria-label="Close InterviewWin" onClick={onClose}><X size={15} /></button>
     </div>
   </header>;

@@ -130,17 +130,21 @@
 @keyframes pc-sheen { 0% { transform: translateX(-120%); } 45%, 100% { transform: translateX(120%); } }
 
 /* ---------- Free strip ---------- */
-.pc-free { display: flex; align-items: center; justify-content: space-between; gap: 16px; max-width: 1100px; margin: 30px auto 0; padding: 18px 24px; border: 1px dashed #c9d3c6; border-radius: 16px; background: var(--surface, #fff); color: var(--pc-ink); }
-.pc-free p { font-size: 15px; }
-.pc-free-link { display: inline-flex; flex: none; align-items: center; gap: 6px; color: var(--pc-teal); font-weight: 700; text-decoration: none; }
-.pc-free-link:hover { text-decoration: underline; }
+.pc-free { display: flex; align-items: center; gap: 16px; max-width: 1100px; margin: 0 auto 34px; padding: 16px 18px 16px 20px; border: 1.5px solid #9fd2b6; border-radius: 18px; background: linear-gradient(135deg, #f2fbf5, #e3f4ea); color: var(--pc-ink); box-shadow: 0 18px 34px -28px #12614a99; }
+.pc-free p { flex: 1; margin: 0; font-size: 15.5px; line-height: 1.5; }
+.pc-free strong { color: var(--pc-teal-dark); }
+.pc-free-icon { display: grid; flex: none; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: var(--pc-teal); color: #fff; }
+.pc-free-link { display: inline-flex; flex: none; align-items: center; gap: 8px; min-height: 46px; padding: 0 20px; border-radius: 12px; background: var(--pc-teal); color: #fff !important; font-size: 15px; font-weight: 700; text-decoration: none !important; transition: background .2s; }
+.pc-free-link:hover { background: var(--pc-teal-dark); }
 
 @media (max-width: 900px) {
   .pc-grid { grid-template-columns: minmax(0, 1fr); max-width: 460px; gap: 34px; padding-top: 16px; }
   /* Lead with the plan most people should buy. */
   .pc-card--popular { order: -1; margin-top: 0; }
   .pc-tagline { min-height: 0; }
-  .pc-free { flex-direction: column; align-items: flex-start; }
+  .pc-free { flex-wrap: wrap; max-width: 460px; margin-bottom: 26px; }
+  .pc-free p { flex-basis: calc(100% - 60px); }
+  .pc-free-link { justify-content: center; width: 100%; }
 }
 @media (max-width: 380px) {
   .pc-card { padding-left: 20px; padding-right: 20px; }

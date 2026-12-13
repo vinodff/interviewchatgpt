@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
-import { CheckCircle2, Code2, FileText, Mic, Sparkles } from "lucide-react";
+import { Mic, Sparkles } from "lucide-react";
 import { BRAND_MARKS } from "@/lib/brand-marks";
 import { WhatsAppIcon } from "./whatsapp";
 
@@ -18,17 +18,15 @@ function BrandMark({ slug }: { slug: string }) {
 
 /* Positions are % of the hero box. Near tiles are big and sharp, far tiles small and blurred (depth of field). */
 const TILES: Tile[] = [
-  { id: "zoom", label: "Zoom", x: 9, y: 24, depth: "near", rotate: -9, icon: <BrandMark slug="zoom" /> },
-  { id: "mic", label: "Live microphone capture", x: 4.5, y: 47, depth: "mid", rotate: 7, icon: <Mic strokeWidth={1.8} /> },
-  { id: "meet", label: "Google Meet", x: 8, y: 84, depth: "mid", rotate: -5, icon: <BrandMark slug="googlemeet" /> },
-  { id: "code", label: "Coding rounds", x: 19, y: 97, depth: "far", rotate: 10, icon: <Code2 strokeWidth={1.8} /> },
-  { id: "webex", label: "Webex", x: 91, y: 22, depth: "near", rotate: 8, icon: <BrandMark slug="webex" /> },
-  { id: "whatsapp", label: "WhatsApp", x: 95.5, y: 46, depth: "mid", rotate: -7, icon: <WhatsAppIcon size={34} /> },
-  { id: "resume", label: "Your resume", x: 92, y: 83, depth: "far", rotate: 6, icon: <FileText strokeWidth={1.8} /> },
-  { id: "ai", label: "AI answers", x: 81, y: 97, depth: "mid", rotate: -10, icon: <Sparkles strokeWidth={1.8} /> },
+  { id: "zoom", label: "Zoom", x: 3.6, y: 18, depth: "near", rotate: -9, icon: <BrandMark slug="zoom" /> },
+  { id: "mic", label: "Live microphone capture", x: 2.4, y: 50, depth: "far", rotate: 7, icon: <Mic strokeWidth={1.8} /> },
+  { id: "meet", label: "Google Meet", x: 4, y: 82, depth: "mid", rotate: -5, icon: <BrandMark slug="googlemeet" /> },
+  { id: "webex", label: "Webex", x: 96.4, y: 16, depth: "near", rotate: 8, icon: <BrandMark slug="webex" /> },
+  { id: "whatsapp", label: "WhatsApp", x: 97.6, y: 48, depth: "far", rotate: -7, icon: <WhatsAppIcon size={34} /> },
+  { id: "ai", label: "AI answers", x: 96, y: 82, depth: "mid", rotate: -10, icon: <Sparkles strokeWidth={1.8} /> },
 ];
 
-/** Floating app tiles and live cards around the hero copy. Moves gently with the pointer on desktop. */
+/** Floating app tiles in the far margins of the hero. Moves gently with the pointer on desktop. */
 export function HomeHeroFloat() {
   const layer = useRef<HTMLDivElement>(null);
 
@@ -72,12 +70,6 @@ export function HomeHeroFloat() {
           <span className="hhf-face"><span className="hhf-icon">{tile.icon}</span></span>
         </span>
       ))}
-      <span className="hhf-card hhf-card-question" style={{ "--x": "17%", "--y": "65%", "--i": 3 } as CSSProperties}>
-        <span className="hhf-face"><span className="hhf-card-label"><Mic size={12} /> Interviewer</span>“Tell me about yourself.”</span>
-      </span>
-      <span className="hhf-card hhf-card-answer" style={{ "--x": "83%", "--y": "65%", "--i": 5 } as CSSProperties}>
-        <span className="hhf-face"><span className="hhf-card-ready"><CheckCircle2 size={14} /> Answer ready</span><span className="hhf-card-source">from resume.pdf</span></span>
-      </span>
     </div>
   );
 }

@@ -1,9 +1,11 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
-import { ArrowRight, ShieldCheck, Trophy } from "lucide-react";
+import { ArrowRight, Check, ShieldCheck, Trophy } from "lucide-react";
+import { FREE_MONTHLY_MINUTES } from "@/lib/feature-tour";
 import type { DesktopPlatform } from "@/lib/desktop-download";
 import { DesktopDownloadButton } from "./desktop-download";
 import { HomeHeroFloat } from "./home-hero-float";
+import { HomeHeroVideo, WatchDemoButton } from "./home-hero-video";
 import { WHATSAPP_CHANNEL_URL, WhatsAppIcon } from "./whatsapp";
 import "./home-hero-intro.css";
 
@@ -15,9 +17,9 @@ function Words({ text, start }: { text: string; start: number }) {
 }
 
 /**
- * Home hero: the #1 badge, headline, start and download actions, floating app tiles. Kept to what
- * a visitor needs before the preview below; call apps, resume answers and free minutes are shown
- * by the tiles, the intro and the banner.
+ * Home hero: the #1 badge, headline, the free start and the download (or, on phones, the demo) on the
+ * left and the demo video on the right, about 40/60 (stacked on smaller screens), with a few app tiles
+ * in the far margins on wide screens.
  */
 export function HomeHeroIntro({ platform }: { platform: DesktopPlatform | null }) {
   return (
@@ -25,6 +27,7 @@ export function HomeHeroIntro({ platform }: { platform: DesktopPlatform | null }
       <div className="hhi-glow" aria-hidden="true"><i /><i /><i /></div>
       <HomeHeroFloat />
       <div className="hhi-copy">
+        <div className="hhi-text">
         <p className="hhi-eyebrow">
           <span className="hhi-eyebrow-rank">
             <Trophy size={17} strokeWidth={2.2} aria-hidden="true" />
@@ -38,13 +41,20 @@ export function HomeHeroIntro({ platform }: { platform: DesktopPlatform | null }
         </h1>
         <p className="home-intro hhi-intro">The real-time AI interview assistant: it hears the question, pulls from your resume, and puts a clear, confident answer on your screen in seconds.</p>
         <div className="landing-actions hhi-actions">
-          <Link href="/interview?view=live" className="button button-primary hhi-cta">Start live interview <ArrowRight size={18} /></Link>
-          <DesktopDownloadButton platform={platform} className="hhi-secondary" iconClassName="hhi-os" />
+          <Link href="/interview?view=live" className="button button-primary hhi-cta">Try it free <ArrowRight size={18} /></Link>
+          <DesktopDownloadButton platform={platform} className="hhi-secondary hhi-pointer-only" iconClassName="hhi-os" />
+          <WatchDemoButton className="hhi-secondary hhi-touch-only" iconClassName="hhi-os" />
         </div>
+        <ul className="hhi-free" aria-label="Free to start">
+          <li><Check size={15} strokeWidth={2.6} aria-hidden="true" /> {FREE_MONTHLY_MINUTES} free live minutes every month</li>
+          <li><Check size={15} strokeWidth={2.6} aria-hidden="true" /> No card needed</li>
+        </ul>
         <p className="hhi-fineprint">
           <span><ShieldCheck size={14} aria-hidden="true" /> Use with everyone’s permission</span>
           <a href={WHATSAPP_CHANNEL_URL} target="_blank" rel="noopener noreferrer"><WhatsAppIcon size={15} /> Join our WhatsApp channel</a>
         </p>
+        </div>
+        <HomeHeroVideo />
       </div>
     </div>
   );

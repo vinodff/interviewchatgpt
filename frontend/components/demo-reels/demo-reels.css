@@ -151,7 +151,8 @@
 .dr.is-static .dr-card { position: relative; flex: none; scroll-snap-align: center; }
 
 @media (max-width: 760px) {
-  .dr { --card-h: min(50vh, 420px); --card-h: min(50svh, 420px); --per-stop: 44vh; }
+  /* Shorter on phones: each clip needs less scrolling, so the gallery never feels stuck. */
+  .dr { --card-h: min(50vh, 420px); --card-h: min(50svh, 420px); --per-stop: 30vh; }
   .dr-head h2 { margin: 8px 0 6px; letter-spacing: -1px; }
   .dr-head > p:last-child { font-size: 13.5px; padding-inline: 8px; }
   .dr-review { padding: 18px 16px; gap: 12px; }
@@ -174,3 +175,4 @@
   .dr-live, .dr-hint::after, .dr-backdrop-track { animation: none; }
   .dr-backdrop { transform: none; }
 }
+.dr-free { font-size: 12.5px; font-weight: 600; color: #a9d8c0; white-space: nowrap; }

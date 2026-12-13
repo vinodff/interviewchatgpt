@@ -14,6 +14,8 @@ function subscribe(channel, listener) {
 contextBridge.exposeInMainWorld("iwDesktop", {
   layout: (layout) => ipcRenderer.invoke("win:layout", layout),
   minimize: () => ipcRenderer.invoke("win:minimize"),
+  /** Move the window by a drag step (the minimized bubble is dragged this way). */
+  moveBy: (dx, dy) => ipcRenderer.invoke("win:move-by", Number(dx), Number(dy)),
   close: () => ipcRenderer.invoke("win:close"),
   /** Resolves to { registered, unavailable } shortcut names while live, else null. */
   setLive: (on, options) => ipcRenderer.invoke("live:set", Boolean(on), { shortcuts: !(options && options.shortcuts === false) }),

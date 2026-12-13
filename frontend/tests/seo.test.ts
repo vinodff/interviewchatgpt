@@ -164,3 +164,23 @@ describe("sitemap.xml", () => {
     expect(urls.some(url => /\/(interview|workspace|desktop|api)(\/|$|\?)/.test(url))).toBe(false);
   });
 });
+
+describe("the home demo video", () => {
+  it("is described to search engines as a video on YouTube", async () => {
+    const { videoJsonLd } = await import("@/lib/seo");
+    const video = videoJsonLd();
+    expect(video).toMatchObject({ "@type": "VideoObject", duration: "PT1M41S", uploadDate: "2026-12-13", embedUrl: "https://www.youtube.com/embed/lPIeIPc7U8M", url: "https://www.youtube.com/watch?v=lPIeIPc7U8M" });
+    expect((video.thumbnailUrl as string[])[0]).toMatch(/^https:\/\/.+\/demo-video-poster\.webp$/);
+  });
+
+  it("shows our poster first and loads nothing from YouTube until it is played", async () => {
+    const { createElement } = await import("react");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { HomeHeroVideo } = await import("@/components/home-hero-video");
+    const markup = renderToStaticMarkup(createElement(HomeHeroVideo));
+    expect(markup).toContain('aria-label="Play the InterviewWin demo video (1:41)"');
+    expect(markup).toContain("demo-video-poster.webp");
+    expect(markup).not.toContain("<iframe");
+    expect(markup).not.toContain("youtube");
+  });
+});

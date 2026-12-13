@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ArrowRight, ShieldCheck, Timer } from "lucide-react";
+import { ArrowRight, Gift, ShieldCheck, Timer } from "lucide-react";
+import { SIGNUP_HREF } from "@/lib/feature-tour";
 import { loadPlans } from "@/lib/server-plans";
 import { PLAN_DETAILS } from "@/lib/plan-details";
 import type { PaidPlanId, Plan } from "@/lib/plans";
@@ -25,6 +26,15 @@ export async function PricingSection({ full = false }: { full?: boolean }) {
         </div>
       )}
 
+      {/* Free comes first, so nobody leaves thinking they must pay before they can try it. */}
+      {free && (
+        <div className="pc-free">
+          <span className="pc-free-icon" aria-hidden="true"><Gift size={20} /></span>
+          <p><strong>Start free.</strong> Try every feature with {free.minutes} free live minutes every month. No card needed.</p>
+          <Link href={SIGNUP_HREF} className="pc-free-link">Sign up free <ArrowRight size={15} aria-hidden="true" /></Link>
+        </div>
+      )}
+
       <div className="pc-grid">
         {paidPlans.map(plan => (
           <PlanCard
@@ -38,13 +48,6 @@ export async function PricingSection({ full = false }: { full?: boolean }) {
           />
         ))}
       </div>
-
-      {free && (
-        <div className="pc-free">
-          <p><strong>Not ready to pay?</strong> Try every feature with {free.minutes} free live minutes each month. No card needed.</p>
-          <Link href="/interview?view=live&signup=1" className="pc-free-link">Start free <ArrowRight size={15} aria-hidden="true" /></Link>
-        </div>
-      )}
 
       <PrizeOfferCard />
 

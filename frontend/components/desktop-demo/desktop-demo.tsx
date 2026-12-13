@@ -3,6 +3,7 @@ import { useCallback, useRef, useState, type CSSProperties, type PointerEvent as
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, AudioLines, RotateCcw } from "lucide-react";
+import { DesktopBubble } from "@/components/desktop/desktop-bubble";
 import { DesktopHeader } from "@/components/desktop/desktop-header";
 import { DesktopHome } from "@/components/desktop/desktop-home";
 import { DesktopLiveOverlay, OVERLAY_WIDTH, type OverlayPreview } from "@/components/desktop/desktop-live";
@@ -120,11 +121,14 @@ export function DesktopDemo() {
           <DemoCall playing={visibleShare >= VISIBLE} syncTo={view === "live" ? demo.clipSeconds : null} speaker={demo.speaker} />
           {/* Everything InterviewWin shows; left of the line (the interviewer's view) it is clipped away. */}
           <div className="dw-yours">
-            {view === "home" && <div className="dw-window dw-window-card iwd" data-mode="card">
+            {view === "home" && collapsed && <div className="dw-window dw-window-card iwd" data-mode="card">
+              <DesktopBubble onOpen={() => setCollapsed(false)} />
+            </div>}
+            {view === "home" && !collapsed && <div className="dw-window dw-window-card iwd" data-mode="card">
               <main className="iwd-card dw-card">
-                <DesktopHeader minutes={minutesLabel(DEMO_USER.minute_limit, DEMO_USER.minutes_used)} collapsed={collapsed} onCollapse={() => setCollapsed(value => !value)}
+                <DesktopHeader minutes={minutesLabel(DEMO_USER.minute_limit, DEMO_USER.minutes_used)} onMinimize={() => setCollapsed(true)}
                   onClose={() => setView("hidden")} onDashboard={() => router.push("/interview")} onBuyMinutes={buyMinutes} onSignOut={null} />
-                {!collapsed && <DesktopHome user={DEMO_USER} sessions={[]} notice={notice} onDismissNotice={() => setNotice("")} onCreate={start} onBuyMinutes={buyMinutes} onRefresh={noop} />}
+                <DesktopHome user={DEMO_USER} sessions={[]} notice={notice} onDismissNotice={() => setNotice("")} onCreate={start} onBuyMinutes={buyMinutes} onRefresh={noop} />
               </main>
             </div>}
             {view === "live" && <div key={run} className="dw-window dw-window-live iwd" data-mode="overlay" style={overlayPosition}>

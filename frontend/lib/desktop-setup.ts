@@ -4,7 +4,7 @@ import { SPEECH_LANGUAGE_OPTIONS, type SpeechLanguage } from "./streaming-speech
 
 /** Everything chosen in the desktop setup steps before a session goes live. */
 export type DesktopSetup = {
-  /** "ai_round": an interview round where the company lets the candidate use an AI assistant. */
+  /** "mcq": a screenshot-only test session: no audio, no timer, one minute per screenshot. */
   sessionType: SessionType;
   company: string;
   role: string;
@@ -31,14 +31,23 @@ export type DesktopSetup = {
   codingLanguage: CodingLanguage;
   /** The company's values or principles, tied into behavioral answers. */
   companyValues: string;
+  /** Meeting only: the user's own words on what the meeting is about, their offer and the outcome they want. */
+  meetingGoal: string;
   /** Languages speech recognition listens for (English, or English mixed with one Indian language). */
   speechLanguage: SpeechLanguage;
   /** Keep this session's answers in Past Sessions. Off: nothing is saved, and the title stays generic. */
   saveSessions: boolean;
 };
 
-export type SessionType = "interview" | "meeting" | "ai_round";
-export const SESSION_TYPES: readonly SessionType[] = ["interview", "meeting", "ai_round"];
+export type SessionType = "interview" | "meeting" | "mcq";
+export const SESSION_TYPES: readonly SessionType[] = ["interview", "meeting", "mcq"];
+/** What one screenshot of an MCQ session uses. */
+export const MCQ_SECONDS_PER_SCREENSHOT = 60;
+
+/** An MCQ session reads the screen only: no microphone, system audio, speech or timer. */
+export function isScreenOnly(setup: Pick<DesktopSetup, "sessionType">): boolean {
+  return setup.sessionType === "mcq";
+}
 
 export type AnswerDelivery = "natural" | "talking_points" | "structured";
 export type AnswerLength = "concise" | "balanced" | "detailed";
@@ -59,6 +68,7 @@ export type SessionExtras = { stories?: number; repo?: boolean };
 
 export const SETUP_STORAGE_KEY = "iw.desktop.setup.v1";
 export const CUSTOM_INSTRUCTIONS_LIMIT = 2000;
+export const MEETING_GOAL_LIMIT = 1000;
 const TEXT_LIMIT = 120;
 const MAX_DOCS = 10;
 /** Answer languages. Speech recognition itself is tuned for English. */
@@ -68,9 +78,11 @@ export const DEFAULT_SETUP: DesktopSetup = {
   sessionType: "interview", company: "", role: "", language: "English", model: "fast",
   resumeId: null, docIds: [], humanize: true, glance: false, autoAnswer: true, shortcuts: true, customInstructions: "", microphoneId: "",
   delivery: "talking_points", length: "balanced", codingHelp: "full", codingLanguage: "auto",
-  companyValues: "", speechLanguage: "en", saveSessions: true,
+  companyValues: "", meetingGoal: "", speechLanguage: "en", saveSessions: true,
 };
 
+/** Free text that keeps its line breaks (other control characters become spaces). */
+const paragraph = (value: unknown, limit: number) => typeof value === "string" ? value.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, " ").trim().slice(0, limit) : "";
 const text = (value: unknown, limit = TEXT_LIMIT) => typeof value === "string" ? value.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, limit) : "";
 const id = (value: unknown) => typeof value === "string" && /^[\w-]{1,64}$/.test(value) ? value : null;
 const flag = (value: unknown, fallback: boolean) => typeof value === "boolean" ? value : fallback;
@@ -106,6 +118,7 @@ export function readSetup(stored: string | null, preferences: Preferences = {}):
     codingHelp: oneOf(saved.codingHelp ?? preferences.coding_help, CODING_HELP_OPTIONS, DEFAULT_SETUP.codingHelp),
     codingLanguage: oneOf(saved.codingLanguage ?? preferences.coding_language, CODING_LANGUAGES, DEFAULT_SETUP.codingLanguage),
     companyValues: cleanValues(saved.companyValues ?? preferences.company_values),
+    meetingGoal: paragraph(saved.meetingGoal, MEETING_GOAL_LIMIT),
     speechLanguage: oneOf(saved.speechLanguage, SPEECH_LANGUAGE_OPTIONS, DEFAULT_SETUP.speechLanguage),
     saveSessions: flag(saved.saveSessions, DEFAULT_SETUP.saveSessions),
   };
@@ -121,6 +134,8 @@ export function withAvailableSources(setup: DesktopSetup, sources: Source[]): De
 
 /** Sources the answers may cite. An empty list means answers use no uploaded knowledge. */
 export function knowledgeSourcesOf(setup: DesktopSetup): string[] {
+  // An MCQ test is answered from the screen alone: no resume or documents.
+  if (isScreenOnly(setup)) return [];
   return [...new Set([...(setup.resumeId ? [setup.resumeId] : []), ...setup.docIds])];
 }
 
@@ -140,14 +155,16 @@ export function setupPreferences(setup: DesktopSetup, base: Preferences = {}, ex
     answer_style: setup.length,
     coding_help: setup.codingHelp,
     coding_language: setup.codingLanguage === "auto" ? undefined : setup.codingLanguage,
-    // Values shape interview answers only; a meeting has none to tie a story to.
-    company_values: setup.sessionType !== "meeting" && cleanValues(setup.companyValues) ? cleanValues(setup.companyValues) : undefined,
+    // Values shape interview answers only; a meeting or a test has none to tie a story to.
+    company_values: setup.sessionType === "interview" && cleanValues(setup.companyValues) ? cleanValues(setup.companyValues) : undefined,
+    // The meeting's purpose steers every suggestion toward the user's goal.
+    meeting_goal: setup.sessionType === "meeting" && paragraph(setup.meetingGoal, MEETING_GOAL_LIMIT) ? paragraph(setup.meetingGoal, MEETING_GOAL_LIMIT) : undefined,
     // Without any uploaded knowledge, stories or repository, personal claims cannot be grounded: keep answers technical.
     ...(knowledgeSourcesOf(setup).length === 0 && !groundedExtras ? { personalization: "technical" as const } : {}),
   };
 }
 
-export const SESSION_TYPE_LABELS: Record<SessionType, string> = { interview: "Interview", meeting: "Meeting", ai_round: "AI-allowed round" };
+export const SESSION_TYPE_LABELS: Record<SessionType, string> = { interview: "Interview", meeting: "Meeting", mcq: "MCQ test" };
 
 /** The saved session's title. A session the user chose not to keep names no company or role. */
 export function sessionTitle(setup: DesktopSetup): string {

@@ -19,8 +19,11 @@ import {
   getServerSupabase,
   setSessionCookie
 } from "@/lib/server-supabase";
-import { chargeSession, type BillableSession } from "@/lib/session-usage";
+import { addUsageSeconds, chargeSession, type BillableSession } from "@/lib/session-usage";
 import { analyzeScreen, MAX_SCREEN_IMAGE_BASE64, validScreenImages } from "@/lib/server-analyze";
+import { MAX_SCREEN_PARTS } from "@/lib/screen-parts";
+import { MCQ_SECONDS_PER_SCREENSHOT } from "@/lib/desktop-setup";
+import { queueWelcomeEmail } from "@/lib/email-sender";
 
 export const maxDuration = 30;
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -146,6 +149,8 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
         created_at: new Date().toISOString(),
       }).select().single();
       userRow = created;
+      // A brand-new account: the welcome email goes out after this response.
+      if (created) queueWelcomeEmail(serverSupabase, { id: created.id, email: created.email, name: created.name });
     }
     if (!userRow) return json({ detail: "Could not create user record." }, 500);
     const userObj = await formatUserResponse(serverSupabase, userRow);
@@ -529,10 +534,12 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
     return answer?.answer ? json({ ok: true, detail: "The AI provider responded successfully." }) : json({ detail: "The AI provider did not respond. Check its key, model access, and quota." }, 503);
   }
   if (!LIVE_ROUTES.includes(path) || request.method !== "POST") return json({ detail: "Method not allowed." }, 405);
+  let analyzeAuth: Awaited<ReturnType<typeof getAuthenticatedUser>> = null;
   if (path === "live/analyze") {
     // Screen analysis calls the paid vision model: always a signed-in account with minutes left, limited per account.
     const auth = serverSupabase ? await getAuthenticatedUser(request) : null;
     if (!auth) return json({ detail: "Sign in is required." }, 401);
+    analyzeAuth = auth;
     if (auth.user.minute_limit !== null && auth.user.minute_limit - auth.user.minutes_used <= 0) return json({ detail: "You have no live minutes left. Add minutes to use Analyze." }, 402);
     if (limited(request, "analyze", auth.authId)) return json({ detail: "Too many screen analyses. Wait a minute and try again." }, 429);
   }
@@ -573,11 +580,17 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
 
   if (path === "live/analyze") {
     const images = validScreenImages(body);
-    if (!images) return json({ detail: "Send one JPEG or PNG screenshot of at most about 3 MB, or up to 4 parts of one long question." }, 400);
+    if (!images) return json({ detail: `Send one JPEG or PNG screenshot of at most about 3 MB, or up to ${MAX_SCREEN_PARTS} parts of one long question.` }, 400);
     if (body.preferences !== undefined && (!body.preferences || typeof body.preferences !== "object" || Array.isArray(body.preferences))) return json({ detail: "Preferences must be an object." }, 400);
     const context = body.interview_context === undefined ? null : sanitizeInterviewContext(body.interview_context);
     if (body.interview_context !== undefined && !context) return json({ detail: "Interview context has an unsupported format." }, 400);
     const preferences = (body.preferences || {}) as Record<string, unknown>;
+    // MCQ sessions have no timer: each screenshot uses one minute, charged here on the server once it is answered.
+    const mcqCharge = preferences.session_type === "mcq" && analyzeAuth ? images.length : 0;
+    if (mcqCharge && analyzeAuth && analyzeAuth.user.minute_limit !== null) {
+      const left = analyzeAuth.user.minute_limit - analyzeAuth.user.minutes_used;
+      if (left < mcqCharge) return json({ detail: `This needs ${mcqCharge} minute${mcqCharge === 1 ? "" : "s"} (one per screenshot) and you have ${Math.max(0, Math.floor(left))} left. Add minutes to keep going.` }, 402);
+    }
     const started = Date.now();
     const cancellation = new AbortController(); const encoder = new TextEncoder();
     const stream = new ReadableStream<Uint8Array>({
@@ -586,7 +599,18 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
         try {
           const reply = await analyzeScreen(images, preferences, context, preview => send({ type: "preview", question: preview.question, answer: preview.answer }), AbortSignal.any([request.signal, cancellation.signal]));
           if (!reply) send({ type: "error", detail: "Screen analysis is unavailable right now. Try again in a moment." });
-          else send({ type: "complete", requests_answer: Boolean(reply.answer), speaker_role: "unknown", question: reply.question, answer: reply.answer, evidence: [], keywords: [], latency_ms: Date.now() - started });
+          else {
+            // Charge only for an answer; a screen with no question costs nothing.
+            let user: Record<string, unknown> | undefined;
+            if (mcqCharge && reply.answer && serverSupabase && analyzeAuth) {
+              await addUsageSeconds(serverSupabase, analyzeAuth.user.id, mcqCharge * MCQ_SECONDS_PER_SCREENSHOT);
+              const minutesUsed = Math.round((analyzeAuth.user.minutes_used + mcqCharge) * 100) / 100;
+              const limit = analyzeAuth.user.minute_limit;
+              user = { ...analyzeAuth.user, minutes_used: minutesUsed, ...(limit !== null ? { credit_minutes_remaining: Math.max(0, Math.round((limit - minutesUsed) * 100) / 100) } : {}) };
+            }
+            send({ type: "complete", requests_answer: Boolean(reply.answer), speaker_role: "unknown", question: reply.question, answer: reply.answer, evidence: [], keywords: [], latency_ms: Date.now() - started,
+              ...(user ? { user, charged_minutes: mcqCharge } : {}) });
+          }
         } catch { send({ type: "error", detail: "The screen analysis was interrupted. Try again." }); }
         finally { if (!cancellation.signal.aborted) controller.close(); }
       },

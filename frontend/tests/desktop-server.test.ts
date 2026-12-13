@@ -40,7 +40,7 @@ describe("desktop session settings in the answer prompt", () => {
     expect(input().preferences).toMatchObject({ language: "Hindi", session_type: "meeting", custom_instructions: "Use bullet points" });
     expect(input().preferences).not.toHaveProperty("answer_model");
     expect(system()).toContain("language named by preferences.language");
-    expect(system()).toContain("live work meeting");
+    expect(system()).toContain("MEETING MODE");
     expect(system()).toContain("Humanize");
     expect(system()).toContain("custom_instructions are the user's own style");
   });
@@ -92,10 +92,11 @@ describe("screenshot validation", () => {
     expect(validScreenImage(42, "image/jpeg")).toBeNull();
   });
 
-  it("accepts one to four parts of a long question, all valid and within the total size", () => {
+  it("accepts one to eight parts of a long question, all valid and within the total size", () => {
     expect(validScreenImages({ image: JPEG, mime: "image/jpeg" })).toEqual([{ data: JPEG, mime: "image/jpeg" }]);
     expect(validScreenImages({ images: [{ image: JPEG, mime: "image/jpeg" }, { image: PNG, mime: "image/png" }] })).toHaveLength(2);
-    expect(validScreenImages({ images: Array(5).fill({ image: JPEG, mime: "image/jpeg" }) })).toBeNull();
+    expect(validScreenImages({ images: Array(8).fill({ image: JPEG, mime: "image/jpeg" }) })).toHaveLength(8);
+    expect(validScreenImages({ images: Array(9).fill({ image: JPEG, mime: "image/jpeg" }) })).toBeNull();
     expect(validScreenImages({ images: [] })).toBeNull();
     expect(validScreenImages({ images: [{ image: JPEG, mime: "image/jpeg" }, { image: PNG, mime: "image/jpeg" }] })).toBeNull();
     expect(validScreenImages({ images: [{ image: JPEG, mime: "image/jpeg" }, "x"] })).toBeNull();
@@ -141,8 +142,8 @@ describe("live/analyze route", () => {
     expect(system()).toContain("SEVERAL SCREENSHOTS");
   });
 
-  it("rejects more than four parts before contacting the AI provider", async () => {
-    const response = await POST(request("live/analyze", { images: Array(5).fill({ image: JPEG, mime: "image/jpeg" }) }, { "x-real-ip": "parts-2" }), params("live/analyze"));
+  it("rejects more than eight parts before contacting the AI provider", async () => {
+    const response = await POST(request("live/analyze", { images: Array(9).fill({ image: JPEG, mime: "image/jpeg" }) }, { "x-real-ip": "parts-2" }), params("live/analyze"));
     expect(response.status).toBe(400);
     expect(fetchMock).not.toHaveBeenCalled();
   });

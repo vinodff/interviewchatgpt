@@ -6,10 +6,10 @@ const shot = (fill: string, length = 400): ScreenShot => ({ image: fill.repeat(l
 describe("adding the parts of a long question", () => {
   it("adds parts in order, up to the most one question may have", () => {
     let parts = addScreenPart([], shot("A"), 1000).parts;
-    for (const fill of ["B", "C", "D", "E"]) parts = addScreenPart(parts, shot(fill), 2000).parts;
-    expect(parts.map(part => part.image[0])).toEqual(["A", "B", "C", "D"]);
-    expect(parts).toHaveLength(MAX_SCREEN_PARTS);
-    expect(addScreenPart(parts, shot("F"), 3000).added).toBe(false);
+    for (const fill of ["B", "C", "D", "E", "F", "G", "H", "I"]) parts = addScreenPart(parts, shot(fill), 2000).parts;
+    expect(MAX_SCREEN_PARTS).toBe(8);
+    expect(parts.map(part => part.image[0])).toEqual(["A", "B", "C", "D", "E", "F", "G", "H"]);
+    expect(addScreenPart(parts, shot("J"), 3000).added).toBe(false);
   });
 
   it("does not add the same screen twice in a row (the user did not scroll)", () => {

@@ -19,7 +19,7 @@ const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { APP_URL, DESKTOP_URL, SUPABASE_URL, SUPABASE_ANON_KEY } = require("./config");
 const { createUrlPolicy, hostOf, safeExternalUrl } = require("./url-policy");
-const { fitBounds, sanitizeLayout } = require("./window-layout");
+const { fitBounds, movedBounds, sanitizeLayout, sanitizeMove } = require("./window-layout");
 const { captureScreen } = require("./screen-capture");
 const { startExternalGoogleLogin } = require("./auth");
 const { APP_SHORTCUTS, isWindowShortcut, registerShortcuts, sanitizeLiveOptions } = require("./shortcuts");
@@ -362,6 +362,18 @@ function registerIpc() {
     return true;
   });
   ipcMain.handle("win:minimize", (event) => { if (fromAppOrErrorPage(event) && win) win.minimize(); });
+  // Dragging the minimized bubble: the page sends how far the pointer moved, since a click on it must open
+  // the app again (an OS drag region would swallow that click).
+  ipcMain.handle("win:move-by", (event, dx, dy) => {
+    if (!fromAppOrErrorPage(event) || !win) return false;
+    const step = sanitizeMove(dx, dy);
+    if (!step) return false;
+    const current = win.getBounds();
+    const centre = { x: current.x + step.dx + Math.round(current.width / 2), y: current.y + step.dy + Math.round(current.height / 2) };
+    win.setBounds(movedBounds(current, step, screen.getDisplayNearestPoint(centre).workArea));
+    rememberPosition();
+    return true;
+  });
   ipcMain.handle("win:close", (event) => { if (fromAppOrErrorPage(event) && win) win.close(); });
   ipcMain.handle("app:retry", (event) => { if (fromAppOrErrorPage(event)) loadApp(); });
   ipcMain.handle("shell:open", (event, url) => { if (fromAppOrErrorPage(event)) openExternal(String(url)); });

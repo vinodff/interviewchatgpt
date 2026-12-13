@@ -16,11 +16,16 @@ import { questionMentionsTopic } from "./question-options";
 import { AnsweredQuestions, hasExplicitRequest } from "./repeat-gate";
 import type { CaptureFactory } from "./desktop-audio";
 
-export type LocalEvent = { type: "local"; phase?: "capturing" | "connecting" | "reconnecting" | "ended"; detail?: string; error?: string; dropped?: number; level?: MicrophoneLevel;
+export type LocalEvent = { type: "local"; phase?: "capturing" | "connecting" | "listening" | "reconnecting" | "ended"; detail?: string; error?: string; dropped?: number; level?: MicrophoneLevel;
   /** Auto-answer is off and this question was heard: it waits for an explicit Answer. */
   pendingQuestion?: string };
 export type LiveStartOptions = {
   enhancedMicrophone?: boolean; streamingMicrophone?: boolean;
+  /**
+   * Screenshots only (MCQ tests): no microphone, system audio, speech or timer. The session is a local
+   * record with no server session to bill by time; the server charges each answered screenshot instead.
+   */
+  screenOnly?: boolean;
   /** Answer detected questions automatically (default), or only when asked. */
   autoAnswer?: boolean;
   /** Keep listening while the page is hidden. The desktop window may be minimized mid-interview. */
@@ -257,8 +262,10 @@ export class LiveController {
         }
       });
       if (superseded()) return;
-      const result = completed as { question?: unknown; answer?: unknown } | null;
+      const result = completed as { question?: unknown; answer?: unknown; user?: unknown } | null;
       if (!result) throw new Error("Screen analysis ended early. Try again.");
+      // MCQ screenshots are charged by the server, which sends the account's new minutes.
+      if (result.user && typeof result.user === "object") this.onUsage?.(result.user as User);
       const question = typeof result.question === "string" ? result.question.trim() : "";
       const answer = typeof result.answer === "string" ? result.answer.trim() : "";
       if (!answer) {
@@ -360,6 +367,10 @@ export class LiveController {
     const candidateMarkers = /\b(i|i'm|i've|i'd|i'll|my|myself|we|we've|we'd|our|ours)\b/i;
     const candidateStarters = /^(yes|yeah|sure|so basically|basically|definitely|absolutely|in my experience|what i did|i worked on|i built|i designed|let me explain|as you know|in this case)\b/i;
 
+    // In a meeting the other side's statements need replies too ("We're worried about the cost"), and
+    // speech from both sides is mixed: only reading the suggestion aloud is dropped here; the model decides the rest.
+    const meeting = this.currentPreferences?.session_type === "meeting";
+
     // Interviewer question markers directed at candidate
     const strongQuestionStarters = /^(what|why|how|who|where|when|can you|could you|would you|tell me|explain|describe|walk me through|have you|is there|are there|what's the difference|which)\b/i;
     const hasQuestionMark = text.includes("?");
@@ -371,7 +382,7 @@ export class LiveController {
       for (let i = 0; i <= words.length - 5; i++) {
         if (` ${answer} `.includes(` ${words.slice(i, i + 5).join(" ")} `)) return "candidate";
       }
-      if (candidateStarters.test(cleaned)) return "candidate";
+      if (!meeting && candidateStarters.test(cleaned)) return "candidate";
       // Paraphrasing the answer on screen: most content words come from it. Only for five or more,
       // so a short prompt such as "polymorphism with an example" still reaches the model.
       const stem = (word: string) => word.replace(/s$/, "");
@@ -384,7 +395,7 @@ export class LiveController {
       return "question";
     }
 
-    if (candidateMarkers.test(cleaned) && !strongQuestionStarters.test(cleaned)) {
+    if (!meeting && candidateMarkers.test(cleaned) && !strongQuestionStarters.test(cleaned)) {
       return "candidate";
     }
 
@@ -429,6 +440,14 @@ export class LiveController {
     // Mixed-language sessions expect non-English words, so they get no "another language" warning.
     this.nonEnglishWarned = this.speechLanguages.length > 1;
     try {
+      if (options.screenOnly) {
+        this.browserMode = true;
+        this.session = createStoredSession({ title, audio_mode: mode, retention });
+        this.onSession(this.session);
+        // Ready at once: the overlay shows Analyze and Add screen, nothing listens.
+        this.notify({ type: "local", phase: "listening", detail: "", error: "" });
+        return;
+      }
       if (isBrowserWorkspace()) {
         if (mode !== "microphone") throw new Error("This workspace supports microphone speech only. Shared-tab transcription requires the full backend.");
         this.browserMode = true;

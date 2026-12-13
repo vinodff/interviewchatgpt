@@ -6,7 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { fetchSupabaseMe } from "@/lib/supabase-identity";
 import { desktopBridge, type DesktopCapabilities, type ShortcutStatus } from "@/lib/desktop-bridge";
 import { sessionEndNotice } from "@/lib/desktop-answers";
-import { DEFAULT_SETUP, SETUP_STORAGE_KEY, knowledgeSourcesOf, readSetup, setupPreferences, withAvailableSources, type DesktopSetup } from "@/lib/desktop-setup";
+import { DEFAULT_SETUP, SETUP_STORAGE_KEY, isScreenOnly, knowledgeSourcesOf, readSetup, setupPreferences, withAvailableSources, type DesktopSetup } from "@/lib/desktop-setup";
 import { forgetKnowledge, prefetchKnowledge } from "@/lib/knowledge-cache";
 import { STORIES_STORAGE_KEY, readStories, type Story } from "@/lib/story-bank";
 import { buildRepoIndex, parseRepoSnapshot, type RepoIndex } from "@/lib/repo-index";
@@ -14,19 +14,18 @@ import { candidateLines, debriefItemsFromEntries, type DebriefSource } from "@/l
 import { cleanValues } from "@/lib/company-values";
 import type { Session, Source, User } from "@/lib/types";
 import { DesktopHeader } from "./desktop-header";
+import { DesktopBubble } from "./desktop-bubble";
 import { DesktopSignIn } from "./desktop-sign-in";
 import { DesktopHome } from "./desktop-home";
-import { DesktopSetupContext } from "./desktop-setup-context";
+import { DesktopSetupStart } from "./desktop-setup-start";
 import { DesktopSetupStories } from "./desktop-setup-stories";
 import { DesktopRepoMap } from "./desktop-repo-map";
-import { DesktopSetupOptions } from "./desktop-setup-options";
-import { DesktopSetupAudio } from "./desktop-setup-audio";
 import { DesktopDebrief } from "./desktop-debrief";
 import { DesktopLiveOverlay, OVERLAY_WIDTH } from "./desktop-live";
 import { minutesLabel, minutesLeft } from "./desktop-ui";
 import { useDesktopLive } from "./use-desktop-live";
 
-type Step = "home" | "context" | "stories" | "repo" | "options" | "audio" | "live" | "debrief";
+type Step = "home" | "setup" | "stories" | "repo" | "live" | "debrief";
 type AuthState = "checking" | "signed-out" | "ready";
 const CARD_WIDTH = 460;
 const FALLBACK_CAPABILITIES: DesktopCapabilities = { systemAudio: "none", platform: "web", version: "" };
@@ -57,7 +56,8 @@ export function DesktopApp() {
   const [capabilities, setCapabilities] = useState<DesktopCapabilities>(FALLBACK_CAPABILITIES);
   const [step, setStep] = useState<Step>("home");
   const [storedSetup, setSetup] = useState<DesktopSetup>(DEFAULT_SETUP);
-  const [collapsed, setCollapsed] = useState(false);
+  // Minimized: the window shrinks to the round logo; the card stays mounted, so nothing typed is lost.
+  const [minimized, setMinimized] = useState(false);
   const [notice, setNotice] = useState("");
   const [overlayWidth, setOverlayWidth] = useState<number>(OVERLAY_WIDTH.initial);
   const [shortcutStatus, setShortcutStatus] = useState<ShortcutStatus | null>(null);
@@ -155,7 +155,7 @@ export function DesktopApp() {
   // Load the chosen resume and documents during setup, so the session's first question never waits for them.
   const chosenSources = knowledgeSourcesOf(setup).join(",");
   useEffect(() => {
-    if (auth === "ready" && (step === "options" || step === "audio") && chosenSources) prefetchKnowledge(chosenSources.split(","));
+    if (auth === "ready" && step === "setup" && chosenSources) prefetchKnowledge(chosenSources.split(","));
   }, [auth, step, chosenSources]);
 
   const live = useDesktopLive({
@@ -164,15 +164,16 @@ export function DesktopApp() {
     onEnded: (reason, stats, snapshot) => {
       liveRun.current += 1;
       const items = debriefItemsFromEntries(snapshot.entries);
-      setLastDebrief(items.length ? {
-        request: { title: snapshot.session?.title || "Your session", company: setup.company, role: setup.role, session_type: setup.sessionType, items, candidate_lines: candidateLines(snapshot.transcripts) },
+      // A debrief coaches spoken answers; an MCQ test has none.
+      setLastDebrief(items.length && setup.sessionType !== "mcq" ? {
+        request: { title: snapshot.session?.title || "Your session", company: setup.company, role: setup.role, session_type: setup.sessionType === "meeting" ? "meeting" : "interview", items, candidate_lines: candidateLines(snapshot.transcripts) },
         sessionId: snapshot.session && !snapshot.session.id.startsWith("local_") ? snapshot.session.id : null,
         saved: snapshot.session?.retention !== false,
       } : null);
       void bridge.setLive(false);
       setShortcutStatus(null);
-      setStep("home"); setCollapsed(false);
-      setNotice(sessionEndNotice(reason, stats));
+      setStep("home"); setMinimized(false);
+      setNotice(sessionEndNotice(reason, stats, isScreenOnly(setup)));
       void identify().then(value => { if (value) setUser(value); }).catch(() => undefined);
       void loadData();
     },
@@ -235,26 +236,26 @@ export function DesktopApp() {
   }
 
   const left = user ? minutesLeft(user.minute_limit, user.minutes_used) : null;
-  return <div className="iwd" data-mode="card"><div ref={frame} className="iwd-frame" style={{ width: CARD_WIDTH }}>
-    <main className="iwd-card">
-      <DesktopHeader minutes={user ? minutesLabel(user.minute_limit, user.minutes_used) : null} collapsed={collapsed} onCollapse={() => setCollapsed(value => !value)}
+  return <div className="iwd" data-mode="card"><div ref={frame} className={`iwd-frame ${minimized ? "is-bubble" : ""}`} style={minimized ? undefined : { width: CARD_WIDTH }}>
+    {minimized && <DesktopBubble onOpen={() => setMinimized(false)} onMove={bridge.canMove ? bridge.moveBy : undefined} />}
+    <main className="iwd-card" style={minimized ? { display: "none" } : undefined}>
+      <DesktopHeader minutes={user ? minutesLabel(user.minute_limit, user.minutes_used) : null} onMinimize={() => setMinimized(true)}
         onClose={() => bridge.close()} onDashboard={() => openSite("/interview")} onBuyMinutes={() => openSite("/interview?view=billing")} onSignOut={user ? () => { void signOut(); } : null} />
-      {!collapsed && <>
+      <>
         {auth === "checking" && <div className="iwd-body iwd-center"><Loader2 size={22} className="iwd-spin" aria-hidden="true" /><p className="iwd-muted">Getting things ready…</p></div>}
         {auth === "signed-out" && <DesktopSignIn onGoogle={signInWithGoogle} waitingForBrowser={waitingForBrowser} error={authError} onCreateAccount={() => openSite("/interview?signup=1")} />}
         {auth === "ready" && user && <>
-          {step === "home" && <DesktopHome user={user} sessions={sessions} notice={notice} onDismissNotice={() => setNotice("")} onCreate={() => setStep("context")} onBuyMinutes={() => openSite("/interview?view=billing")} onRefresh={() => { void loadData(); }}
+          {step === "home" && <DesktopHome user={user} sessions={sessions} notice={notice} onDismissNotice={() => setNotice("")} onCreate={() => setStep("setup")} onBuyMinutes={() => openSite("/interview?view=billing")} onRefresh={() => { void loadData(); }}
             onDebrief={openDebrief} lastDebrief={lastDebrief} />}
           {step === "debrief" && debriefSource && <DesktopDebrief source={debriefSource} onBack={() => setStep("home")} onDeleted={sessionDeleted} />}
-          {step === "context" && <DesktopSetupContext setup={setup} sources={sources} onChange={setSetup} onSourceAdded={source => setSources(current => [source, ...current.filter(item => item.id !== source.id)])} onBack={() => setStep("home")} onNext={() => setStep("options")}
+          {step === "setup" && <DesktopSetupStart setup={setup} sources={sources} capabilities={capabilities} minutesLeft={left} isFreePlan={user.plan === "free"} onChange={setSetup}
+            onSourceAdded={source => setSources(current => [source, ...current.filter(item => item.id !== source.id)])} onBack={() => setStep("home")} onActivate={activate}
             storyCount={stories.length} onEditStories={() => setStep("stories")}
             repo={{ repo, opening: repoOpening, error: repoError, onOpen: () => { void openRepo(); }, onView: () => setStep("repo"), onRemove: () => setRepo(null), onDismissError: () => setRepoError("") }} />}
-          {step === "stories" && <DesktopSetupStories stories={stories} onChange={changeStories} onDone={() => setStep("context")} />}
-          {step === "repo" && repo && <DesktopRepoMap repo={repo} onBack={() => setStep("context")} />}
-          {step === "options" && <DesktopSetupOptions setup={setup} onChange={setSetup} onBack={() => setStep("context")} onNext={() => setStep("audio")} />}
-          {step === "audio" && <DesktopSetupAudio setup={setup} capabilities={capabilities} minutesLeft={left} isFreePlan={user.plan === "free"} onChange={setSetup} onBack={() => setStep("options")} onActivate={activate} />}
+          {step === "stories" && <DesktopSetupStories stories={stories} onChange={changeStories} onDone={() => setStep("setup")} />}
+          {step === "repo" && repo && <DesktopRepoMap repo={repo} onBack={() => setStep("setup")} />}
         </>}
-      </>}
+      </>
     </main>
   </div></div>;
 }

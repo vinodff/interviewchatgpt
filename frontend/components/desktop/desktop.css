@@ -40,6 +40,29 @@
 /* The window is only as tall as the frame: reserve (transparent) room so an open menu is never clipped. */
 .iwd-frame:has(.iwd-menu) { min-height: 230px; }
 .iwd-hidden { display: none; }
+
+/* ---------- Minimized: only the round logo ---------- */
+.iwd-frame.is-bubble { padding: 8px; }
+.iwd-bubble-wrap { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; }
+/* An older desktop app cannot move the window for the page: its thin ring is an OS drag area. */
+.iwd-bubble-wrap.is-os-drag { -webkit-app-region: drag; }
+.iwd-bubble {
+  -webkit-app-region: no-drag; position: relative; width: 52px; height: 52px; border-radius: 50%; border: 2px solid rgb(255 255 255 / .22);
+  display: grid; place-items: center; padding: 0; color: #fff; background: radial-gradient(circle at 32% 28%, #1f8a78, #15675b 58%, #0f4c43);
+  box-shadow: 0 8px 20px -6px rgb(15 42 34 / .55), 0 2px 5px rgb(15 42 34 / .25), inset 0 -2px 0 rgb(0 0 0 / .18);
+  cursor: pointer; touch-action: none; animation: iwd-pop .22s var(--iwd-ease) both; transition: transform .15s var(--iwd-ease), box-shadow .15s var(--iwd-ease);
+}
+.iwd-bubble:hover { transform: scale(1.06); box-shadow: 0 10px 24px -6px rgb(15 42 34 / .6), 0 2px 6px rgb(15 42 34 / .25), inset 0 -2px 0 rgb(0 0 0 / .18); }
+.iwd-bubble:active { transform: scale(.97); }
+.iwd-bubble-live { position: absolute; right: 1px; bottom: 1px; width: 12px; height: 12px; border-radius: 50%; background: var(--iwd-mint); border: 2px solid #0f4c43; }
+.iwd-bubble-live::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--iwd-mint); opacity: 0; animation: iwd-ping 1.8s ease-out infinite; }
+.iwd-bubble-badge {
+  position: absolute; top: -5px; right: -5px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; display: grid; place-items: center;
+  background: var(--iwd-warn); color: #2b1a00; font: 700 11px/1 var(--iwd-ui); border: 2px solid #fff; font-style: normal;
+}
+@keyframes iwd-pop { from { opacity: 0; transform: scale(.6); } }
+@keyframes iwd-ping { 0% { opacity: .7; transform: scale(.6); } 100% { opacity: 0; transform: scale(1.5); } }
+@media (prefers-reduced-motion: reduce) { .iwd-bubble, .iwd-bubble-live::after { animation: none; } .iwd-bubble { transition: none; } }
 .iwd-spin { animation: iwd-spin .9s linear infinite; }
 @keyframes iwd-spin { to { transform: rotate(360deg); } }
 
@@ -174,6 +197,22 @@
 .iwd-tip svg { color: #d0352a; flex: none; }
 .iwd-tip strong { display: block; margin-top: 3px; color: var(--iwd-ink); }
 .iwd-tip:hover { border-style: solid; border-color: var(--iwd-green); }
+/* ---------- The one setup screen ---------- */
+.iwd-start .iwd-segmented button { min-height: 40px; font-size: 13.5px; }
+.iwd-steps { margin: 0; padding: 12px 14px 12px 32px; display: flex; flex-direction: column; gap: 7px; border-radius: 12px; background: var(--iwd-paper-2); border: 1px solid var(--iwd-line); }
+.iwd-steps li { padding-left: 2px; line-height: 1.55; }
+.iwd-steps li::marker { color: var(--iwd-green); font-weight: 700; }
+.iwd-more { border: 1px solid var(--iwd-line); border-radius: 12px; background: var(--iwd-paper); }
+.iwd-more > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; cursor: pointer; color: var(--iwd-muted); font-weight: 600; border-radius: 12px; }
+.iwd-more > summary::-webkit-details-marker { display: none; }
+.iwd-more > summary:hover { color: var(--iwd-ink); background: var(--iwd-paper-2); }
+.iwd-more > summary svg { transition: rotate .2s var(--iwd-ease); }
+.iwd-more[open] > summary svg { rotate: 180deg; }
+.iwd-more[open] > summary { border-bottom: 1px solid var(--iwd-line); border-radius: 12px 12px 0 0; }
+.iwd-more-body { display: flex; flex-direction: column; gap: 12px; padding: 12px; }
+.iwd-more-body > .iwd-panel { margin-top: 10px; }
+.iwd-start-minutes { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--iwd-muted); }
+.iwd-start-minutes svg { flex: none; color: var(--iwd-green); }
 .iwd-consent { display: flex; align-items: flex-start; gap: 9px; font-size: 12px; color: var(--iwd-muted); cursor: pointer; }
 .iwd-consent input { margin-top: 2px; }
 
@@ -191,9 +230,10 @@
 .iwd-overlay { display: flex; flex-direction: column; gap: 6px; color: var(--iwd-night-text); container: iwd-overlay / inline-size; }
 /* The toolbar keeps every control on one line as the window narrows: the wordmark goes first, then the
    level meter, then the button words (the icons and their tooltips stay). */
-@container iwd-overlay (max-width: 800px) { .iwd-toolbar-name { display: none; } .iwd-toolbar-brand { padding-right: 2px; } }
-@container iwd-overlay (max-width: 700px) { .iwd-toolbar .iwd-wave { display: none; } }
-@container iwd-overlay (max-width: 640px) { .iwd-toolbar .iwd-tool { gap: 0; padding: 0 10px; font-size: 0; } }
+@container iwd-overlay (max-width: 850px) { .iwd-toolbar-name { display: none; } .iwd-toolbar-brand { padding-right: 2px; } }
+@container iwd-overlay (max-width: 760px) { .iwd-toolbar .iwd-wave { display: none; } }
+@container iwd-overlay (max-width: 700px) { .iwd-toolbar .iwd-tool { gap: 0; padding: 0 10px; font-size: 0; } }
+@container iwd-overlay (max-width: 560px) { .iwd-toolbar { gap: 2px; padding: 0 6px 0 10px; } .iwd-toolbar .iwd-divider { margin: 0 3px; } .iwd-toolbar .iwd-tool-icon { width: 33px; } .iwd-toolbar .iwd-tool { padding: 0 8px; } }
 /* Its entry animation makes the toolbar a stacking context: lift it so its menu opens above the panels below. */
 .iwd-toolbar {
   position: relative; z-index: 5; display: flex; align-items: center; gap: 4px; height: 52px; padding: 0 8px 0 12px; border-radius: 999px;

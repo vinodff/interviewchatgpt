@@ -1,20 +1,18 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronDown, Clock3 } from "lucide-react";
+import type { MutableRefObject } from "react";
+import { ChevronDown } from "lucide-react";
 import { DesktopAudioCapture, listMicrophones, meterPosition, type DesktopAudioLevels } from "@/lib/desktop-audio";
 import type { DesktopCapabilities } from "@/lib/desktop-bridge";
 import type { DesktopSetup } from "@/lib/desktop-setup";
-import { FieldLabel, Notice, StepFooter } from "./desktop-ui";
+import { FieldLabel, Notice } from "./desktop-ui";
 
 type Props = {
   setup: DesktopSetup;
   capabilities: DesktopCapabilities;
-  minutesLeft: number | null;
-  isFreePlan: boolean;
   onChange: (setup: DesktopSetup) => void;
-  onBack: () => void;
-  /** Called synchronously from the Start click so capture permissions keep the user's gesture. */
-  onActivate: (includeSystemAudio: boolean) => void;
+  /** Set to this panel's stop-test function, so Start can free the devices first. */
+  stopRef?: MutableRefObject<(() => void) | null>;
 };
 
 const LEVEL_POLL_MS = 80;
@@ -33,13 +31,15 @@ function Meter({ label, level, unavailable }: { label: string; level: number | n
   </div>;
 }
 
-export function DesktopSetupAudio({ setup, capabilities, minutesLeft, isFreePlan, onChange, onBack, onActivate }: Props) {
+/**
+ * Microphone choice and a level test, under "More options". The test capture stops before a session
+ * starts (stopRef), so the session's own capture gets the devices.
+ */
+export function AudioCheck({ setup, capabilities, onChange, stopRef }: Props) {
   const [microphones, setMicrophones] = useState<Array<{ id: string; label: string }>>([]);
   const [levels, setLevels] = useState<DesktopAudioLevels>({ microphone: null, system: null });
   const [testing, setTesting] = useState(false);
   const [problems, setProblems] = useState<string[]>([]);
-  // Asked fresh for every session: the user confirms that this conversation allows AI assistance.
-  const [consent, setConsent] = useState(false);
   const test = useRef<DesktopAudioCapture | null>(null);
   const poll = useRef<ReturnType<typeof setInterval> | null>(null);
   const includeSystem = capabilities.systemAudio !== "none";
@@ -52,6 +52,7 @@ export function DesktopSetupAudio({ setup, capabilities, minutesLeft, isFreePlan
     setTesting(false); setLevels({ microphone: null, system: null });
   }, []);
   useEffect(() => { refreshMicrophones(); return stopTest; }, [refreshMicrophones, stopTest]);
+  useEffect(() => { if (stopRef) stopRef.current = stopTest; return () => { if (stopRef) stopRef.current = null; }; }, [stopRef, stopTest]);
 
   function startTest(microphoneId = setup.microphoneId) {
     stopTest();
@@ -71,29 +72,22 @@ export function DesktopSetupAudio({ setup, capabilities, minutesLeft, isFreePlan
     } catch (error) { setProblems([error instanceof Error ? error.message : "Audio could not start."]); }
   }
 
-  const blocked = minutesLeft !== null && minutesLeft < 1;
-  const banner = minutesLeft === null ? "Unlimited minutes on your plan." : `${Math.floor(minutesLeft)} min left${isFreePlan ? " on your free plan" : ""}. The session ends by itself when they run out.`;
-  return <div className="iwd-body">
-    <div className="iwd-banner"><Clock3 size={15} aria-hidden="true" /><span>{banner}</span></div>
-    <section className="iwd-panel" aria-labelledby="iwd-audio-title">
-      <h2 id="iwd-audio-title">Audio setup</h2>
-      <div className="iwd-field">
-        <FieldLabel htmlFor="iwd-mic">Microphone</FieldLabel>
-        <div className="iwd-select"><select id="iwd-mic" value={setup.microphoneId} onChange={event => { onChange({ ...setup, microphoneId: event.target.value }); if (testing) startTest(event.target.value); }}>
-          <option value="">Default microphone</option>
-          {microphones.map(microphone => <option key={microphone.id} value={microphone.id}>{microphone.label}</option>)}
-        </select><ChevronDown size={14} aria-hidden="true" /></div>
-      </div>
-      <Meter label="Mic" level={levels.microphone} />
-      <Meter label="System" level={levels.system} unavailable={!includeSystem ? "Unavailable" : undefined} />
-      <p className="iwd-hint">{SYSTEM_AUDIO_HELP[capabilities.systemAudio]}</p>
-      {problems.map(problem => <Notice key={problem} tone="error">{problem}</Notice>)}
-      <div className="iwd-test-row">
-        <button type="button" className="iwd-btn iwd-btn-soft" onClick={() => testing ? stopTest() : startTest()}>{testing ? "Stop test" : "Test audio"}</button>
-        <button type="button" className="iwd-link" onClick={() => { stopTest(); setProblems([]); onChange({ ...setup, microphoneId: "" }); }}>Reset</button>
-      </div>
-    </section>
-    <label className="iwd-consent"><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} /><span>Everyone in this conversation agrees to AI assistance, and the interview’s rules allow it.</span></label>
-    <StepFooter onBack={() => { stopTest(); onBack(); }} primary={() => { stopTest(); onActivate(includeSystem); }} primaryLabel={isFreePlan ? "Start (free)" : "Start session"} disabled={!consent || blocked} />
-  </div>;
+  return <section className="iwd-panel" aria-labelledby="iwd-audio-title">
+    <h2 id="iwd-audio-title">Audio</h2>
+    <div className="iwd-field">
+      <FieldLabel htmlFor="iwd-mic">Microphone</FieldLabel>
+      <div className="iwd-select"><select id="iwd-mic" value={setup.microphoneId} onChange={event => { onChange({ ...setup, microphoneId: event.target.value }); if (testing) startTest(event.target.value); }}>
+        <option value="">Default microphone</option>
+        {microphones.map(microphone => <option key={microphone.id} value={microphone.id}>{microphone.label}</option>)}
+      </select><ChevronDown size={14} aria-hidden="true" /></div>
+    </div>
+    <Meter label="Mic" level={levels.microphone} />
+    <Meter label="System" level={levels.system} unavailable={!includeSystem ? "Unavailable" : undefined} />
+    <p className="iwd-hint">{SYSTEM_AUDIO_HELP[capabilities.systemAudio]}</p>
+    {problems.map(problem => <Notice key={problem} tone="error">{problem}</Notice>)}
+    <div className="iwd-test-row">
+      <button type="button" className="iwd-btn iwd-btn-soft" onClick={() => testing ? stopTest() : startTest()}>{testing ? "Stop test" : "Test audio"}</button>
+      <button type="button" className="iwd-link" onClick={() => { stopTest(); setProblems([]); onChange({ ...setup, microphoneId: "" }); }}>Reset</button>
+    </div>
+  </section>;
 }

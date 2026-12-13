@@ -4,7 +4,7 @@ import { LiveController, type AnalyzeFocus, type LocalEvent, type ScreenImage } 
 import { initialLiveState, reduceLiveMessage, type LiveMessage, type LiveState, type Transcript } from "@/lib/protocol";
 import { DesktopAudioCapture, type AudioSource, type DesktopAudioLevels } from "@/lib/desktop-audio";
 import { reduceAnswerEntries, refinePrompt, type AnswerEntry, type RefineKind, type SessionStats } from "@/lib/desktop-answers";
-import { desktopMessage, knowledgeSourcesOf, sessionTitle, setupPreferences, type DesktopSetup } from "@/lib/desktop-setup";
+import { desktopMessage, knowledgeSourcesOf, sessionTitle, setupPreferences, type DesktopSetup, isScreenOnly } from "@/lib/desktop-setup";
 import { speechLanguageCodes } from "@/lib/streaming-speech-config";
 import { storyEvidence, type Story } from "@/lib/story-bank";
 import { repoEvidence, type RepoIndex } from "@/lib/repo-index";
@@ -124,6 +124,12 @@ export function useDesktopLive(callbacks: Callbacks): DesktopLive {
       preferences.current = setupPreferences(setup, user.preferences, { stories: stories.length, repo: repo !== null });
       live.setPreferences(preferences.current);
       controller.current = live;
+      if (isScreenOnly(setup)) {
+        // MCQ: screenshots only. Nothing listens, no timer; each answered screenshot uses one minute.
+        setState({ ...initialLiveState, phase: "capturing", detail: "" });
+        void live.start("microphone", sessionTitle(setup), setup.saveSessions, { screenOnly: true });
+        return;
+      }
       // No await before start(): the capture below is created inside this click's gesture.
       void live.start("microphone", sessionTitle(setup), setup.saveSessions, {
         speechLanguages: speechLanguageCodes(setup.speechLanguage),

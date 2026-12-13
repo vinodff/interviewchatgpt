@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ArrowRight, BookOpen, CircleHelp, CreditCard, Info, Mail, Menu, MonitorDown, Sparkles, Workflow, X } from "lucide-react";
 import { Brand } from "./brand";
 import { WHATSAPP_CHANNEL_URL, WhatsAppIcon } from "./whatsapp";
+import { FREE_MONTHLY_MINUTES } from "@/lib/feature-tour";
 
 const navigation = [
   { href: "/features", label: "Features", icon: Sparkles },
@@ -47,13 +48,14 @@ export function SiteHeader() {
       <nav className="site-desktop-nav" aria-label="Main navigation">{navigation.map(item => <Link key={item.href} href={item.href} className={item.wideOnly ? "site-nav-wide" : undefined} aria-current={pathname === item.href ? "page" : undefined}>{item.label}</Link>)}</nav>
       <a className="site-header-whatsapp" href={WHATSAPP_CHANNEL_URL} target="_blank" rel="noopener noreferrer" aria-label="Join our WhatsApp channel" title="Join our WhatsApp channel"><WhatsAppIcon size={19} /></a>
       <Link className="site-signin" href="/interview">Sign in</Link>
-      <Link className="button button-primary site-open" href="/interview?view=live" aria-label="Start live interview"><span className="site-open-long">Start live interview</span><span className="site-open-short">Start free</span> <ArrowRight size={16} aria-hidden="true" /></Link>
+      <Link className="button button-primary site-open" href="/interview?view=live" aria-label="Try it free"><span className="site-open-long">Try it free</span><span className="site-open-short">Start free</span> <ArrowRight size={16} aria-hidden="true" /></Link>
       <details className="site-mobile-menu" ref={menu} onToggle={event => setOpen(event.currentTarget.open)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) closeMenu(); }} onKeyDown={event => { if (event.key === "Escape") { closeMenu(); menu.current?.querySelector("summary")?.focus(); } }}>
         <summary aria-label="Site navigation"><Menu className="menu-open-icon" size={22} /><X className="menu-close-icon" size={22} /></summary>
         <div className="site-menu-panel">
           <nav aria-label="Mobile navigation">{mobileNavigation.map(({ href, label, icon: Icon }, index) => <Link key={href} href={href} style={{ "--i": index } as CSSProperties} aria-current={pathname === href ? "page" : undefined} onClick={closeMenu}><span className="site-menu-icon"><Icon size={18} aria-hidden="true" /></span><span className="site-menu-label">{label}</span><ArrowRight size={16} aria-hidden="true" /></Link>)}</nav>
           <div className="site-menu-actions">
-            <Link href="/interview?view=live" className="button button-primary" onClick={closeMenu}>Start live interview <ArrowRight size={17} aria-hidden="true" /></Link>
+            <Link href="/interview?view=live" className="button button-primary" onClick={closeMenu}>Try it free <ArrowRight size={17} aria-hidden="true" /></Link>
+            <p className="site-menu-free">{FREE_MONTHLY_MINUTES} free live minutes every month · No card needed</p>
             <a href={WHATSAPP_CHANNEL_URL} target="_blank" rel="noopener noreferrer" className="site-menu-whatsapp" onClick={closeMenu}><WhatsAppIcon size={19} /> Join our WhatsApp channel</a>
             <Link href="/interview" className="site-menu-signin" onClick={closeMenu}>Already have an account? <strong>Sign in</strong></Link>
           </div>

@@ -1,11 +1,12 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, FileText, LockKeyhole, Radio, Sparkles } from "lucide-react";
+import { ArrowRight, Check, Copy, FileText, LockKeyhole, Radio, Sparkles } from "lucide-react";
 import { api, messageOf, post, setApiAuthToken } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
 import { fetchSupabaseMe } from "@/lib/supabase-identity";
 import { trackSignup } from "@/lib/meta-pixel";
+import { FREE_MONTHLY_MINUTES } from "@/lib/feature-tour";
 import type { User } from "@/lib/types";
 import { Alert, Button } from "./ui";
 import { Brand } from "./brand";
@@ -55,18 +56,33 @@ export function Auth({
   onAuthenticated,
   serviceError,
   initialRegister,
+  intent = "signin",
   onResetDone,
 }: {
   onAuthenticated: (user: User) => void;
   serviceError: string;
   initialRegister?: boolean;
+  /** "signup" greets a visitor who came to try it as a new account; "signin" welcomes someone back. */
+  intent?: "signup" | "signin";
   onResetDone?: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [showEmailFallback, setShowEmailFallback] = useState(false);
   const [inApp, setInApp] = useState<"android" | "ios" | null>(null);
+  const [copied, setCopied] = useState(false);
   useEffect(() => { setInApp(inAppBrowser()); }, []);
+  const signup = intent === "signup" || Boolean(initialRegister);
+
+  /** iPhone in-app browsers can't hand off to Safari, so the link goes on the clipboard to paste there. */
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+    } catch {
+      setError(`Copy this address into Safari: ${window.location.href}`);
+    }
+  }
 
   // Check and sync Supabase session on mount or return from OAuth redirect
   useEffect(() => {
@@ -252,18 +268,31 @@ export function Auth({
 
       <section className="auth-form-section">
         <div className="auth-form-wrap">
-          <p className="eyebrow">YOUR NEXT INTERVIEW STARTS HERE</p>
-          <h2>Sign in with Google.</h2>
-          <p className="muted">
-            Access your interview workspace, knowledge sources, and live assistance in seconds.
-          </p>
+          {signup ? <>
+            <p className="eyebrow">FREE TO START</p>
+            <h2>Create your free account.</h2>
+            <p className="muted">One tap with Google. Already have an account? The same button signs you in.</p>
+            <ul className="auth-perks" aria-label="Included free">
+              <li><Check size={15} strokeWidth={2.6} aria-hidden="true" /> {FREE_MONTHLY_MINUTES} free live minutes every month</li>
+              <li><Check size={15} strokeWidth={2.6} aria-hidden="true" /> No card needed</li>
+              <li><Check size={15} strokeWidth={2.6} aria-hidden="true" /> Works on laptop and phone</li>
+            </ul>
+          </> : <>
+            <p className="eyebrow">YOUR NEXT INTERVIEW STARTS HERE</p>
+            <h2>Sign in with Google.</h2>
+            <p className="muted">
+              Access your interview workspace, knowledge sources, and live assistance in seconds.
+            </p>
+          </>}
 
           {inApp && (
             <div style={{ marginTop: "16px", padding: "14px 16px", borderRadius: "10px", background: "#FEF3C7", border: "1px solid #F59E0B", color: "#78350F", fontSize: "14px", lineHeight: 1.5 }}>
               <strong>Open in your browser to sign up.</strong>{" "}
               {inApp === "android"
                 ? <>Google sign-in is blocked inside this app. <button type="button" onClick={openInExternalBrowser} style={{ background: "none", border: "none", padding: 0, color: "#92400E", fontWeight: 700, textDecoration: "underline", cursor: "pointer" }}>Open in Chrome →</button></>
-                : <>Google sign-in is blocked inside this app. Tap <strong>•••</strong> (top right) → <strong>Open in external browser</strong>, then continue with Google.</>}
+                : <>Google sign-in is blocked inside this app. Tap <strong>•••</strong> (top right) → <strong>Open in external browser</strong>, then continue with Google. Or{" "}
+                  <button type="button" onClick={() => { void copyLink(); }} className="auth-copy-link"><Copy size={13} aria-hidden="true" /> {copied ? "Link copied" : "copy the link"}</button>{" "}
+                  and paste it into Safari.</>}
             </div>
           )}
 

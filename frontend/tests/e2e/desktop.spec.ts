@@ -66,22 +66,22 @@ test("desktop window: setup flow, live answer, Glance and ending a session", asy
   await page.getByRole("button", { name: /Free session/ }).click();
   await page.getByLabel("Company", { exact: true }).fill("Google");
   await page.getByLabel("Position", { exact: true }).fill("Software Engineer");
-  await expect(page.getByRole("button", { name: "Continue without resume" })).toBeVisible();
-  await page.getByLabel("Select resume", { exact: true }).selectOption(RESUME_ID);
-  await shot(page, "3-context");
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByLabel("Resume", { exact: true }).selectOption(RESUME_ID);
+  await expect(page.getByText(/8 min left on your free plan/)).toBeVisible();
+  await shot(page, "3-setup");
 
+  // Everything else waits under More options, on the same screen.
+  await page.getByText("More options", { exact: true }).click();
   await expect(page.getByText("Start in Glance mode")).toBeVisible();
   await expect(page.getByText("Keyboard shortcuts", { exact: true })).toBeVisible();
   await page.getByLabel("Custom instructions (optional)", { exact: true }).fill("Write in points and be concise.");
   await expect(page.getByText("31 / 2000")).toBeVisible();
-  await shot(page, "4-options");
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
-
-  await expect(page.getByRole("heading", { name: "Audio setup" })).toBeVisible();
-  await expect(page.getByText("8 min left on your free plan")).toBeVisible();
-  await shot(page, "5-audio");
-  await page.getByRole("button", { name: "Start (free)" }).click();
+  await expect(page.getByRole("heading", { name: "Audio" })).toBeVisible();
+  await shot(page, "4-more-options");
+  const start = page.getByRole("button", { name: "Start interview (free)" });
+  await expect(start).toBeDisabled();
+  await page.getByLabel(/rules allow AI assistance/).check();
+  await start.click();
 
   const toolbar = page.getByRole("toolbar", { name: "Live session controls" });
   await expect(toolbar).toBeVisible();

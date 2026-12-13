@@ -34,7 +34,7 @@ test("start interview leads through sign-in to consent without opening the micro
     navigator.mediaDevices.getUserMedia = async () => { Object.assign(window, { microphoneRequests: (window as unknown as { microphoneRequests: number }).microphoneRequests + 1 }); throw new Error("No audio requested in UI test"); };
   });
   await page.goto("/");
-  await page.locator(".landing-actions").getByRole("link", { name: "Start live interview" }).click();
+  await page.locator(".landing-actions").getByRole("link", { name: "Try it free" }).click();
   await expect(page).toHaveURL(/\/interview\?view=live$/);
   await page.getByRole("button", { name: "Create account", exact: true }).click();
   await page.getByLabel("Your name", { exact: true }).fill("Alex");

@@ -184,3 +184,50 @@ describe("desktop screen analysis", () => {
     await live.stop();
   });
 });
+
+describe("MCQ (screen-only) sessions", () => {
+  it("starts at once with nothing listening and no timed server session", async () => {
+    const notify = vi.fn();
+    const live = new LiveController(notify, vi.fn());
+    const createCapture = vi.fn();
+    await live.start("microphone", "MCQ test", true, { screenOnly: true, createCapture });
+    expect(notify).toHaveBeenCalledWith({ type: "local", phase: "listening", detail: "", error: "" });
+    expect(FakeRecognition.instances).toHaveLength(0);
+    expect(createCapture).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(60_000);
+    // No session record to bill by time, no usage heartbeat, no knowledge load.
+    expect(doubles.api.mock.calls.map(([path]) => String(path)).filter(path => path.startsWith("/sessions") || path.startsWith("/knowledge"))).toEqual([]);
+    await live.stop();
+  });
+
+  it("answers screenshots and passes on the minutes the server charged", async () => {
+    const onUsage = vi.fn();
+    const live = new LiveController(vi.fn(), vi.fn(), onUsage);
+    await live.start("microphone", "MCQ test", true, { screenOnly: true });
+    live.setPreferences({ session_type: "mcq" });
+    doubles.stream.mockImplementationOnce(async (_path: string, _options: RequestInit, onEvent: (value: unknown) => void) => {
+      onEvent({ type: "complete", question: "1 question", answer: "Q1: B) 42 — the loop runs six times.", user: { id: "u1", minutes_used: 3, minute_limit: 10 }, charged_minutes: 1 });
+    });
+    await live.analyzeImage({ image: "AAAA", mime: "image/jpeg" });
+    expect(JSON.parse(String((doubles.stream.mock.calls[0][1] as RequestInit).body)).preferences).toMatchObject({ session_type: "mcq" });
+    expect(onUsage).toHaveBeenCalledWith({ id: "u1", minutes_used: 3, minute_limit: 10 });
+    await live.stop();
+  });
+});
+
+describe("meeting sessions", () => {
+  it("sends the other side's statements for a reply in a meeting, but not in an interview", async () => {
+    const meeting = await startDesktop();
+    meeting.live.setPreferences({ session_type: "meeting" });
+    meeting.rec.onresult?.(finalSpeech("We are a bit worried about the total cost")); await vi.advanceTimersByTimeAsync(1500);
+    expect(askedQuestions()).toEqual(["We are a bit worried about the total cost"]);
+    await meeting.live.stop();
+
+    vi.clearAllMocks(); FakeRecognition.instances = [];
+    const interview = await startDesktop();
+    interview.live.setPreferences({ session_type: "interview" });
+    interview.rec.onresult?.(finalSpeech("We are a bit worried about the total cost")); await vi.advanceTimersByTimeAsync(1500);
+    expect(askedQuestions()).toEqual([]);
+    await interview.live.stop();
+  });
+});

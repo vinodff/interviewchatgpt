@@ -7,6 +7,7 @@ import { loopOffset, reelIndex, reelProgress, reelProgressFor, ringCopies, ringI
 import { ReelsBackdrop } from "./reels-backdrop";
 import { ReviewCard, ReviewOverlay } from "./review-card";
 import "./demo-reels.css";
+import { FREE_MONTHLY_MINUTES, SIGNUP_HREF } from "@/lib/feature-tour";
 
 /**
  * A curved, looping gallery of short clips (and customer reviews, once there are real ones) that turns
@@ -180,7 +181,8 @@ export function DemoReels() {
         <span className="dr-count" aria-live="off">{String(active + 1).padStart(2, "0")} / {String(UNIQUE).padStart(2, "0")}</span>
         <span className="dr-dots">{ITEMS.map((item, index) => <button key={index} type="button" className={index === active ? "is-active" : ""}
           aria-label={`${index + 1}: ${itemName(item)}`} aria-current={index === active ? "true" : undefined} onClick={() => focus(index, false)} />)}</span>
-        <Link href="/interview?view=live" className="button button-primary dr-cta-button">Start live interview <ArrowRight size={16} aria-hidden="true" /></Link>
+        <Link href={SIGNUP_HREF} className="button button-primary dr-cta-button">Try it free <ArrowRight size={16} aria-hidden="true" /></Link>
+        <span className="dr-free">{FREE_MONTHLY_MINUTES} free minutes · no card</span>
       </div>
     </div>
   </section>;

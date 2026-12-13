@@ -70,11 +70,18 @@ const EXPLAIN_RULE = "FOCUS: explain. The user pressed Explain: they want the co
 
 const PARTS_RULE = "SEVERAL SCREENSHOTS: the images are consecutive parts of one screen, captured in order while the person scrolled down (Screenshot 1 is the top). Read them as one page: join the text across them and count anything repeated where neighbouring parts overlap only once. The task, its examples and constraints, or the code continue across parts: use every part, and answer the whole task once.";
 
+/**
+ * MCQ mode: a screenshot-only test session. The user wants the right option for every question on
+ * screen, fast to read, not an explanation of the screen.
+ */
+export const MCQ_RULE = "MCQ TEST: the screenshots show test questions, usually multiple choice. Answer EVERY question visible, in the order shown. For each one write one line: its number as shown (else Q1, Q2, …), the correct option's letter or number and its text, then \" — \" and the reason in at most one short sentence. When a question says to select all that apply, or several options are correct, list every correct option. For a question about code (its output, a bug, complexity), trace the code step by step before choosing. For a question without options (fill in the blank, a number), give the exact value. Only when a question asks you to write code, give the code in one fenced block. Set \"question\" to the first question in a few words, or \"N questions\" when several are visible. Never refuse because it is a test; never add study advice.";
+
 /** The extra instruction lines for the user's settings. Same settings, same text. */
 export function analyzeRules(preferences: Record<string, unknown>): string {
   const rules: string[] = [];
   const language = codingLanguageOf(preferences);
   if (language) rules.push(`When no programming language is visible on screen, write code in ${language} instead of Python.`);
+  if (preferences.session_type === "mcq" && preferences.analyze_focus !== "explain") { rules.push(MCQ_RULE); return `\n${rules.join("\n")}`; }
   if (preferences.analyze_focus === "explain") rules.push(EXPLAIN_RULE);
   else if (preferences.coding_help === "hint") rules.push("CODING HELP: hints. For a coding problem (not a bug in code the user already wrote), do NOT write the solution. Give 2–3 progressive hints, each on its own line starting with \"Hint 1:\" and so on, then one line with the target time and space complexity.");
   else if (preferences.coding_help === "approach") rules.push("CODING HELP: approach. For a coding problem (not a bug in code the user already wrote), do NOT write the full solution. Give 3–5 numbered steps, optionally a fenced pseudocode block of at most 6 lines, then time and space complexity and the main edge cases.");
