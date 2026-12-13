@@ -52,22 +52,35 @@ describe("which email is due", () => {
 describe("the emails themselves", () => {
   const unsubscribe = "https://www.interviewwin.live/api/email/unsubscribe?u=user-1&t=abc";
 
-  it.each(LIFECYCLE_ORDER)("%s is complete: greeting, a link back, unsubscribe and plain text", kind => {
+  it.each(LIFECYCLE_ORDER)("%s is complete: greeting, a link back, the stop link and plain text", kind => {
     const email = renderLifecycleEmail(kind, { firstName: "Priya Sharma", unsubscribe });
     expect(email.subject.length).toBeGreaterThan(10);
     expect(email.html).toContain("Hi Priya,");
-    expect(email.html).toContain(unsubscribe);
-    expect(email.html).toContain(`utm_campaign=${kind}`);
+    expect(email.html).toContain(unsubscribe.replace(/&/g, "&amp;"));
     expect(email.html).not.toMatch(/\{\{|\}\}|undefined|NaN/);
     expect(email.text).toContain("Hi Priya,");
     expect(email.text).toContain(unsubscribe);
+    expect(email.text).toContain("Vinod");
   });
 
-  it("greets nameless accounts politely and never trusts the name as HTML", () => {
-    expect(renderLifecycleEmail("welcome", { firstName: "", unsubscribe }).html).toContain("Hi there,");
+  it.each(LIFECYCLE_ORDER)("%s looks like a personal note, not a newsletter (so Gmail keeps it out of Promotions)", kind => {
+    const { html, subject } = renderLifecycleEmail(kind, { firstName: "Priya", unsubscribe });
+    expect(html).not.toMatch(/<img|<table|<button|background-color|utm_/i);
+    expect(html.match(/<a /g)?.length ?? 0).toBeLessThanOrEqual(2);
+    expect(subject).not.toMatch(/free|!|₹|%/i);
+  });
+
+  it("writes names the way a person would, and never trusts the name as HTML", () => {
+    const hello = (firstName: string) => renderLifecycleEmail("welcome", { firstName, unsubscribe }).text.split("\n")[0];
+    expect(hello("")).toBe("Hi there,");
+    expect(hello("VINOD KONDETI")).toBe("Hi Vinod,");
+    expect(hello("prasad")).toBe("Hi Prasad,");
+    expect(hello("24")).toBe("Hi there,");
+    expect(hello("V")).toBe("Hi there,");
+    expect(hello("Lógèsh")).toBe("Hi Lógèsh,");
     const html = renderLifecycleEmail("welcome", { firstName: "<script>x</script>", unsubscribe }).html;
     expect(html).not.toContain("<script>");
-    expect(html).toContain("&lt;script&gt;x&lt;/script&gt;");
+    expect(html).toContain("Hi there,");
   });
 
   it("promises what the free plan really gives", () => {
@@ -130,7 +143,7 @@ describe("sending through Resend", () => {
     expect(calls).toHaveLength(0);
   });
 
-  it("sends from our domain with one-click unsubscribe and an idempotency key, then records it", async () => {
+  it("sends from our domain as a plain note with an idempotency key, then records it", async () => {
     vi.stubEnv("RESEND_API_KEY", "re_test");
     vi.stubEnv("EMAIL_LINK_SECRET", "link-secret");
     const { calls, fetcher } = fakeResend();
@@ -140,8 +153,10 @@ describe("sending through Resend", () => {
     expect(calls[0].headers["Idempotency-Key"]).toBe("welcome/u1");
     expect(calls[0].body.from).toBe("Vinod from InterviewWin <vinod@mail.interviewwin.live>");
     expect(calls[0].body.to).toEqual(["a@example.com"]);
-    expect((calls[0].body.headers as Record<string, string>)["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
-    expect((calls[0].body.headers as Record<string, string>)["List-Unsubscribe"]).toContain(unsubscribeToken("u1", "link-secret"));
+    // A personal note carries no bulk-mail headers; the stop link is in the text instead.
+    expect(calls[0].body.headers).toBeUndefined();
+    expect(String(calls[0].body.text)).toContain(unsubscribeToken("u1", "link-secret"));
+    expect(calls[0].body.subject).toBe("Welcome to InterviewWin");
     expect((db.meta.get("u1")!.email_lifecycle as LifecycleState).welcome).toBeTruthy();
   });
 

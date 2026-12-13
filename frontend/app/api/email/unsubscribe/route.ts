@@ -3,9 +3,9 @@ import { verifyUnsubscribeToken } from "@/lib/lifecycle-emails";
 import { getServiceClientSafe } from "@/lib/supabase-server";
 
 /**
- * The "Unsubscribe from these tips" link in every onboarding email. Opening the link only shows a
- * button (mail scanners open links on their own, and must not unsubscribe anyone); the button, and
- * Gmail's or Yahoo's one-click unsubscribe (List-Unsubscribe-Post), POST here to opt out.
+ * The "stop these emails" link at the end of every onboarding email. Opening the link only shows a
+ * button (mail scanners open links on their own, and must not unsubscribe anyone); the button POSTs
+ * here to opt out.
  */
 const secret = () => process.env.EMAIL_LINK_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 

@@ -75,6 +75,7 @@ export async function sendLifecycleEmail(db: SupabaseClient, user: EmailRecipien
   const secret = linkSecret();
   const unsubscribe = secret ? unsubscribeUrl(user.id, secret, SITE_URL) : `${SITE_URL}/contact`;
   const email = renderLifecycleEmail(kind, { firstName: user.name, unsubscribe });
+  // Sent one by one like a personal note: no bulk-mail headers, so Gmail keeps it out of Promotions.
   const result = await postToResend({
     from: process.env.EMAIL_FROM || DEFAULT_FROM,
     to: [user.email],
@@ -82,7 +83,6 @@ export async function sendLifecycleEmail(db: SupabaseClient, user: EmailRecipien
     subject: email.subject,
     html: email.html,
     text: email.text,
-    headers: secret ? { "List-Unsubscribe": `<${unsubscribe}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : undefined,
     tags: [{ name: "series", value: "onboarding" }, { name: "step", value: kind }],
   }, `${kind}/${user.id}`, fetcher);
   if (result.ok) await writeState(db, user.id, { [kind]: new Date().toISOString() });
