@@ -9,7 +9,8 @@ export type DesktopSetup = {
   company: string;
   role: string;
   language: string;
-  model: "fast" | "smart";
+  /** How long the model thinks before answering (see AnswerModel). */
+  answerModel: AnswerModel;
   /** null = continue without a resume. */
   resumeId: string | null;
   docIds: string[];
@@ -38,6 +39,13 @@ export type DesktopSetup = {
   /** Keep this session's answers in Past Sessions. Off: nothing is saved, and the title stays generic. */
   saveSessions: boolean;
 };
+
+/**
+ * Auto (the default) answers at once and thinks first for code, debugging and system design questions; a
+ * screenshot of a bug or a hard problem gets Think mode. Fast always answers soonest; Smart always thinks a little.
+ */
+export type AnswerModel = "auto" | "fast" | "smart";
+export const ANSWER_MODELS: readonly AnswerModel[] = ["auto", "fast", "smart"];
 
 export type SessionType = "interview" | "meeting" | "mcq";
 export const SESSION_TYPES: readonly SessionType[] = ["interview", "meeting", "mcq"];
@@ -75,7 +83,7 @@ const MAX_DOCS = 10;
 export const ANSWER_LANGUAGES = ["English", "Hindi", "Telugu", "Tamil", "Kannada", "Malayalam", "Marathi", "Bengali", "Gujarati", "Spanish", "French", "German", "Portuguese", "Japanese"] as const;
 
 export const DEFAULT_SETUP: DesktopSetup = {
-  sessionType: "interview", company: "", role: "", language: "English", model: "fast",
+  sessionType: "interview", company: "", role: "", language: "English", answerModel: "auto",
   resumeId: null, docIds: [], humanize: true, glance: false, autoAnswer: true, shortcuts: true, customInstructions: "", microphoneId: "",
   delivery: "talking_points", length: "balanced", codingHelp: "full", codingLanguage: "auto",
   companyValues: "", meetingGoal: "", speechLanguage: "en", saveSessions: true,
@@ -104,7 +112,8 @@ export function readSetup(stored: string | null, preferences: Preferences = {}):
     company: text(saved.company ?? preferences.company),
     role: text(saved.role ?? preferences.role),
     language: (ANSWER_LANGUAGES as readonly string[]).includes(language) ? language : "English",
-    model: (saved.model ?? preferences.answer_model) === "smart" ? "smart" : "fast",
+    // Before Auto, this setting was saved as `model`, with Fast its default: an old Fast becomes Auto, Smart stays.
+    answerModel: oneOf(saved.answerModel, ANSWER_MODELS, (saved.model ?? preferences.answer_model) === "smart" ? "smart" : "auto"),
     resumeId: id(saved.resumeId),
     docIds: Array.isArray(saved.docIds) ? [...new Set(saved.docIds.map(id).filter((value): value is string => value !== null))].slice(0, MAX_DOCS) : [],
     humanize: flag(saved.humanize ?? preferences.humanize, DEFAULT_SETUP.humanize),
@@ -148,7 +157,7 @@ export function setupPreferences(setup: DesktopSetup, base: Preferences = {}, ex
     company: setup.company,
     role: setup.role,
     language: setup.language,
-    answer_model: setup.model,
+    answer_model: setup.answerModel,
     humanize: setup.humanize,
     custom_instructions: setup.customInstructions,
     response_delivery: setup.delivery,

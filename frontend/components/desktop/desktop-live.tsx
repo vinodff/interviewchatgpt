@@ -299,7 +299,7 @@ export function DesktopLiveOverlay({ live, user, setup, overlayWidth, onOverlayW
       </>}
       <button type="button" className="iwd-tool" onClick={() => { void analyze(); }} disabled={analyzing} title={withKey("Answer the question on your screen", "analyze")}>{analyzing ? <Loader2 size={16} className="iwd-spin" aria-hidden="true" /> : <ScanSearch size={16} aria-hidden="true" />}Analyze</button>
       <button type="button" className="iwd-tool-icon" onClick={() => { void addScreen(); }} disabled={analyzing || capturing} aria-label={parts.length ? `Add screen (${parts.length} added)` : "Add screen"}
-        title={withKey("Long question? Add this screen as one part, scroll, add the next, then Analyze", "add-screen")}>
+        title={withKey("Add this screen as one part, then Analyze: a long question as you scroll, or a bug's error, code and file tree", "add-screen")}>
         {capturing ? <Loader2 size={17} className="iwd-spin" /> : <ImagePlus size={17} />}{parts.length > 0 && <b className="iwd-count" aria-hidden="true">{parts.length}</b>}
       </button>
       {screenOnly ? <span className="iwd-timer" title="Minutes left. Each answered screenshot uses 1 minute.">{user.minute_limit === null ? "Unlimited" : `${Math.max(0, Math.floor(user.minute_limit - user.minutes_used))} min`}</span> : <>

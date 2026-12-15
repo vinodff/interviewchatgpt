@@ -13,18 +13,36 @@ function inline(text: string): ReactNode[] {
 }
 
 const BULLET = /^\s*(?:[-*•]|\d+[.)])\s+/;
+const ORDERED = /^\s*(\d+)[.)]\s+/;
 
+/**
+ * Paragraphs, and lists inside them: a label line followed by "1. …" steps renders as the label and a
+ * list. Numbered steps split by code blocks keep counting ("2." after the first block stays 2).
+ */
 function Prose({ text }: { text: string }) {
-  const blocks = text.split(/\n{2,}/).map(block => block.trim()).filter(Boolean);
-  return <>{blocks.map((block, index) => {
-    const lines = block.split("\n").map(line => line.trim()).filter(Boolean);
-    if (lines.length && lines.every(line => BULLET.test(line))) {
-      const ordered = /^\s*\d/.test(lines[0]);
-      const items = lines.map((line, item) => <li key={item}>{inline(line.replace(BULLET, ""))}</li>);
-      return ordered ? <ol key={index}>{items}</ol> : <ul key={index}>{items}</ul>;
+  const nodes: ReactNode[] = [];
+  for (const block of text.split(/\n{2,}/).map(part => part.trim()).filter(Boolean)) {
+    let run: string[] = [];
+    let runKind: "p" | "ol" | "ul" = "p";
+    const flush = () => {
+      if (!run.length) return;
+      const key = nodes.length;
+      if (runKind === "p") nodes.push(<p key={key}>{run.map((line, item) => <Fragment key={item}>{item > 0 && <br />}{inline(line.replace(/^#{1,6}\s+/, ""))}</Fragment>)}</p>);
+      else {
+        const items = run.map((line, item) => <li key={item}>{inline(line.replace(BULLET, ""))}</li>);
+        const start = runKind === "ol" ? Number(ORDERED.exec(run[0])?.[1]) : 1;
+        nodes.push(runKind === "ol" ? <ol key={key} start={start > 1 ? start : undefined}>{items}</ol> : <ul key={key}>{items}</ul>);
+      }
+      run = [];
+    };
+    for (const line of block.split("\n").map(part => part.trim()).filter(Boolean)) {
+      const kind = !BULLET.test(line) ? "p" : ORDERED.test(line) ? "ol" : "ul";
+      if (kind !== runKind) { flush(); runKind = kind; }
+      run.push(line);
     }
-    return <p key={index}>{lines.map((line, item) => <Fragment key={item}>{item > 0 && <br />}{inline(line.replace(/^#{1,6}\s+/, ""))}</Fragment>)}</p>;
-  })}</>;
+    flush();
+  }
+  return <>{nodes}</>;
 }
 
 export function CodeBlock({ code, language }: { code: string; language?: string }) {

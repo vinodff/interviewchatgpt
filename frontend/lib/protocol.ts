@@ -1,4 +1,5 @@
 import type { Evidence } from "./types";
+import type { ScreenKind } from "./screen-debug";
 import { heardQuestionOptions } from "./speech-request";
 import { rememberQuestionOptions, type QuestionOption } from "./question-options";
 
@@ -7,9 +8,10 @@ export type LiveMessage =
   | { type: "status"; state: "connecting" | "listening" | "reconnecting" | "ended"; detail?: string }
   | { type: "transcription_status"; channel: 0 | 1; state: "reconnecting" | "listening"; detail: string }
   | ({ type: "transcript" } & Transcript)
-  | { type: "question"; generation_id: string; question: string; project_id?: string | null; keywords: string[] }
+  /** `thinking`: a screenshot answered in Think mode (it takes longer). `screen_kind`: what the screen was. */
+  | { type: "question"; generation_id: string; question: string; project_id?: string | null; keywords: string[]; thinking?: boolean; screen_kind?: ScreenKind }
   | { type: "answer_delta"; generation_id: string; text: string }
-  | { type: "answer_complete"; generation_id: string; answer: string; evidence: Evidence[]; keywords: string[]; latency_ms: number }
+  | { type: "answer_complete"; generation_id: string; answer: string; evidence: Evidence[]; keywords: string[]; latency_ms: number; screen_kind?: ScreenKind }
   | { type: "answer_cancelled"; generation_id: string }
   | { type: "memory"; summary: string; active_project_id?: string | null }
   | { type: "metrics"; first_token_ms?: number; total_ms?: number; questions: number; reconnects: number; audio_dropped: number }

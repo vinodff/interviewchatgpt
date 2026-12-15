@@ -304,6 +304,10 @@
 .iwd-answer-body p { margin: 0 0 10px; }
 .iwd-answer-body ul, .iwd-answer-body ol { margin: 0 0 10px; padding-left: 20px; }
 .iwd-answer-body li { margin-bottom: 4px; }
+/* Numbered steps keep their numbers (the base styles remove list markers). */
+.iwd-answer-body ol { list-style: decimal; }
+.iwd-answer-body ul:not(.iwd-glance-points) { list-style: disc; }
+.iwd-answer-body li::marker { color: var(--iwd-night-muted); font-variant-numeric: tabular-nums; }
 .iwd-answer-body strong { color: #fff; }
 .iwd-answer-body :not(pre) > code { font: calc(13.5px * var(--iwd-text-scale)) var(--iwd-mono); padding: 1px 5px; border-radius: 5px; background: rgb(255 255 255 / .08); }
 .iwd-glance-points { list-style: none; padding: 0 !important; display: flex; flex-direction: column; gap: 9px; }
@@ -402,6 +406,12 @@
 .iwd-kind.is-system_design { color: #e3d1ff; background: rgb(167 139 250 / .17); }
 .iwd-kind.is-behavioral { color: #ffe0b8; background: rgb(224 162 58 / .17); }
 .iwd-kind.is-concept { color: var(--iwd-mint); background: rgb(143 224 189 / .12); }
+.iwd-kind.is-debug { color: #ffc9c0; background: rgb(248 113 113 / .16); }
+/* Think mode: the screen needed careful reasoning (a bug in a project, a hard problem). */
+.iwd-think { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 8px; border-radius: 999px; font: 600 11px/1 var(--iwd-ui); font-variant-numeric: tabular-nums; color: #e3d1ff; background: rgb(167 139 250 / .16); }
+.iwd-think.is-live svg { animation: iwd-blink 1.4s ease-in-out infinite; }
+.iwd-thinking-note { display: grid; gap: 6px; }
+.iwd-thinking-note p { margin: 0; }
 .iwd-latency { display: inline-flex; align-items: center; gap: 3px; font: 600 11px/1 var(--iwd-mono); font-variant-numeric: tabular-nums; color: var(--iwd-night-muted); }
 .iwd-latency.is-fast { color: var(--iwd-mint); }
 .iwd-latency.is-ok { color: #f3d38b; }

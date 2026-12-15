@@ -1,4 +1,5 @@
 import { classifyQuestion } from "./question-kind";
+import { REPO_CODE_LIMITS, REPO_MAP_LIMIT, type RepoCodePiece } from "./screen-debug";
 import type { Evidence } from "./types";
 
 /**
@@ -294,4 +295,163 @@ export function walkthroughPrompt(index: RepoIndex): string {
 export function repoSummaryLine(index: RepoIndex): string {
   const language = index.languages[0]?.language;
   return `${index.name} · ${formatNumber(index.fileCount)} files${language ? ` · mostly ${language}` : ""}`;
+}
+
+// ---- Debugging from screenshots --------------------------------------------------------------------------
+
+/** Every file the index read (those with text), by path. */
+function pathsOf(index: RepoIndex): string[] {
+  return [...new Set(index.chunks.map(chunk => chunk.path))].sort((a, b) => a.localeCompare(b));
+}
+
+/**
+ * The files by folder, one short line per folder ("src/lib/ api.ts, db.ts"), within limit characters.
+ * Big folders list their first files and a count; when that is still too long, folders show counts only,
+ * and past that the folders with the most files are kept.
+ */
+export function repoTree(index: RepoIndex, limit = 6000): string {
+  const folders = new Map<string, string[]>();
+  for (const path of pathsOf(index)) {
+    const at = path.lastIndexOf("/");
+    const folder = at < 0 ? "" : path.slice(0, at);
+    const names = folders.get(folder) || [];
+    names.push(at < 0 ? path : path.slice(at + 1));
+    folders.set(folder, names);
+  }
+  const entries = [...folders.entries()];
+  const line = (folder: string, names: string[], cap: number) => {
+    const label = folder ? `${folder}/` : "./";
+    if (names.length <= cap) return `${label} ${names.join(", ")}`;
+    return cap === 0 ? `${label} (${names.length} files)` : `${label} ${names.slice(0, cap).join(", ")} +${names.length - cap} more`;
+  };
+  for (const cap of [40, 12, 4, 0]) {
+    const text = entries.map(([folder, names]) => line(folder, names, cap)).join("\n");
+    if (text.length <= limit) return text;
+  }
+  const kept = new Set<string>(); let used = 0;
+  for (const [folder, names] of [...entries].sort((a, b) => b[1].length - a[1].length)) {
+    const size = line(folder, names, 0).length + 1;
+    if (used + size > limit - 40) break;
+    kept.add(folder); used += size;
+  }
+  const lines = entries.filter(([folder]) => kept.has(folder)).map(([folder, names]) => line(folder, names, 0));
+  return `${lines.join("\n")}\n… ${entries.length - kept.size} more folders`;
+}
+
+/** Sent with every screenshot while a repository is open: the project map, then its files by folder. */
+export function repoDebugMap(index: RepoIndex): string {
+  const head = `${index.overview}\n\nFiles by folder:\n`;
+  return head + repoTree(index, Math.max(1000, REPO_MAP_LIMIT - head.length));
+}
+
+/**
+ * File names on screen, with the line when one is shown: "src/lib/db.ts:42", "db.ts(42,13)",
+ * "C:\work\app\db.ts:42:7", a webpack path, or Python's `File "/app/db.py", line 42`.
+ */
+const FILE_TOKEN = /([\w@.~+\-/\\]*[\w@~+\-]\.[A-Za-z][A-Za-z0-9]{0,5})\b(?:[:(](\d{1,6}))?/g;
+
+function fileReferences(term: string): Array<{ file: string; line: number | null }> {
+  const references: Array<{ file: string; line: number | null }> = [];
+  for (const match of term.matchAll(FILE_TOKEN)) {
+    const after = term.slice((match.index ?? 0) + match[0].length);
+    const pythonLine = match[2] ? undefined : /^["']?,?\s*line\s+(\d{1,6})/i.exec(after)?.[1];
+    references.push({ file: match[1], line: Number(match[2] || pythonLine) || null });
+    if (references.length >= 6) break;
+  }
+  return references;
+}
+
+/** The repository files a name on screen means: the same path, or one path ending the other. */
+function filesFor(paths: readonly string[], reference: string): string[] {
+  const named = reference.replace(/\\/g, "/").replace(/^\/+/, "").replace(/^(?:\.{1,2}\/|~\/)+/, "").toLowerCase();
+  if (!named.includes(".")) return [];
+  const exact = paths.filter(path => path.toLowerCase() === named);
+  if (exact.length) return exact;
+  // The screen shows a longer path (absolute, or from a parent folder): the repository path is its end.
+  const inside = paths.filter(path => named.endsWith(`/${path.toLowerCase()}`)).sort((a, b) => b.length - a.length);
+  if (inside.length) return inside.slice(0, 1);
+  // The screen shows a shorter path (a file name, or from a subfolder): it ends a repository path.
+  return paths.filter(path => path.toLowerCase().endsWith(`/${named}`)).sort((a, b) => a.length - b.length).slice(0, 2);
+}
+
+function lineCountOf(index: RepoIndex, path: string): number {
+  let last = 0;
+  for (const chunk of index.chunks) if (chunk.path === path && chunk.end > last) last = chunk.end;
+  return last;
+}
+
+/** Lines from..to of a file, each starting with its number ("42| "), within maxChars. */
+function numberedWindow(index: RepoIndex, path: string, from: number, to: number, maxChars: number): RepoCodePiece | null {
+  const lines: string[] = []; let first = 0; let last = 0; let size = 0;
+  for (const chunk of index.chunks) {
+    if (chunk.path !== path || chunk.end < from || chunk.start > to) continue;
+    const chunkLines = chunk.text.split("\n");
+    for (let at = 0; at < chunkLines.length; at++) {
+      const number = chunk.start + at;
+      if (number < from || number > to) continue;
+      const text = `${number}| ${chunkLines[at]}`;
+      if (size + text.length + 1 > maxChars) return lines.length ? { path, start: first, end: last, text: lines.join("\n") } : null;
+      if (!first) first = number;
+      last = number; size += text.length + 1;
+      lines.push(text);
+    }
+  }
+  return lines.length ? { path, start: first, end: last, text: lines.join("\n") } : null;
+}
+
+/**
+ * The code a bug on screen most likely involves, from the opened repository, for Think mode: around each
+ * file and line the error or stack trace names, then the definitions of the functions, classes and
+ * components it names, then the code that best matches its words. Within the limits the server keeps.
+ */
+export function repoDebugCode(index: RepoIndex | null, terms: readonly string[], question = ""): RepoCodePiece[] {
+  if (!index || !index.chunks.length) return [];
+  const paths = pathsOf(index);
+  const wanted: Array<{ path: string; from: number; to: number }> = [];
+  const add = (path: string, from: number, to: number) => {
+    const start = Math.max(1, from);
+    if (to < start) return;
+    const near = wanted.find(item => item.path === path && start <= item.to + 5 && to >= item.from - 5);
+    if (!near) { wanted.push({ path, from: start, to }); return; }
+    const merged = { from: Math.min(near.from, start), to: Math.max(near.to, to) };
+    if (merged.to - merged.from <= 140) Object.assign(near, merged);
+  };
+  for (const term of terms) {
+    for (const reference of fileReferences(term)) {
+      for (const path of filesFor(paths, reference.file)) {
+        if (reference.line) add(path, reference.line - 20, reference.line + 30);
+        else add(path, 1, lineCountOf(index, path) <= 100 ? 100 : 40);
+      }
+    }
+  }
+  const symbols = new Map<string, RepoSymbol>();
+  for (const symbol of index.symbols) if (symbol.kind !== "route" && !symbols.has(symbol.name)) symbols.set(symbol.name, symbol);
+  let defined = 0;
+  for (const term of terms) {
+    for (const word of term.match(/[A-Za-z_$][\w$]{2,}/g) || []) {
+      const symbol = symbols.get(word);
+      if (!symbol || defined >= 4) continue;
+      defined += 1;
+      add(symbol.path, symbol.line - 3, symbol.line + 45);
+    }
+  }
+  let matched = 0;
+  for (const { chunk, score, matched: words } of rankChunks(index, [...terms, question].join(" "))) {
+    if (matched >= 3) break;
+    if (words < 2 && score < 6) continue;
+    if (wanted.some(item => item.path === chunk.path && chunk.start <= item.to && chunk.end >= item.from)) continue;
+    matched += 1;
+    add(chunk.path, chunk.start, chunk.end);
+  }
+  const pieces: RepoCodePiece[] = [];
+  let total = 0;
+  for (const item of wanted) {
+    const room = Math.min(REPO_CODE_LIMITS.pieceChars, REPO_CODE_LIMITS.totalChars - total);
+    if (pieces.length >= REPO_CODE_LIMITS.pieces || room < 200) break;
+    const piece = numberedWindow(index, item.path, item.from, item.to, room);
+    if (!piece) continue;
+    pieces.push(piece);
+    total += piece.text.length;
+  }
+  return pieces;
 }

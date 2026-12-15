@@ -5,7 +5,7 @@ import { api, messageOf } from "@/lib/api";
 import { ROLES, searchCompanies } from "@/lib/companies";
 import { COMPANY_VALUES_LIMIT, companyValuesFor, valuesText } from "@/lib/company-values";
 import type { DesktopCapabilities } from "@/lib/desktop-bridge";
-import { ANSWER_LANGUAGES, CODING_LANGUAGES, MEETING_GOAL_LIMIT, isScreenOnly, looksLikeResume, type CodingLanguage, type DesktopSetup, type SessionType } from "@/lib/desktop-setup";
+import { ANSWER_LANGUAGES, ANSWER_MODELS, CODING_LANGUAGES, MEETING_GOAL_LIMIT, isScreenOnly, looksLikeResume, type AnswerModel, type CodingLanguage, type DesktopSetup, type SessionType } from "@/lib/desktop-setup";
 import { MAX_SCREEN_PARTS } from "@/lib/screen-parts";
 import { repoSummaryLine, type RepoIndex } from "@/lib/repo-index";
 import type { Source } from "@/lib/types";
@@ -185,8 +185,10 @@ export function DesktopSetupStart({ setup, sources, capabilities, minutesLeft, i
               {CODING_LANGUAGES.map(language => <option key={language} value={language}>{language === "auto" ? "Auto" : language}</option>)}
             </select><ChevronDown size={14} aria-hidden="true" /></div>
           </div> : <div className="iwd-field">
-            <FieldLabel htmlFor="iwd-model" tip="Fast starts answering soonest. Smart thinks a little longer for tricky questions.">AI model</FieldLabel>
-            <div className="iwd-select"><select id="iwd-model" value={setup.model} onChange={event => set({ model: event.target.value === "smart" ? "smart" : "fast" })}><option value="fast">Fast · quickest answers</option><option value="smart">Smart · deeper reasoning</option></select><ChevronDown size={14} aria-hidden="true" /></div>
+            <FieldLabel htmlFor="iwd-model" tip="Auto answers at once, and thinks first for code, bugs and system design. Analyze on a bug or a hard problem switches to Think mode by itself. Fast always answers soonest. Smart always thinks a little longer.">AI model</FieldLabel>
+            <div className="iwd-select"><select id="iwd-model" value={setup.answerModel} onChange={event => set({ answerModel: (ANSWER_MODELS as readonly string[]).includes(event.target.value) ? event.target.value as AnswerModel : "auto" })}>
+              <option value="auto">Auto · recommended</option><option value="fast">Fast · quickest answers</option><option value="smart">Smart · deeper reasoning</option>
+            </select><ChevronDown size={14} aria-hidden="true" /></div>
           </div>}
         </div>
 
@@ -217,7 +219,7 @@ export function DesktopSetupStart({ setup, sources, capabilities, minutesLeft, i
             </div>
             <div className="iwd-extra-row">
               <FolderGit2 size={15} aria-hidden="true" />
-              <span><strong>Code repository</strong><small>{repo.repo ? repoSummaryLine(repo.repo) : "Open a take-home or project folder: answers cite its files"}</small></span>
+              <span><strong>Code repository</strong><small>{repo.repo ? repoSummaryLine(repo.repo) : "Open a project folder: answers cite its files, and Analyze finds bugs in it"}</small></span>
               {repo.repo ? <>
                 <button type="button" className="iwd-icon-btn" aria-label="View the repository map" title="Repository map" onClick={repo.onView}><MapIcon size={14} /></button>
                 <button type="button" className="iwd-icon-btn" aria-label="Close the repository" title="Close the repository" onClick={repo.onRemove}><X size={14} /></button>

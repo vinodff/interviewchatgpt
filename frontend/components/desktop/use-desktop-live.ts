@@ -7,7 +7,7 @@ import { reduceAnswerEntries, refinePrompt, type AnswerEntry, type RefineKind, t
 import { desktopMessage, knowledgeSourcesOf, sessionTitle, setupPreferences, type DesktopSetup, isScreenOnly } from "@/lib/desktop-setup";
 import { speechLanguageCodes } from "@/lib/streaming-speech-config";
 import { storyEvidence, type Story } from "@/lib/story-bank";
-import { repoEvidence, type RepoIndex } from "@/lib/repo-index";
+import { repoDebugCode, repoDebugMap, repoEvidence, type RepoIndex } from "@/lib/repo-index";
 import type { Preferences, Session, User } from "@/lib/types";
 
 /** Knowledge kept on this device that answers may draw on, besides uploaded files. */
@@ -136,6 +136,8 @@ export function useDesktopLive(callbacks: Callbacks): DesktopLive {
         streamingMicrophone: true, browserTransport: true, keepListeningInBackground: true,
         autoAnswer: setup.autoAnswer, knowledgeSources: knowledgeSourcesOf(setup), resumeSourceIds: setup.resumeId ? [setup.resumeId] : [],
         extraEvidence: stories.length || repo ? question => [...storyEvidence(stories, question), ...repoEvidence(repo, question)] : undefined,
+        // Analyze on a bug reads the opened repository: its map always, and the code the error points to in Think mode.
+        screenRepo: repo ? { map: repoDebugMap(repo), code: (terms, question) => repoDebugCode(repo, terms, question) } : undefined,
         createCapture: (onPacket, onEnded) => {
           const audio = new DesktopAudioCapture(onPacket, onEnded, { microphoneId: setup.microphoneId || undefined, includeMicrophone: true, includeSystem: includeSystemAudio });
           capture.current = audio;

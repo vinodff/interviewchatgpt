@@ -44,6 +44,20 @@ const OUTPUT_TOKENS: Record<string, number> = { concise: 400, balanced: 700, det
 /** The Smart setting lets the model reason before it writes; Fast answers at once. */
 const SMART_EFFORT: ReasoningEffort = "low";
 const FAST_EFFORT: ReasoningEffort = "none";
+/** Speech about a bug or an error: with the Auto model, the answer is thought through like Smart. */
+const DEBUGGING_SPEECH = /\b(?:bugs?|debug(?:ging)?|errors?|exceptions?|stack ?traces?|tracebacks?|crash(?:es|ed|ing)?|segfaults?|not working|(?:does|did|is)n'?t working|doesn'?t work|fail(?:s|ed|ing)?|broken)\b/i;
+
+/**
+ * Whether this answer reasons first. Smart always does and Fast never; Auto does for code, system design
+ * and debugging questions, and answers everything else at once. Audio answers stay fast.
+ */
+export function thinksFirst(preferences: Record<string, unknown>, question: string, isCode: boolean, audio: boolean): boolean {
+  if (audio) return false;
+  if (preferences.answer_model === "smart") return true;
+  if (preferences.answer_model !== "auto") return false;
+  const kind = classifyQuestion(question);
+  return kind !== "behavioral" && (isCode || kind === "system_design" || DEBUGGING_SPEECH.test(question));
+}
 /** Output tokens reserved for reasoning, on top of the answer's own length, when the model reasons. */
 const REASONING_TOKENS = 2048;
 /** All models together must finish before the browser gives up on the answer (25s). */
@@ -195,7 +209,7 @@ export async function generateAnswer(
     ...(alreadyAnswered.length ? { already_answered: alreadyAnswered } : {}),
     ...(interviewContext ? { interview_memory: memoryForPrompt(interviewContext, keepCode) } : { recent_spoken_turns: speechHistory, previous_questions_and_answers: history }) });
 
-  const smart = !audio && preferences.answer_model === "smart";
+  const smart = thinksFirst(preferences, targetQuestion, isCode, Boolean(audio));
   const effort = smart ? SMART_EFFORT : FAST_EFFORT;
   const models = modelChain(textModels());
   const deadline = started + (audio ? AUDIO_ANSWER_BUDGET_MS : ANSWER_BUDGET_MS);

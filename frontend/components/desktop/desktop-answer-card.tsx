@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsDown, Copy, Eye, FileText, HelpCircle, Pause, Play, Trash2, Zap } from "lucide-react";
+import { Brain, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsDown, Copy, Eye, FileText, HelpCircle, Pause, Play, Trash2, Zap } from "lucide-react";
 import { glanceOf } from "@/lib/glance";
 import { latencyLabel, latencyTone, refineOptionsFor, stepEntry, visibleEntryIndex, type AnswerEntry, type RefineKind } from "@/lib/desktop-answers";
 import { QUESTION_KIND_LABELS } from "@/lib/question-kind";
@@ -44,6 +44,34 @@ function GlanceView({ answer }: { answer: string }) {
   if (!glance) return <AnswerText answer={answer} />;
   if (glance.kind === "code") return <>{glance.note && <p className="iwd-glance-note">{glance.note}</p>}<CodeBlock code={glance.code} language={glance.language} /></>;
   return <ul className="iwd-glance-points">{glance.points.map((point, index) => <li key={index}>{point}</li>)}</ul>;
+}
+
+/** Whole seconds since a moment, updated every second while running. */
+function useSecondsSince(since: number | undefined, running: boolean): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!running) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [running]);
+  return since ? Math.max(0, Math.round((now - since) / 1000)) : 0;
+}
+
+/** Think mode on the mode row: a clock while the model reasons, then how long it took. */
+function ThinkChip({ entry }: { entry: AnswerEntry }) {
+  const seconds = useSecondsSince(entry.thinkingSince, !entry.done);
+  const label = entry.done ? entry.latencyMs !== undefined ? `Thought for ${latencyLabel(entry.latencyMs)}` : "Thought it through" : `Thinking · ${seconds}s`;
+  return <span className={`iwd-think ${entry.done ? "" : "is-live"}`} title="Think mode: this screen needed careful reasoning, so the answer takes longer">
+    <Brain size={12} aria-hidden="true" />{label}
+  </span>;
+}
+
+/** What a screenshot of a bug is waiting on in Think mode, before the first words arrive. */
+function ThinkingNote({ debug }: { debug: boolean }) {
+  return <div className="iwd-thinking-note">
+    <p><strong>Thinking it through.</strong> {debug ? "Reading the error, the stack trace and your code to find the exact file, line and fix." : "Working through the problem and its edge cases before answering."}</p>
+    <p className="iwd-dim">This takes longer than a quick answer, usually under a minute.</p>
+  </div>;
 }
 
 /** Copy, and the one-tap follow-ups, under a finished answer. */
@@ -96,13 +124,16 @@ export function DesktopAnswerCard(props: Props) {
         <h2 className="iwd-question"><HelpCircle size={18} aria-hidden="true" /><span>{entry.question}</span></h2>
         <div className="iwd-mode-row">
           <span className={`iwd-mode-chip ${glance ? "is-glance" : ""}`}><Eye size={13} aria-hidden="true" />{glance ? condensable ? "GLANCE" : "GLANCE · SHORT ANSWER" : "FULL ANSWER"}</span>
-          {entry.kind && QUESTION_KIND_LABELS[entry.kind] && <span className={`iwd-kind is-${entry.kind}`}>{QUESTION_KIND_LABELS[entry.kind]}</span>}
-          {entry.latencyMs !== undefined && <span className={`iwd-latency is-${latencyTone(entry.latencyMs)}`} title="Time from the question to the first words on screen"><Zap size={11} aria-hidden="true" />{latencyLabel(entry.latencyMs)}</span>}
-          {!entry.done && <span className="iwd-composing"><i aria-hidden="true" />Composing…</span>}
+          {entry.screenKind === "debug" ? <span className="iwd-kind is-debug">Debug</span>
+            : entry.kind && QUESTION_KIND_LABELS[entry.kind] && <span className={`iwd-kind is-${entry.kind}`}>{QUESTION_KIND_LABELS[entry.kind]}</span>}
+          {entry.thinking ? <ThinkChip key={entry.id} entry={entry} />
+            : entry.latencyMs !== undefined && <span className={`iwd-latency is-${latencyTone(entry.latencyMs)}`} title="Time from the question to the first words on screen"><Zap size={11} aria-hidden="true" />{latencyLabel(entry.latencyMs)}</span>}
+          {!entry.done && !(entry.thinking && !entry.answer) && <span className="iwd-composing"><i aria-hidden="true" />Composing…</span>}
           <button type="button" className="iwd-mode-toggle" onClick={onToggleGlance}>{glance ? "Full answer" : "Glance"}{glanceHint}</button>
         </div>
         <div ref={bodyRef} className="iwd-answer-body" style={{ height: bodyHeight }} tabIndex={0} aria-live={following ? "polite" : "off"}>
-          {entry.answer ? glance ? <GlanceView answer={entry.answer} /> : <AnswerText answer={entry.answer} /> : <p className="iwd-dim">Working on it…</p>}
+          {entry.answer ? glance ? <GlanceView answer={entry.answer} /> : <AnswerText answer={entry.answer} />
+            : entry.thinking ? <ThinkingNote debug={entry.screenKind === "debug"} /> : <p className="iwd-dim">Working on it…</p>}
         </div>
         {entry.sources && entry.sources.length > 0 && <div className="iwd-sources" aria-label="Sources this answer used">
           <span>SOURCES</span>{entry.sources.map(source => <span key={source} className="iwd-source" title={source}><FileText size={11} aria-hidden="true" />{source}</span>)}

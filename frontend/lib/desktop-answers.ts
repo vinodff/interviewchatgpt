@@ -1,5 +1,6 @@
 import type { LiveMessage } from "./protocol";
 import { classifyQuestion, type QuestionKind } from "./question-kind";
+import type { ScreenKind } from "./screen-debug";
 
 /** One question and its answer in the desktop answer card's history (the "2 / 5" pager). */
 export type AnswerEntry = {
@@ -10,6 +11,11 @@ export type AnswerEntry = {
   latencyMs?: number;
   /** Names of the files, stories or repo files the answer drew on. */
   sources?: string[];
+  /** Think mode: a screenshot the model reasoned about at length (a bug, a hard problem), since thinkingSince. */
+  thinking?: boolean;
+  thinkingSince?: number;
+  /** What the screen was, for an answer from a screenshot ("debug": a bug in a project). */
+  screenKind?: ScreenKind;
 };
 const MAX_SOURCES = 3;
 
@@ -22,7 +28,10 @@ export const MAX_ANSWER_ENTRIES = 40;
 export function reduceAnswerEntries(entries: AnswerEntry[], event: LiveMessage): AnswerEntry[] {
   switch (event.type) {
     case "question":
-      return [...entries.filter(entry => entry.id !== event.generation_id), { id: event.generation_id, question: event.question, answer: "", done: false, kind: classifyQuestion(event.question) }].slice(-MAX_ANSWER_ENTRIES);
+      return [...entries.filter(entry => entry.id !== event.generation_id), {
+        id: event.generation_id, question: event.question, answer: "", done: false, kind: classifyQuestion(event.question),
+        ...(event.thinking ? { thinking: true, thinkingSince: Date.now() } : {}), ...(event.screen_kind ? { screenKind: event.screen_kind } : {}),
+      }].slice(-MAX_ANSWER_ENTRIES);
     case "metrics": {
       // The first-token report follows its question at once; it belongs to the newest unfinished answer.
       const firstToken = event.first_token_ms;
@@ -40,6 +49,7 @@ export function reduceAnswerEntries(entries: AnswerEntry[], event: LiveMessage):
         ...entry, answer: event.answer, done: true,
         latencyMs: entry.latencyMs ?? (Number.isFinite(event.latency_ms) ? Math.max(0, Math.round(event.latency_ms)) : undefined),
         ...(sources.length ? { sources } : {}),
+        ...(event.screen_kind ? { screenKind: event.screen_kind } : {}),
       } : entry);
     }
     case "answer_cancelled":
@@ -73,7 +83,7 @@ export function stepEntry(count: number, selected: number | null, delta: number)
 /** One-tap follow-ups on an answer. Which ones show depends on the kind of answer. */
 /** The follow-ups every answer type had first (the home page demo scripts these three). */
 export type BasicRefineKind = "shorter" | "detail" | "example";
-export type RefineKind = BasicRefineKind | "approach" | "code" | "tests" | "explain" | "optimize" | "requirements" | "estimates" | "tradeoffs" | "diagram";
+export type RefineKind = BasicRefineKind | "approach" | "code" | "tests" | "explain" | "optimize" | "requirements" | "estimates" | "tradeoffs" | "diagram" | "cause" | "next";
 export type RefineOption = { kind: RefineKind; label: string };
 export const REFINE_OPTIONS: ReadonlyArray<{ kind: BasicRefineKind; label: string }> = [
   { kind: "shorter", label: "Shorter" },
@@ -98,13 +108,19 @@ const DESIGN_REFINES: ReadonlyArray<RefineOption> = [
   { kind: "diagram", label: "Diagram" },
 ];
 
+/** A bug found from a screenshot: why it broke, and what to try when the fix did not work. */
+const DEBUG_REFINES: ReadonlyArray<RefineOption> = [
+  { kind: "cause", label: "Explain the cause" },
+  { kind: "next", label: "Still broken?" },
+];
+
 export function isBasicRefine(kind: RefineKind): kind is BasicRefineKind {
   return kind === "shorter" || kind === "detail" || kind === "example";
 }
 
 /** The button label for any follow-up. */
 /** Every follow-up button, once each (Full code appears in two sets). */
-export const ALL_REFINE_OPTIONS: ReadonlyArray<RefineOption> = [...REFINE_OPTIONS, ...CODE_REFINES, ...LADDER_REFINES, ...DESIGN_REFINES]
+export const ALL_REFINE_OPTIONS: ReadonlyArray<RefineOption> = [...REFINE_OPTIONS, ...CODE_REFINES, ...LADDER_REFINES, ...DESIGN_REFINES, ...DEBUG_REFINES]
   .filter((option, index, all) => all.findIndex(other => other.kind === option.kind) === index);
 
 export function refineLabel(kind: RefineKind): string {
@@ -115,7 +131,8 @@ export function hasCodeBlock(answer: string): boolean {
   return /```/.test(answer);
 }
 
-export function refineOptionsFor(entry: Pick<AnswerEntry, "answer" | "kind">): ReadonlyArray<RefineOption> {
+export function refineOptionsFor(entry: Pick<AnswerEntry, "answer" | "kind" | "screenKind">): ReadonlyArray<RefineOption> {
+  if (entry.screenKind === "debug") return DEBUG_REFINES;
   if (hasCodeBlock(entry.answer)) return CODE_REFINES;
   if (entry.kind === "coding") return LADDER_REFINES;
   if (entry.kind === "system_design") return DESIGN_REFINES;
@@ -143,6 +160,8 @@ export function refinePrompt(kind: RefineKind, question: string): string {
     case "estimates": return `Follow-up — estimates: for the system design question [${asked}], give a quick back-of-envelope estimate of traffic, storage and bandwidth, stating every assumption as a round number.`;
     case "tradeoffs": return `Follow-up — trade-offs: for the system design question [${asked}], give the three most important design trade-offs, each as the choice, the alternative, and why.`;
     case "diagram": return `Follow-up — diagram: for the system design question [${asked}], draw the high-level architecture as a plain-text box-and-arrow diagram in one fenced text block, then one short line per component.`;
+    case "cause": return `Follow-up — explain the bug: for [${asked}], explain in simple words why this error happens, how the fix in your previous answer solves it, and how to avoid it next time. Keep the exact file and line names.`;
+    case "next": return `Follow-up — still broken: the fix in your previous answer for [${asked}] did not solve it. Give the next most likely causes in order; for each, what to check (the file and line, or the command to run) and the fix. End with the exact screenshots to take next if the cause is still unclear.`;
   }
 }
 

@@ -13,13 +13,25 @@ describe("readSetup", () => {
 
   it("fills empty fields from the saved profile preferences", () => {
     const setup = readSetup(null, { company: "Google", role: "SDE II", language: "Hindi", answer_model: "smart", session_type: "meeting" });
-    expect(setup).toMatchObject({ company: "Google", role: "SDE II", language: "Hindi", model: "smart", sessionType: "meeting" });
+    expect(setup).toMatchObject({ company: "Google", role: "SDE II", language: "Hindi", answerModel: "smart", sessionType: "meeting" });
+  });
+
+  it("defaults the AI model to Auto, moves the old Fast default to Auto, and keeps a choice made since", () => {
+    expect(DEFAULT_SETUP.answerModel).toBe("auto");
+    // Saved before Auto existed, as `model`: Fast was the default, so it becomes Auto; Smart stays.
+    expect(readSetup(JSON.stringify({ model: "fast" })).answerModel).toBe("auto");
+    expect(readSetup(JSON.stringify({ model: "smart" })).answerModel).toBe("smart");
+    expect(readSetup(null, { answer_model: "fast" }).answerModel).toBe("auto");
+    // Chosen since: kept as chosen, Fast included.
+    for (const answerModel of ["auto", "fast", "smart"] as const) expect(readSetup(JSON.stringify({ answerModel, model: "smart" })).answerModel).toBe(answerModel);
+    expect(readSetup(JSON.stringify({ answerModel: "turbo" })).answerModel).toBe("auto");
+    expect(setupPreferences({ ...DEFAULT_SETUP }).answer_model).toBe("auto");
   });
 
   it("rejects unknown values, control characters and oversized text", () => {
     const setup = readSetup(JSON.stringify({ sessionType: "party", model: "gpt-x", language: "Klingon", company: "Acme\u0000Corp", customInstructions: "x".repeat(5000), resumeId: "../etc", docIds: ["a", "a", 5, "b"], humanize: "yes" }));
     expect(setup.sessionType).toBe("interview");
-    expect(setup.model).toBe("fast");
+    expect(setup.answerModel).toBe("auto");
     expect(setup.language).toBe("English");
     expect(setup.company).toBe("Acme Corp");
     expect(setup.customInstructions).toHaveLength(2000);
@@ -46,7 +58,7 @@ describe("source selection", () => {
 
 describe("setupPreferences", () => {
   it("layers session settings over the profile and keeps answers technical without knowledge", () => {
-    const preferences = setupPreferences({ ...DEFAULT_SETUP, company: "Meta", model: "smart", customInstructions: "Use bullet points" }, { answer_style: "balanced", personalization: "grounded" });
+    const preferences = setupPreferences({ ...DEFAULT_SETUP, company: "Meta", answerModel: "smart", customInstructions: "Use bullet points" }, { answer_style: "balanced", personalization: "grounded" });
     expect(preferences).toMatchObject({ answer_style: "balanced", company: "Meta", answer_model: "smart", humanize: true, custom_instructions: "Use bullet points", session_type: "interview", personalization: "technical" });
   });
 

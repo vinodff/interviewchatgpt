@@ -21,6 +21,7 @@ import {
 } from "@/lib/server-supabase";
 import { addUsageSeconds, chargeSession, type BillableSession } from "@/lib/session-usage";
 import { analyzeScreen, MAX_SCREEN_IMAGE_BASE64, validScreenImages } from "@/lib/server-analyze";
+import { sanitizeRepoCode, sanitizeThink } from "@/lib/screen-debug";
 import { MAX_SCREEN_PARTS } from "@/lib/screen-parts";
 import { MCQ_SECONDS_PER_SCREENSHOT } from "@/lib/desktop-setup";
 import { queueWelcomeIfNew } from "@/lib/email-sender";
@@ -29,12 +30,13 @@ export const maxDuration = 30;
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 const limits = new Map<string, { count: number; expires: number }>();
 
-type LimitKind = "answer" | "audio" | "ticket" | "analyze" | "coach";
-const LIMIT_PER_MINUTE: Record<LimitKind, number> = { answer: 30, audio: 60, ticket: 4, analyze: 8, coach: 12 };
+type LimitKind = "answer" | "audio" | "ticket" | "analyze" | "think" | "coach";
+/** "think": Think mode passes on screenshots, which reason at length: each also counts as an analyze. */
+const LIMIT_PER_MINUTE: Record<LimitKind, number> = { answer: 30, audio: 60, ticket: 4, analyze: 8, think: 4, coach: 12 };
 const LIVE_ROUTES = ["live/answer", "live/transcribe", "live/speech-ticket", "live/analyze", "live/debrief"];
 /** The debrief calls the AI outside a live session: signed in, limited per account. */
 const COACH_ROUTES = ["live/debrief"];
-const BODY_LIMIT: Record<string, number> = { "live/speech-ticket": 2048, "live/transcribe": 400000, "live/analyze": MAX_SCREEN_IMAGE_BASE64 + 100000, "live/debrief": 64000 };
+const BODY_LIMIT: Record<string, number> = { "live/speech-ticket": 2048, "live/transcribe": 400000, "live/analyze": MAX_SCREEN_IMAGE_BASE64 + 200000, "live/debrief": 64000 };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function limitKind(path: string): LimitKind {
@@ -588,6 +590,12 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
     const context = body.interview_context === undefined ? null : sanitizeInterviewContext(body.interview_context);
     if (body.interview_context !== undefined && !context) return json({ detail: "Interview context has an unsupported format." }, 400);
     const preferences = (body.preferences || {}) as Record<string, unknown>;
+    // Think mode: the second look at a bug or a hard problem, with code from the repository open in the app.
+    const think = body.think === undefined || body.think === null ? null : sanitizeThink(body.think);
+    if (body.think !== undefined && body.think !== null && !think) return json({ detail: "The Think request has an unsupported format." }, 400);
+    const repoCode = body.repo_code === undefined ? [] : sanitizeRepoCode(body.repo_code);
+    if (!repoCode) return json({ detail: "The repository code has an unsupported format." }, 400);
+    if (think && analyzeAuth && limited(request, "think", analyzeAuth.authId)) return json({ detail: "Too many Think mode answers in a minute. Wait a moment and try again." }, 429);
     // MCQ sessions have no timer: each screenshot uses one minute, charged here on the server once it is answered.
     const mcqCharge = preferences.session_type === "mcq" && analyzeAuth ? images.length : 0;
     if (mcqCharge && analyzeAuth && analyzeAuth.user.minute_limit !== null) {
@@ -600,8 +608,11 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
       async start(controller) {
         const send = (event: unknown) => { if (!cancellation.signal.aborted) controller.enqueue(encoder.encode(JSON.stringify(event) + "\n")); };
         try {
-          const reply = await analyzeScreen(images, preferences, context, preview => send({ type: "preview", question: preview.question, answer: preview.answer }), AbortSignal.any([request.signal, cancellation.signal]));
+          const reply = await analyzeScreen(images, preferences, context, preview => send({ type: "preview", question: preview.question, answer: preview.answer }), AbortSignal.any([request.signal, cancellation.signal]),
+            { projectNotes: typeof body.project_notes === "string" ? body.project_notes : undefined, repoMap: typeof body.repo_map === "string" ? body.repo_map : undefined, repoCode, think });
           if (!reply) send({ type: "error", detail: "Screen analysis is unavailable right now. Try again in a moment." });
+          // The first look wants Think mode: the app asks again with `think` (nothing is charged for this look).
+          else if (reply.think) send({ type: "think", question: reply.question, kind: reply.think.kind, search_terms: reply.think.search_terms, ...(reply.project_notes ? { project_notes: reply.project_notes } : {}) });
           else {
             // Charge only for an answer; a screen with no question costs nothing.
             let user: Record<string, unknown> | undefined;
@@ -612,6 +623,7 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
               user = { ...analyzeAuth.user, minutes_used: minutesUsed, ...(limit !== null ? { credit_minutes_remaining: Math.max(0, Math.round((limit - minutesUsed) * 100) / 100) } : {}) };
             }
             send({ type: "complete", requests_answer: Boolean(reply.answer), speaker_role: "unknown", question: reply.question, answer: reply.answer, evidence: [], keywords: [], latency_ms: Date.now() - started,
+              ...(reply.kind ? { kind: reply.kind } : {}), ...(reply.thought ? { thought: true } : {}), ...(reply.project_notes ? { project_notes: reply.project_notes } : {}),
               ...(user ? { user, charged_minutes: mcqCharge } : {}) });
           }
         } catch { send({ type: "error", detail: "The screen analysis was interrupted. Try again." }); }
