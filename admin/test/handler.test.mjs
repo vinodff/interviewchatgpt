@@ -85,8 +85,8 @@ test("changes need the panel's own header, origin and JSON, and are written to t
   assert.equal((await postMinutes({ "X-IW-Admin": "1", "Content-Type": "text/plain" })).status, 415);
   const ok = await postMinutes({ "X-IW-Admin": "1", Origin: `http://127.0.0.1:${port}` });
   assert.equal(ok.status, 200);
-  assert.deepEqual(JSON.parse(ok.text), { id: "u1", email: "a@x.com", minutesAdded: 15, minuteLimitBefore: 2, minuteLimitAfter: 17 });
-  assert.deepEqual(audits.at(-1), { action: "add_minutes", userId: "u1", email: "a@x.com", minutes: 15, limitBefore: 2, limitAfter: 17, note: "refund" });
+  assert.deepEqual(JSON.parse(ok.text), { id: "u1", email: "a@x.com", minutesAdded: 15, minuteLimitBefore: 5, minuteLimitAfter: 20 });
+  assert.deepEqual(audits.at(-1), { action: "add_minutes", userId: "u1", email: "a@x.com", minutes: 15, limitBefore: 5, limitAfter: 20, note: "refund" });
 });
 
 test("a grant that was applied is reported as done even if the audit log cannot be written", async () => {

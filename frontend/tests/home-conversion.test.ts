@@ -49,7 +49,7 @@ describe("the free offer", () => {
 
   it("the band names both offers and leads to a free sign-up", () => {
     const markup = renderToStaticMarkup(createElement(HomeOfferBand));
-    expect(markup).toContain("2 free live minutes every month");
+    expect(markup).toContain("5 free live minutes every month");
     expect(markup).toContain("Spin to win up to 100 free minutes");
     expect(markup).toContain('href="/interview?signup=1"');
   });

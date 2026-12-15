@@ -3,6 +3,9 @@ export type Plan = { id: PlanId; name: string; minutes: number; amount: number; 
 export type PlanCatalog = { preview: boolean; plans: Plan[]; gateway?: "cashfree" | "stripe" };
 export type PaidPlanId = Exclude<PlanId, "free">;
 
+/** Live minutes every account gets each month, free, no card. Billing, pricing, emails and the apps all read this. */
+export const FREE_MONTHLY_MINUTES = 5;
+
 /** Single source of truth for paid prices (whole rupees). Checkout, verification and display all read this. */
 export const PAID_PLANS: Readonly<Record<PaidPlanId, { name: string; minutes: number; amountInr: number }>> = {
   starter: { name: "Starter", minutes: 20, amountInr: 199 },
@@ -15,7 +18,7 @@ export function buildPlans(checkoutAvailable: boolean): Plan[] {
   const paid = (Object.keys(PAID_PLANS) as PaidPlanId[]).map(id => ({
     id, name: PAID_PLANS[id].name, minutes: PAID_PLANS[id].minutes, amount: PAID_PLANS[id].amountInr * 100, currency: "inr" as const, checkout_available: checkoutAvailable,
   }));
-  return [{ id: "free", name: "Free", minutes: 2, amount: 0, currency: "inr", checkout_available: false }, ...paid];
+  return [{ id: "free", name: "Free", minutes: FREE_MONTHLY_MINUTES, amount: 0, currency: "inr", checkout_available: false }, ...paid];
 }
 
 /** Safe launch prices when account services are offline: display prices, never enable payment. */

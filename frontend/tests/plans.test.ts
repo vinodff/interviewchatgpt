@@ -8,7 +8,7 @@ describe("the three interview plans", () => {
   it("shows transparent monthly prices and distinct allowances", () => {
     const catalog = previewPlans();
     expect(catalog.plans.map(plan => [plan.id, plan.amount, plan.minutes])).toEqual([
-      ["free", 0, 2],
+      ["free", 0, 5],
       ["starter", 19900, 20],
       ["pro", 49900, 60],
       ["value", 99900, 150],

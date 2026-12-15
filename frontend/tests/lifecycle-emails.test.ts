@@ -84,7 +84,7 @@ describe("the emails themselves", () => {
   });
 
   it("promises what the free plan really gives", () => {
-    expect(renderLifecycleEmail("welcome", { unsubscribe }).html).toContain("2 free live minutes every month");
+    expect(renderLifecycleEmail("welcome", { unsubscribe }).html).toContain("5 free live minutes every month");
   });
 });
 

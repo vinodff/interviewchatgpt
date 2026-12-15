@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { mainModel, reasoningFor } from "@/lib/ai-models";
 import { readResponseStream } from "@/lib/answer-stream";
 import { OPENAI_API, openAIHeaders, openAIKey } from "@/lib/openai";
+import { FREE_MONTHLY_MINUTES } from "@/lib/plans";
 
 // ─── Knowledge base ────────────────────────────────────────────────────────
 const KNOWLEDGE = `
@@ -27,7 +28,7 @@ InterviewWin Live is a real-time AI interview assistant that listens during live
 3. Start the conversation — Confirm everyone agrees to AI assistance, select your microphone, and start live assistance.
 
 ## Pricing & Plans (INR, one-time packs, no subscription)
-- **Free**: 2 minutes — ₹0, completely free, no card needed
+- **Free**: ${FREE_MONTHLY_MINUTES} minutes every month — ₹0, completely free, no card needed
 - **Starter**: 20 minutes — ₹199 one-time (₹9.95/min)
 - **Popular (Most popular)**: 60 minutes — ₹499 one-time (₹8.32/min, ~16% cheaper per min vs Starter)
 - **Value (Best value)**: 150 minutes — ₹999 one-time (₹6.66/min, ~33% cheaper per min vs Starter)
@@ -67,7 +68,7 @@ Best experience on Chrome and Edge. Tab audio capture (to hear the interviewer t
 ## Getting Started (Free)
 1. Go to interviewwin.live
 2. Click "Start live interview"
-3. Sign in (or use as guest for 2 free minutes)
+3. Sign in (new accounts get ${FREE_MONTHLY_MINUTES} free minutes every month)
 4. Add your resume in "Resume & projects" (optional but recommended)
 5. Choose your role and preferences
 6. Confirm everyone agrees, pick your microphone, and click Start

@@ -40,7 +40,7 @@ export function AnswerOptions({ setup, onChange }: Props) {
     </ToggleRow>
     <ToggleRow checked={setup.autoAnswer} onChange={autoAnswer => set({ autoAnswer })} icon={<Zap size={15} />} label="Auto AI answer" badge="BETA" tip="On: questions are answered as soon as they’re heard. Off: questions wait until you press Answer." />
     <ToggleRow checked={setup.shortcuts} onChange={shortcuts => set({ shortcuts })} icon={<Keyboard size={15} />} label="Keyboard shortcuts" tip="Drive the overlay from any app without touching the mouse. Turn this off if the keys clash with your code editor.">
-      <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Enter</kbd> answers, <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>A</kbd> analyzes your screen, <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>H</kbd> hides the window. The live menu lists them all.
+      Every key is in the Keyboard shortcuts list on this screen, and in the live menu.
     </ToggleRow>
     <ToggleRow checked={setup.saveSessions} onChange={saveSessions => set({ saveSessions })} icon={<History size={15} />} label="Save to Past Sessions" tip="On: questions and answers are kept so you can review, export or debrief them later, and delete them any time. Off: nothing is saved, the session is titled “not saved”, and you can still debrief it right after it ends.">
       {setup.saveSessions ? "You can delete a saved session from its debrief." : "This session won’t be saved anywhere. Live minutes are still counted."}

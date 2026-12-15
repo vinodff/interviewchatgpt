@@ -203,6 +203,16 @@
 .iwd-steps li { padding-left: 2px; line-height: 1.55; }
 .iwd-steps li::marker { color: var(--iwd-green); font-weight: 700; }
 .iwd-more { border: 1px solid var(--iwd-line); border-radius: 12px; background: var(--iwd-paper); }
+/* Every shortcut, on the start screen before a session. */
+.iwd-keys-guide { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--iwd-line); border-radius: 12px; background: var(--iwd-paper); }
+.iwd-keys-guide header { display: flex; align-items: center; gap: 7px; color: var(--iwd-green); }
+.iwd-keys-guide header strong { flex: 1; color: var(--iwd-ink); font-size: 13px; }
+.iwd-keys-state { font: 700 10.5px/1 var(--iwd-ui); letter-spacing: .04em; text-transform: uppercase; padding: 4px 8px; border-radius: 999px; color: var(--iwd-green); background: rgb(21 103 91 / .1); }
+.iwd-keys-guide ul { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 7px 16px; }
+.iwd-keys-guide li { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 12.5px; color: var(--iwd-ink); }
+.iwd-keys-guide li.is-off { opacity: .45; }
+.iwd-keys-guide .iwd-keys { flex: none; display: inline-flex; align-items: center; gap: 3px; min-width: 128px; }
+.iwd-keys-or { color: var(--iwd-faint); font-size: 11px; padding: 0 1px; }
 .iwd-more > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; cursor: pointer; color: var(--iwd-muted); font-weight: 600; border-radius: 12px; }
 .iwd-more > summary::-webkit-details-marker { display: none; }
 .iwd-more > summary:hover { color: var(--iwd-ink); background: var(--iwd-paper-2); }

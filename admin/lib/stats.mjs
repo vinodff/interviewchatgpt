@@ -2,7 +2,7 @@
  * Pure calculations for the admin panel. Minute allowances mirror frontend/lib/supabase-server.ts
  * (PLAN_LIMITS and allowanceFor); test/stats.test.mjs fails if the two drift apart.
  */
-export const PLAN_LIMITS = { free: 2, starter: 20, pro: 60, value: 150 };
+export const PLAN_LIMITS = { free: 5, starter: 20, pro: 60, value: 150 };
 export const PLAN_NAMES = Object.keys(PLAN_LIMITS);
 /** A session counts as live while its heartbeat (metrics.last_billed_at) is this recent. */
 export const LIVE_WINDOW_MS = 2 * 60 * 1000;

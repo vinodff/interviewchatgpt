@@ -12,7 +12,7 @@ test("listUsers shows this month's usage and allowance, and searches safely", as
   });
   const result = await listUsers(rest, { q: "a,(x)*", page: "2" }, NOW);
   assert.equal(result.page, 2);
-  assert.deepEqual(result.users[0], { id: "u1", name: "Asha", email: "a@x.com", plan: "starter", phone: "", createdAt: "2026-11-01T00:00:00Z", minutesUsed: 5.5, minuteLimit: 22, creditMinutes: 20, referralCode: "", referredBy: "u9" });
+  assert.deepEqual(result.users[0], { id: "u1", name: "Asha", email: "a@x.com", plan: "starter", phone: "", createdAt: "2026-11-01T00:00:00Z", minutesUsed: 5.5, minuteLimit: 25, creditMinutes: 20, referralCode: "", referredBy: "u9" });
   const [users, usage] = rest.calls;
   assert.equal(param(users.params, "or"), "(email.ilike.*a x*,name.ilike.*a x*,phone.ilike.*a x*)");
   assert.equal(param(users.params, "offset"), 2 * PAGE_SIZE);
@@ -53,7 +53,7 @@ test("addMinutes always adds the full grant, even on a paid plan with no credit 
     "users:update": (params, body) => { updates.push({ params, body }); return [{ id: "u1", credit_seconds: body.credit_seconds }]; },
   });
   const result = await addMinutes(rest, "u1", 10);
-  assert.deepEqual(result, { id: "u1", email: "a@x.com", minutesAdded: 10, minuteLimitBefore: 62, minuteLimitAfter: 72 });
+  assert.deepEqual(result, { id: "u1", email: "a@x.com", minutesAdded: 10, minuteLimitBefore: 65, minuteLimitAfter: 75 });
   assert.equal(updates[0].body.credit_seconds, 60 * 60 + 600);
   assert.equal(param(updates[0].params, "credit_seconds"), "eq.0");
 });

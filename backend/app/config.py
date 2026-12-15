@@ -54,7 +54,7 @@ class Settings(BaseSettings):
     public_url: str = "https://www.interviewwin.live"
     cookie_secure: bool = False
     session_days: int = 7
-    free_minutes: int = Field(default=2, ge=0)
+    free_minutes: int = Field(default=5, ge=0)
     starter_minutes: int = Field(default=20, gt=0)
     pro_minutes: int = Field(default=60, gt=0)
     value_minutes: int = Field(default=150, gt=0)

@@ -19,7 +19,8 @@ import { queueWelcomeIfNew } from "./email-sender";
  * error, so the user knows exactly what to set in Vercel.
  */
 
-export const PLAN_LIMITS: Record<string, number> = { free: 2, starter: 20, pro: 60, value: 150 };
+// A plain literal: the admin panel reads it from this file. tests/home-conversion.test.ts keeps "free" equal to FREE_MONTHLY_MINUTES.
+export const PLAN_LIMITS: Record<string, number> = { free: 5, starter: 20, pro: 60, value: 150 };
 
 export function currentMonthKey(): string {
   const now = new Date();

@@ -7,11 +7,13 @@ import { COMPANY_VALUES_LIMIT, companyValuesFor, valuesText } from "@/lib/compan
 import type { DesktopCapabilities } from "@/lib/desktop-bridge";
 import { ANSWER_LANGUAGES, ANSWER_MODELS, CODING_LANGUAGES, MEETING_GOAL_LIMIT, isScreenOnly, looksLikeResume, type AnswerModel, type CodingLanguage, type DesktopSetup, type SessionType } from "@/lib/desktop-setup";
 import { MAX_SCREEN_PARTS } from "@/lib/screen-parts";
+import { shortcutLabel } from "@/lib/desktop-shortcuts";
 import { repoSummaryLine, type RepoIndex } from "@/lib/repo-index";
 import type { Source } from "@/lib/types";
 import { AudioCheck } from "./desktop-setup-audio";
 import { AnswerOptions } from "./desktop-setup-options";
 import { DesktopProfiles } from "./desktop-profiles";
+import { DesktopShortcutGuide } from "./desktop-shortcuts-help";
 import { FieldLabel, Notice, Segmented, StepFooter, ToggleRow } from "./desktop-ui";
 
 /** The code repository opened for Repo mode, and how to open, view or close it. */
@@ -167,9 +169,11 @@ export function DesktopSetupStart({ setup, sources, capabilities, minutesLeft, i
 
     {type === "mcq" && <ol className="iwd-steps">
       <li>Open your test on screen.</li>
-      <li>On a question, press <strong>Analyze</strong> or <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>A</kbd>.</li>
-      <li>Longer than the screen? Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>S</kbd> on each part as you scroll (up to {MAX_SCREEN_PARTS}), then Analyze.</li>
+      <li>On a question, press <strong>Analyze</strong> or <kbd>{shortcutLabel("analyze", capabilities.platform)}</kbd>.</li>
+      <li>Longer than the screen? Press <kbd>{shortcutLabel("add-screen", capabilities.platform)}</kbd> on each part as you scroll (up to {MAX_SCREEN_PARTS}), then Analyze.</li>
     </ol>}
+
+    <DesktopShortcutGuide platform={capabilities.platform} enabled={setup.shortcuts} screenOnly={screenOnly} onEnable={() => set({ shortcuts: true })} />
 
     <details className="iwd-more">
       <summary><span>More options</span><ChevronDown size={14} aria-hidden="true" /></summary>
@@ -193,7 +197,7 @@ export function DesktopSetupStart({ setup, sources, capabilities, minutesLeft, i
         </div>
 
         {screenOnly ? <ToggleRow checked={setup.shortcuts} onChange={shortcuts => set({ shortcuts })} icon={<Keyboard size={15} />} label="Keyboard shortcuts" tip="Analyze and Add screen from your test without touching the mouse.">
-          <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>A</kbd> analyzes, <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>S</kbd> adds a part, <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>H</kbd> hides the window.
+          Every key is in the Keyboard shortcuts list above.
         </ToggleRow> : <>
           <div className="iwd-field">
             <FieldLabel tip="Job descriptions, project notes or anything answers should draw on." action={<AddButton label="Upload a reference document" busy={uploading === "doc"} disabled={uploading !== null} onClick={() => docInput.current?.click()} />}>Reference documents</FieldLabel>

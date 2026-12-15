@@ -19,4 +19,4 @@ export const TOUR_FEATURES: readonly TourFeature[] = [
 /** Where every "try it" button on the home page leads: a new free account. */
 export const SIGNUP_HREF = "/interview?signup=1";
 /** The free plan, as the plans grant it: live minutes every month, no card. */
-export const FREE_MONTHLY_MINUTES = 2;
+export { FREE_MONTHLY_MINUTES } from "./plans";

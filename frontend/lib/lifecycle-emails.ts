@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { SITE_URL } from "./seo";
+import { FREE_MONTHLY_MINUTES } from "./plans";
 
 /**
  * The welcome email and the short follow-up series every new account gets, sent through Resend
@@ -110,7 +111,7 @@ export function renderLifecycleEmail(kind: LifecycleKind, { firstName, unsubscri
         { p: "I'm Vinod, I built InterviewWin. Thanks for signing up." },
         { p: "The quickest way to see how it works: open InterviewWin, press Start, and play any \"Tell me about yourself\" interview video on YouTube in another tab. The answer shows up on your screen as soon as the question ends." },
         { link: app },
-        { p: "One tip: add your resume first, so the answers use your real projects and experience. Your account has 2 free live minutes every month, so you can try it without paying anything." },
+        { p: `One tip: add your resume first, so the answers use your real projects and experience. Your account has ${FREE_MONTHLY_MINUTES} free live minutes every month, so you can try it without paying anything.` },
         { p: "If something doesn't work, or you're not sure how to use it in your interview, just reply to this email. I read every reply myself." },
         sign, stop,
       ],

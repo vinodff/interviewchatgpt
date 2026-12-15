@@ -1,5 +1,6 @@
 "use client";
 import { useState, type FormEvent } from "react";
+import { FREE_MONTHLY_MINUTES } from "@/lib/plans";
 import { Loader2, Mail } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { isDesktopApp } from "@/lib/desktop-bridge";
@@ -51,6 +52,6 @@ export function DesktopSignIn({ onGoogle, waitingForBrowser, error, onCreateAcco
       {formError && <Notice tone="error">{formError}</Notice>}
       <button type="submit" className="iwd-btn iwd-btn-primary iwd-wide" disabled={busy}>{busy && <Loader2 size={15} className="iwd-spin" aria-hidden="true" />}Sign in</button>
     </form>}
-    <p className="iwd-fine">New here? <button type="button" className="iwd-link" onClick={onCreateAccount}>Create a free account</button></p>
+    <p className="iwd-fine">New here? <button type="button" className="iwd-link" onClick={onCreateAccount}>Create a free account</button> and get {FREE_MONTHLY_MINUTES} free live minutes every month.</p>
   </div>;
 }

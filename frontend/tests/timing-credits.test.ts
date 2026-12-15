@@ -14,7 +14,7 @@ describe("plan minutes and free trial timing calculation", () => {
     }),
   });
 
-  it("gives brand new free user 2 minutes free trial", async () => {
+  it("gives brand new free user 5 free minutes", async () => {
     const mockDb = makeMockDb(0);
     const row: UserRow = {
       id: "usr_1",
@@ -32,14 +32,14 @@ describe("plan minutes and free trial timing calculation", () => {
     };
 
     const user = await userShape(mockDb as unknown as Parameters<typeof userShape>[0], row);
-    expect(user.minute_limit).toBe(2);
+    expect(user.minute_limit).toBe(5);
     expect(user.minutes_used).toBe(0);
-    expect((user.minute_limit as number) - user.minutes_used).toBe(2);
-    expect(user.credit_minutes_remaining).toBe(2);
+    expect((user.minute_limit as number) - user.minutes_used).toBe(5);
+    expect(user.credit_minutes_remaining).toBe(5);
   });
 
-  it("shows 0 minutes remaining after user uses the 2 minute free trial", async () => {
-    const mockDb = makeMockDb(120); // 2 minutes used
+  it("shows 0 minutes remaining after user uses the 5 free minutes", async () => {
+    const mockDb = makeMockDb(300); // 5 minutes used
     const row: UserRow = {
       id: "usr_1",
       email: "test@example.com",
@@ -56,14 +56,14 @@ describe("plan minutes and free trial timing calculation", () => {
     };
 
     const user = await userShape(mockDb as unknown as Parameters<typeof userShape>[0], row);
-    expect(user.minute_limit).toBe(2);
-    expect(user.minutes_used).toBe(2);
+    expect(user.minute_limit).toBe(5);
+    expect(user.minutes_used).toBe(5);
     expect((user.minute_limit as number) - user.minutes_used).toBe(0);
     expect(user.credit_minutes_remaining).toBe(0);
   });
 
-  it("adds the full 20 minutes for Starter plan (total 22m), so after 2m free trial user gets 20m remaining instead of 18m", async () => {
-    const mockDb = makeMockDb(120); // 2 minutes used during free trial
+  it("adds the full 20 minutes for Starter plan (total 25m), so after 5 free minutes the user gets 20m remaining", async () => {
+    const mockDb = makeMockDb(300); // 5 minutes used during free trial
     const row: UserRow = {
       id: "usr_1",
       email: "test@example.com",
@@ -80,16 +80,16 @@ describe("plan minutes and free trial timing calculation", () => {
     };
 
     const user = await userShape(mockDb as unknown as Parameters<typeof userShape>[0], row);
-    // Total limit = 2 free + 20 purchased = 22
-    expect(user.minute_limit).toBe(22);
-    expect(user.minutes_used).toBe(2);
+    // Total limit = 5 free + 20 purchased = 25
+    expect(user.minute_limit).toBe(25);
+    expect(user.minutes_used).toBe(5);
     // Remaining is 22 - 2 = 20 (NOT 18!)
     expect((user.minute_limit as number) - user.minutes_used).toBe(20);
     expect(user.credit_minutes_remaining).toBe(20);
   });
 
-  it("adds the full 60 minutes for Pro plan (total 62m), so after 2m free trial user gets 60m remaining", async () => {
-    const mockDb = makeMockDb(120); // 2 minutes used during free trial
+  it("adds the full 60 minutes for Pro plan (total 65m), so after 5 free minutes the user gets 60m remaining", async () => {
+    const mockDb = makeMockDb(300); // 5 minutes used during free trial
     const row: UserRow = {
       id: "usr_1",
       email: "test@example.com",
@@ -106,14 +106,14 @@ describe("plan minutes and free trial timing calculation", () => {
     };
 
     const user = await userShape(mockDb as unknown as Parameters<typeof userShape>[0], row);
-    expect(user.minute_limit).toBe(62);
-    expect(user.minutes_used).toBe(2);
+    expect(user.minute_limit).toBe(65);
+    expect(user.minutes_used).toBe(5);
     expect((user.minute_limit as number) - user.minutes_used).toBe(60);
     expect(user.credit_minutes_remaining).toBe(60);
   });
 
-  it("adds the full 150 minutes for Value plan (total 152m), so after 2m free trial user gets 150m remaining", async () => {
-    const mockDb = makeMockDb(120); // 2 minutes used during free trial
+  it("adds the full 150 minutes for Value plan (total 155m), so after 5 free minutes the user gets 150m remaining", async () => {
+    const mockDb = makeMockDb(300); // 5 minutes used during free trial
     const row: UserRow = {
       id: "usr_1",
       email: "test@example.com",
@@ -130,13 +130,13 @@ describe("plan minutes and free trial timing calculation", () => {
     };
 
     const user = await userShape(mockDb as unknown as Parameters<typeof userShape>[0], row);
-    expect(user.minute_limit).toBe(152);
-    expect(user.minutes_used).toBe(2);
+    expect(user.minute_limit).toBe(155);
+    expect(user.minutes_used).toBe(5);
     expect((user.minute_limit as number) - user.minutes_used).toBe(150);
     expect(user.credit_minutes_remaining).toBe(150);
   });
 
-  it("preserves unused free trial if user purchases before using free minutes (total 22m remaining)", async () => {
+  it("preserves unused free minutes if user purchases before using them (total 25m remaining)", async () => {
     const mockDb = makeMockDb(0); // 0 minutes used
     const row: UserRow = {
       id: "usr_1",
@@ -154,9 +154,9 @@ describe("plan minutes and free trial timing calculation", () => {
     };
 
     const user = await userShape(mockDb as unknown as Parameters<typeof userShape>[0], row);
-    expect(user.minute_limit).toBe(22);
+    expect(user.minute_limit).toBe(25);
     expect(user.minutes_used).toBe(0);
-    expect((user.minute_limit as number) - user.minutes_used).toBe(22);
-    expect(user.credit_minutes_remaining).toBe(22);
+    expect((user.minute_limit as number) - user.minutes_used).toBe(25);
+    expect(user.credit_minutes_remaining).toBe(25);
   });
 });

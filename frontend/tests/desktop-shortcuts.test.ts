@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { PAGE_SHORTCUT_NAMES, parseShortcutStatus } from "@/lib/desktop-bridge";
-import { SHORTCUTS, keyLabels, shortcutAvailability, shortcutFromKey, shortcutLabel } from "@/lib/desktop-shortcuts";
+import { SHORTCUT_GUIDE, SHORTCUTS, guideKeys, keyLabels, shortcutAvailability, shortcutFromKey, shortcutLabel } from "@/lib/desktop-shortcuts";
+import { DesktopShortcutGuide } from "@/components/desktop/desktop-shortcuts-help";
 
 const press = (key: string, mods: { ctrl?: boolean; meta?: boolean; shift?: boolean; alt?: boolean } = {}) =>
   ({ key, ctrlKey: Boolean(mods.ctrl), metaKey: Boolean(mods.meta), shiftKey: Boolean(mods.shift), altKey: Boolean(mods.alt) });
@@ -58,5 +61,26 @@ describe("shortcut status from the app", () => {
     expect(shortcutAvailability("analyze", status)).toBe("taken");
     expect(shortcutAvailability("next", status)).toBe("off");
     expect(shortcutAvailability("answer", null)).toBe("off");
+  });
+});
+
+describe("the shortcut list on the start screen", () => {
+  it("shows every shortcut with this computer's keys, pairs on one row", () => {
+    const windows = renderToStaticMarkup(createElement(DesktopShortcutGuide, { platform: "win32", enabled: true, screenOnly: false, onEnable: () => undefined }));
+    for (const row of SHORTCUT_GUIDE) expect(windows).toContain(row.label);
+    expect(windows).toContain("<kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>↑</kbd><span class=\"iwd-keys-or\" aria-label=\"or\">/</span><kbd>↓</kbd>");
+    expect(windows).toContain("Add a screen part (up to 8)");
+    expect(guideKeys(SHORTCUT_GUIDE[0], "darwin")).toEqual({ shared: ["⌘", "⌥"], last: ["↩"] });
+    // Every shortcut the app registers is on the list.
+    const listed = new Set(SHORTCUT_GUIDE.flatMap(row => row.names));
+    for (const shortcut of SHORTCUTS) expect(listed.has(shortcut.name)).toBe(true);
+  });
+
+  it("drops Answer for an MCQ test, and dims what does not work while shortcuts are off", () => {
+    const test = renderToStaticMarkup(createElement(DesktopShortcutGuide, { platform: "win32", enabled: false, screenOnly: true, onEnable: () => undefined }));
+    expect(test).not.toContain("Answer the latest question");
+    expect(test).toContain("Turn on");
+    expect(test).toContain('<li class="is-off"><span class="iwd-keys"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>A</kbd></span><span>Analyze your screen</span></li>');
+    expect(test).toContain('<li class=""><span class="iwd-keys"><kbd>Ctrl</kbd><kbd>G</kbd></span><span>Glance or full answer</span></li>');
   });
 });

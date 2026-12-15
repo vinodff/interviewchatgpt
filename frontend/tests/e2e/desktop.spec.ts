@@ -68,12 +68,17 @@ test("desktop window: setup flow, live answer, Glance and ending a session", asy
   await page.getByLabel("Position", { exact: true }).fill("Software Engineer");
   await page.getByLabel("Resume", { exact: true }).selectOption(RESUME_ID);
   await expect(page.getByText(/8 min left on your free plan/)).toBeVisible();
+  // Every shortcut is listed before the session starts.
+  const shortcuts = page.getByRole("region", { name: "Keyboard shortcuts" });
+  await expect(shortcuts).toContainText("Analyze your screen");
+  await expect(shortcuts).toContainText("Hide or show this window");
+  await expect(shortcuts.locator("li")).toHaveCount(8);
   await shot(page, "3-setup");
 
   // Everything else waits under More options, on the same screen.
   await page.getByText("More options", { exact: true }).click();
   await expect(page.getByText("Start in Glance mode")).toBeVisible();
-  await expect(page.getByText("Keyboard shortcuts", { exact: true })).toBeVisible();
+  await expect(page.locator(".iwd-more").getByText("Keyboard shortcuts", { exact: true })).toBeVisible();
   await page.getByLabel("Custom instructions (optional)", { exact: true }).fill("Write in points and be concise.");
   await expect(page.getByText("31 / 2000")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Audio" })).toBeVisible();

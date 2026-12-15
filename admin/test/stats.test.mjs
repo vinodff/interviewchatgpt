@@ -13,11 +13,11 @@ test("plan limits match the website's, so the panel shows what users really get"
 });
 
 test("allowance is free minutes plus the larger of plan and credit", () => {
-  assert.equal(allowanceFor("free", 0), 2);
-  assert.equal(allowanceFor("pro", 0), 62);
-  assert.equal(allowanceFor("starter", 1200), 22);
-  assert.equal(allowanceFor("free", 600), 12);
-  assert.equal(allowanceFor("unknown", null), 2);
+  assert.equal(allowanceFor("free", 0), 5);
+  assert.equal(allowanceFor("pro", 0), 65);
+  assert.equal(allowanceFor("starter", 1200), 25);
+  assert.equal(allowanceFor("free", 600), 15);
+  assert.equal(allowanceFor("unknown", null), 5);
 });
 
 test("months and days are UTC, as the website bills them", () => {
