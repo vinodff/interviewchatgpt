@@ -96,4 +96,39 @@ describe("Think mode from a screenshot", () => {
       await live.stop();
     }
   });
+
+  it("keeps the code each screenshot showed, and sends it with Think mode and the next screenshots", async () => {
+    const { live, notify } = await start();
+    const screenCode = [{ file: "src/controllers/postController.js", code: "83| const post = await Post.create({ title });\n84| res.status(201).json(post);" }];
+    doubles.stream
+      .mockImplementationOnce(async (_path: string, _options: RequestInit, emit: Emit) => { emit({ ...firstLook, screen_code: screenCode }); })
+      .mockImplementationOnce(async (_path: string, _options: RequestInit, emit: Emit) => { emit({ type: "complete", question: "Create post fails", answer, kind: "debug", thought: true, unverified: ["const post = new Post(req.body);"] }); })
+      .mockImplementationOnce(async (_path: string, _options: RequestInit, emit: Emit) => { emit({ type: "complete", question: "Next", answer: "Fix it." }); });
+    await live.analyzeImage({ image: "AAAA", mime: "image/jpeg" });
+    const [, second] = analyzeBodies();
+    expect(second.seen_code).toEqual([{ path: "src/controllers/postController.js", start: 83, end: 84, text: "83| const post = await Post.create({ title });\n84| res.status(201).json(post);" }]);
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ type: "answer_complete", unverified: ["const post = new Post(req.body);"] }));
+    // The next screenshot, with a typed note from Chat, carries the code seen so far.
+    await live.analyzeImage({ image: "BBBB", mime: "image/jpeg" }, "solve", { note: "Still 500 after the fix" });
+    expect(analyzeBodies()[2]).toMatchObject({ note: "Still 500 after the fix", seen_code: [{ path: "src/controllers/postController.js", start: 83 }] });
+    await live.stop();
+  });
+
+  it("looks at the last screens again in Think mode when hidden test cases fail", async () => {
+    const { live, notify } = await start();
+    await live.reanalyze("Hidden tests fail", "coding_problem", "Hidden tests: Two sum");
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ error: "Analyze the problem on your screen first, then use this." }));
+    expect(doubles.stream).not.toHaveBeenCalled();
+    doubles.stream
+      .mockImplementationOnce(async (_path: string, _options: RequestInit, emit: Emit) => { emit({ type: "complete", question: "Two sum", answer: "```python\nprint(1)\n```", kind: "coding_problem" }); })
+      .mockImplementationOnce(async (_path: string, _options: RequestInit, emit: Emit) => { emit({ type: "complete", question: "Two sum", answer: "```python\nprint(2)\n```", kind: "coding_problem", thought: true }); });
+    await live.analyzeImage([{ image: "P1", mime: "image/jpeg" }, { image: "P2", mime: "image/jpeg" }]);
+    await live.reanalyze("Hidden tests fail", "coding_problem", "Hidden tests: Two sum");
+    const bodies = analyzeBodies();
+    // One request, straight to Think mode, with the same screens and the note.
+    expect(bodies).toHaveLength(2);
+    expect(bodies[1]).toMatchObject({ images: [{ image: "P1" }, { image: "P2" }], note: "Hidden tests fail", think: { kind: "coding_problem", question: "Hidden tests: Two sum" } });
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ type: "question", question: "Hidden tests: Two sum", thinking: true }));
+    await live.stop();
+  });
 });

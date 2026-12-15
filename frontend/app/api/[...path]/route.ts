@@ -595,6 +595,10 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
     if (body.think !== undefined && body.think !== null && !think) return json({ detail: "The Think request has an unsupported format." }, 400);
     const repoCode = body.repo_code === undefined ? [] : sanitizeRepoCode(body.repo_code);
     if (!repoCode) return json({ detail: "The repository code has an unsupported format." }, 400);
+    // Code the user showed in earlier screenshots of this session, kept by the app (same shape as repository code).
+    const seenCode = body.seen_code === undefined ? [] : sanitizeRepoCode(body.seen_code);
+    if (!seenCode) return json({ detail: "The earlier screen code has an unsupported format." }, 400);
+    if (body.note !== undefined && typeof body.note !== "string") return json({ detail: "The note must be text." }, 400);
     if (think && analyzeAuth && limited(request, "think", analyzeAuth.authId)) return json({ detail: "Too many Think mode answers in a minute. Wait a moment and try again." }, 429);
     // MCQ sessions have no timer: each screenshot uses one minute, charged here on the server once it is answered.
     const mcqCharge = preferences.session_type === "mcq" && analyzeAuth ? images.length : 0;
@@ -609,10 +613,12 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
         const send = (event: unknown) => { if (!cancellation.signal.aborted) controller.enqueue(encoder.encode(JSON.stringify(event) + "\n")); };
         try {
           const reply = await analyzeScreen(images, preferences, context, preview => send({ type: "preview", question: preview.question, answer: preview.answer }), AbortSignal.any([request.signal, cancellation.signal]),
-            { projectNotes: typeof body.project_notes === "string" ? body.project_notes : undefined, repoMap: typeof body.repo_map === "string" ? body.repo_map : undefined, repoCode, think });
+            { note: typeof body.note === "string" ? body.note : undefined, projectNotes: typeof body.project_notes === "string" ? body.project_notes : undefined,
+              repoMap: typeof body.repo_map === "string" ? body.repo_map : undefined, repoCode, seenCode, think });
           if (!reply) send({ type: "error", detail: "Screen analysis is unavailable right now. Try again in a moment." });
           // The first look wants Think mode: the app asks again with `think` (nothing is charged for this look).
-          else if (reply.think) send({ type: "think", question: reply.question, kind: reply.think.kind, search_terms: reply.think.search_terms, ...(reply.project_notes ? { project_notes: reply.project_notes } : {}) });
+          else if (reply.think) send({ type: "think", question: reply.question, kind: reply.think.kind, search_terms: reply.think.search_terms,
+            ...(reply.project_notes ? { project_notes: reply.project_notes } : {}), ...(reply.screen_code ? { screen_code: reply.screen_code } : {}) });
           else {
             // Charge only for an answer; a screen with no question costs nothing.
             let user: Record<string, unknown> | undefined;
@@ -624,6 +630,7 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
             }
             send({ type: "complete", requests_answer: Boolean(reply.answer), speaker_role: "unknown", question: reply.question, answer: reply.answer, evidence: [], keywords: [], latency_ms: Date.now() - started,
               ...(reply.kind ? { kind: reply.kind } : {}), ...(reply.thought ? { thought: true } : {}), ...(reply.project_notes ? { project_notes: reply.project_notes } : {}),
+              ...(reply.screen_code ? { screen_code: reply.screen_code } : {}), ...(reply.unverified ? { unverified: reply.unverified } : {}),
               ...(user ? { user, charged_minutes: mcqCharge } : {}) });
           }
         } catch { send({ type: "error", detail: "The screen analysis was interrupted. Try again." }); }

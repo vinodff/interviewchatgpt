@@ -15,7 +15,8 @@ import { audioTaskKey, type AudioAnswerContext, type PreparedAudioReply } from "
 import { questionMentionsTopic } from "./question-options";
 import { AnsweredQuestions, hasExplicitRequest } from "./repeat-gate";
 import type { CaptureFactory } from "./desktop-audio";
-import { sanitizeProjectNotes, sanitizeSearchTerms, SCREEN_KINDS, type RepoCodePiece, type ScreenKind, type ThinkKind } from "./screen-debug";
+import { sanitizeNote, sanitizeProjectNotes, sanitizeScreenCode, sanitizeSearchTerms, SCREEN_KINDS, type RepoCodePiece, type ScreenKind, type ThinkKind } from "./screen-debug";
+import { SeenCode } from "./seen-code";
 
 export type LocalEvent = { type: "local"; phase?: "capturing" | "connecting" | "listening" | "reconnecting" | "ended"; detail?: string; error?: string; dropped?: number; level?: MicrophoneLevel;
   /** Auto-answer is off and this question was heard: it waits for an explicit Answer. */
@@ -52,8 +53,15 @@ export type LiveStartOptions = {
  */
 export type ScreenRepo = { map: string; code(terms: readonly string[], question: string): RepoCodePiece[] };
 export type ScreenImage = { image: string; mime: "image/jpeg" | "image/png" };
+/**
+ * `note`: the user's message typed in Chat with the screenshots. `think`: go straight to Think mode as this
+ * kind of screen (a follow-up on screens already analyzed), shown with `title` while it thinks.
+ */
+export type AnalyzeImageOptions = { note?: string; think?: ThinkKind; title?: string };
 /** Analyze either solves the task on screen or explains the code there. */
 export type AnalyzeFocus = "solve" | "explain";
+/** Earlier screen code sent with a first look; Think mode gets the full allowance. */
+const FIRST_LOOK_SEEN_CHARS = 8000;
 /** How long a screenshot's first look may take, and Think mode after it (its route allows 150 s). */
 const ANALYZE_TIMEOUT_MS = 40_000;
 const THINK_TIMEOUT_MS = 140_000;
@@ -152,6 +160,10 @@ export class LiveController {
   private screenRepo: ScreenRepo | null = null;
   /** The model's running notes on the project being debugged, sent with the next screenshot. */
   private projectNotes = "";
+  /** Code the user showed in this session's screenshots, as the model copied it with line numbers. */
+  private seenCode = new SeenCode();
+  /** The screens of the last Analyze, for follow-ups that look at them again (hidden test cases). */
+  private lastScreens: ScreenImage[] = [];
   private speechLanguages: string[] = ["en"];
   // With auto-answer off: the latest question heard, answered when the user asks.
   private lastHeardQuestion = "";
@@ -235,10 +247,12 @@ export class LiveController {
    * certain, a hard problem), a second request sends the screens again, with the code the opened repository
    * holds for the names on screen, and the model reasons at length before answering.
    */
-  async analyzeImage(screen: ScreenImage | readonly ScreenImage[], focus: AnalyzeFocus = "solve"): Promise<void> {
+  async analyzeImage(screen: ScreenImage | readonly ScreenImage[], focus: AnalyzeFocus = "solve", options: AnalyzeImageOptions = {}): Promise<void> {
     if (this.stopped || !this.started || !this.session) return;
     const screens = (Array.isArray(screen) ? screen : [screen]) as ScreenImage[];
     if (!screens.length) return;
+    this.lastScreens = screens;
+    const note = sanitizeNote(options.note);
     this.manualSpeechCutoff = Date.now();
     this.resetPendingBrowserSpeech?.();
     this.cancelPendingBrowserAnswer();
@@ -266,21 +280,29 @@ export class LiveController {
     this.notify({ type: "local", detail: focus === "explain" ? `Reading the code on ${reading}…` : `Reading ${reading}…`, error: "" });
     const preferences = focus === "explain" ? { ...(this.currentPreferences || {}), analyze_focus: "explain" } : this.currentPreferences || undefined;
     const pictures = screens.length === 1 ? { image: screens[0].image, mime: screens[0].mime } : { images: screens.map(part => ({ image: part.image, mime: part.mime })) };
-    const body = (extra: Record<string, unknown> = {}) => ({
+    const debugging = preferences?.session_type !== "mcq";
+    const body = (extra: Record<string, unknown>, seen: RepoCodePiece[]) => ({
       ...pictures, preferences, interview_context: this.interviewMemory.context(),
+      ...(note ? { note } : {}),
       ...(this.projectNotes ? { project_notes: this.projectNotes } : {}),
       ...(this.screenRepo?.map ? { repo_map: this.screenRepo.map } : {}),
+      ...(debugging && seen.length ? { seen_code: seen } : {}),
       ...extra,
     });
+    const remember = (event: Record<string, unknown>) => {
+      const notes = sanitizeProjectNotes(event.project_notes);
+      if (notes) this.projectNotes = notes;
+      const code = sanitizeScreenCode(event.screen_code);
+      if (code.length) this.seenCode.remember(code);
+    };
     const onEvent = (event: Record<string, unknown>) => {
       if (superseded() || request.signal.aborted) return;
       if (event.type === "error") throw new Error(typeof event.detail === "string" ? event.detail : "Screen analysis failed. Try again.");
-      if (event.type === "complete") { completed = event; return; }
+      if (event.type === "complete") { completed = event; remember(event); return; }
       if (event.type === "think") {
         const kind = event.kind === "debug" || event.kind === "coding_problem" ? event.kind : "question";
         think = { question: typeof event.question === "string" ? event.question.trim() : "", kind, terms: sanitizeSearchTerms(event.search_terms) };
-        const notes = sanitizeProjectNotes(event.project_notes);
-        if (notes) this.projectNotes = notes;
+        remember(event);
         return;
       }
       if (event.type === "preview" && typeof event.question === "string" && typeof event.answer === "string") {
@@ -293,9 +315,12 @@ export class LiveController {
       }
     };
     try {
-      await streamApi("/live/analyze", { ...post(body()), signal: request.signal }, onEvent);
-      if (superseded()) return;
-      const wanted = think as { question: string; kind: ThinkKind; terms: string[] } | null;
+      // A follow-up can go straight to Think mode (hidden test cases); otherwise the first look decides.
+      if (!options.think) {
+        await streamApi("/live/analyze", { ...post(body({}, this.seenCode.pieces([], this.projectNotes, FIRST_LOOK_SEEN_CHARS))), signal: request.signal }, onEvent);
+        if (superseded()) return;
+      }
+      const wanted = (options.think ? { question: options.title || "", kind: options.think, terms: [] } : think) as { question: string; kind: ThinkKind; terms: string[] } | null;
       if (wanted && !completed) {
         // Think mode: the answer card shows the question at once and that the answer takes longer.
         thinking = true;
@@ -306,7 +331,7 @@ export class LiveController {
         let repoCode: RepoCodePiece[] = [];
         try { repoCode = this.screenRepo && wanted.kind === "debug" ? this.screenRepo.code(wanted.terms, wanted.question) : []; } catch { repoCode = []; }
         await streamApi("/live/analyze", {
-          ...post(body({ think: { question: wanted.question, kind: wanted.kind }, ...(repoCode.length ? { repo_code: repoCode } : {}) })), signal: request.signal,
+          ...post(body({ think: { question: wanted.question, kind: wanted.kind }, ...(repoCode.length ? { repo_code: repoCode } : {}) }, this.seenCode.pieces(wanted.terms, wanted.question))), signal: request.signal,
         }, onEvent);
         if (superseded()) return;
       }
@@ -314,8 +339,6 @@ export class LiveController {
       if (!result) throw new Error("Screen analysis ended early. Try again.");
       // MCQ screenshots are charged by the server, which sends the account's new minutes.
       if (result.user && typeof result.user === "object") this.onUsage?.(result.user as User);
-      const notes = sanitizeProjectNotes(result.project_notes);
-      if (notes) this.projectNotes = notes;
       const question = typeof result.question === "string" ? result.question.trim() : "";
       const answer = typeof result.answer === "string" ? result.answer.trim() : "";
       if (!answer) {
@@ -326,7 +349,9 @@ export class LiveController {
       claim(question);
       this.currentAnswerText = answer;
       const screenKind = SCREEN_KINDS.includes(result.kind as ScreenKind) ? result.kind as ScreenKind : undefined;
-      this.deliver({ type: "answer_complete", generation_id: genId, answer, evidence: [], keywords: [], latency_ms: Date.now() - startedAt, ...(screenKind ? { screen_kind: screenKind } : {}) });
+      const unverified = Array.isArray(result.unverified) ? result.unverified.filter((line): line is string => typeof line === "string").slice(0, 5).map(line => line.slice(0, 300)) : [];
+      this.deliver({ type: "answer_complete", generation_id: genId, answer, evidence: [], keywords: [], latency_ms: Date.now() - startedAt,
+        ...(screenKind ? { screen_kind: screenKind } : {}), ...(unverified.length ? { unverified } : {}) });
       const asked = question || "Task on your screen";
       this.interviewMemory.recordAnswer(genId, asked, answer, asked);
       this.saveTurn(genId, asked, asked, answer, [], startedAt);
@@ -339,6 +364,15 @@ export class LiveController {
       clearTimeout(timeout);
       this.answerRequests.delete(sequence);
     }
+  }
+
+  /**
+   * Look again at the last Analyze's screens with a follow-up note, straight in Think mode: "hidden test
+   * cases fail" for a coding problem. Says so when nothing has been analyzed yet.
+   */
+  async reanalyze(note: string, think: ThinkKind, title: string): Promise<void> {
+    if (!this.lastScreens.length) { this.notify({ type: "local", error: "Analyze the problem on your screen first, then use this." }); return; }
+    await this.analyzeImage(this.lastScreens, "solve", { note, think, title });
   }
 
   /** Whether answers go to the server's copy of this session: signed in, and the user chose to keep it. */
@@ -488,7 +522,7 @@ export class LiveController {
     this.resumeSourceIds = Array.isArray(options.resumeSourceIds) ? options.resumeSourceIds.filter(id => typeof id === "string") : [];
     this.extraEvidence = typeof options.extraEvidence === "function" ? options.extraEvidence : null;
     this.screenRepo = options.screenRepo && typeof options.screenRepo.code === "function" ? options.screenRepo : null;
-    this.projectNotes = "";
+    this.projectNotes = ""; this.seenCode = new SeenCode(); this.lastScreens = [];
     this.speechLanguages = Array.isArray(options.speechLanguages) && options.speechLanguages.length ? [...options.speechLanguages] : ["en"];
     // Mixed-language sessions expect non-English words, so they get no "another language" warning.
     this.nonEnglishWarned = this.speechLanguages.length > 1;

@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { LiveController, type AnalyzeFocus, type LocalEvent, type ScreenImage } from "@/lib/live-controller";
+import { LiveController, type AnalyzeFocus, type AnalyzeImageOptions, type LocalEvent, type ScreenImage } from "@/lib/live-controller";
+import type { ThinkKind } from "@/lib/screen-debug";
 import { initialLiveState, reduceLiveMessage, type LiveMessage, type LiveState, type Transcript } from "@/lib/protocol";
 import { DesktopAudioCapture, type AudioSource, type DesktopAudioLevels } from "@/lib/desktop-audio";
 import { reduceAnswerEntries, refinePrompt, type AnswerEntry, type RefineKind, type SessionStats } from "@/lib/desktop-answers";
@@ -31,8 +32,10 @@ export type DesktopLiveActions = {
   answerHeard(text: string): void;
   /** A one-tap follow-up (shorter, more detail, an example) on an answer. */
   refine(kind: RefineKind, question: string): void;
-  /** One screenshot, or the parts of a long question in the order they were added. */
-  analyze(screen: ScreenImage | readonly ScreenImage[], focus?: AnalyzeFocus): Promise<void>;
+  /** One screenshot, or the parts of a long question in the order they were added, with an optional typed note. */
+  analyze(screen: ScreenImage | readonly ScreenImage[], focus?: AnalyzeFocus, options?: AnalyzeImageOptions): Promise<void>;
+  /** The last Analyze's screens again, in Think mode, with a follow-up note (hidden test cases). */
+  reanalyze(note: string, think: ThinkKind, title: string): Promise<void>;
   setHeld(held: boolean): void;
   setAutoAnswer(on: boolean): void;
   setSource(source: AudioSource, on: boolean): void;
@@ -150,7 +153,8 @@ export function useDesktopLive(callbacks: Callbacks): DesktopLive {
     ask: text => controller.current?.askQuestion(text),
     answerHeard: text => controller.current?.askQuestion(text, false),
     refine: (kind, question) => controller.current?.askQuestion(refinePrompt(kind, question), false, true),
-    analyze: async (screen, focus) => { await controller.current?.analyzeImage(screen, focus); },
+    analyze: async (screen, focus, options) => { await controller.current?.analyzeImage(screen, focus, options); },
+    reanalyze: async (note, think, title) => { await controller.current?.reanalyze(note, think, title); },
     updatePreferences: patch => {
       preferences.current = { ...preferences.current, ...patch };
       controller.current?.setPreferences(preferences.current);

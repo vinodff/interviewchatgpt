@@ -16,6 +16,8 @@ export type AnswerEntry = {
   thinkingSince?: number;
   /** What the screen was, for an answer from a screenshot ("debug": a bug in a project). */
   screenKind?: ScreenKind;
+  /** Lines the fix removes that were on no screenshot or file the model saw: the card warns about them. */
+  unverified?: string[];
 };
 const MAX_SOURCES = 3;
 
@@ -50,6 +52,7 @@ export function reduceAnswerEntries(entries: AnswerEntry[], event: LiveMessage):
         latencyMs: entry.latencyMs ?? (Number.isFinite(event.latency_ms) ? Math.max(0, Math.round(event.latency_ms)) : undefined),
         ...(sources.length ? { sources } : {}),
         ...(event.screen_kind ? { screenKind: event.screen_kind } : {}),
+        ...(event.unverified?.length ? { unverified: event.unverified } : {}),
       } : entry);
     }
     case "answer_cancelled":
@@ -83,7 +86,7 @@ export function stepEntry(count: number, selected: number | null, delta: number)
 /** One-tap follow-ups on an answer. Which ones show depends on the kind of answer. */
 /** The follow-ups every answer type had first (the home page demo scripts these three). */
 export type BasicRefineKind = "shorter" | "detail" | "example";
-export type RefineKind = BasicRefineKind | "approach" | "code" | "tests" | "explain" | "optimize" | "requirements" | "estimates" | "tradeoffs" | "diagram" | "cause" | "next";
+export type RefineKind = BasicRefineKind | "approach" | "code" | "tests" | "explain" | "optimize" | "requirements" | "estimates" | "tradeoffs" | "diagram" | "cause" | "next" | "hidden";
 export type RefineOption = { kind: RefineKind; label: string };
 export const REFINE_OPTIONS: ReadonlyArray<{ kind: BasicRefineKind; label: string }> = [
   { kind: "shorter", label: "Shorter" },
@@ -114,13 +117,29 @@ const DEBUG_REFINES: ReadonlyArray<RefineOption> = [
   { kind: "next", label: "Still broken?" },
 ];
 
+/**
+ * A coding problem answered from the screen: "Hidden tests fail?" looks at the same screens again in Think
+ * mode, checking input reading, constraints and edge cases.
+ */
+const SCREEN_CODE_REFINES: ReadonlyArray<RefineOption> = [
+  { kind: "hidden", label: "Hidden tests fail?" },
+  { kind: "tests", label: "Test cases" },
+  { kind: "optimize", label: "Optimize" },
+];
+
+/** Sent with the screens again when hidden test cases fail. */
+export const HIDDEN_TESTS_NOTE = "My solution passes the sample tests but fails hidden test cases. Re-read the whole problem on these screenshots: the input format (how many test cases, how values are laid out), the output format, and every constraint. Find what makes it fail: wrong input reading or output format, a time limit (the complexity is too slow for the largest input), integer overflow, recursion depth, or an edge case. Then give the corrected complete code, and one line per thing you fixed.";
+
+/** Sent with a fresh screenshot when the user says a fix did not work. */
+export const STILL_BROKEN_NOTE = "I applied the fix from your last answer, but it is still broken. Look at this screen (the error or code as it is now) with everything you know about this project, find the next most likely cause, and give the exact fix. If you need to see more, say exactly what to capture.";
+
 export function isBasicRefine(kind: RefineKind): kind is BasicRefineKind {
   return kind === "shorter" || kind === "detail" || kind === "example";
 }
 
 /** The button label for any follow-up. */
 /** Every follow-up button, once each (Full code appears in two sets). */
-export const ALL_REFINE_OPTIONS: ReadonlyArray<RefineOption> = [...REFINE_OPTIONS, ...CODE_REFINES, ...LADDER_REFINES, ...DESIGN_REFINES, ...DEBUG_REFINES]
+export const ALL_REFINE_OPTIONS: ReadonlyArray<RefineOption> = [...REFINE_OPTIONS, ...CODE_REFINES, ...LADDER_REFINES, ...DESIGN_REFINES, ...DEBUG_REFINES, ...SCREEN_CODE_REFINES]
   .filter((option, index, all) => all.findIndex(other => other.kind === option.kind) === index);
 
 export function refineLabel(kind: RefineKind): string {
@@ -133,6 +152,7 @@ export function hasCodeBlock(answer: string): boolean {
 
 export function refineOptionsFor(entry: Pick<AnswerEntry, "answer" | "kind" | "screenKind">): ReadonlyArray<RefineOption> {
   if (entry.screenKind === "debug") return DEBUG_REFINES;
+  if (entry.screenKind === "coding_problem" && hasCodeBlock(entry.answer)) return SCREEN_CODE_REFINES;
   if (hasCodeBlock(entry.answer)) return CODE_REFINES;
   if (entry.kind === "coding") return LADDER_REFINES;
   if (entry.kind === "system_design") return DESIGN_REFINES;
@@ -161,6 +181,7 @@ export function refinePrompt(kind: RefineKind, question: string): string {
     case "tradeoffs": return `Follow-up — trade-offs: for the system design question [${asked}], give the three most important design trade-offs, each as the choice, the alternative, and why.`;
     case "diagram": return `Follow-up — diagram: for the system design question [${asked}], draw the high-level architecture as a plain-text box-and-arrow diagram in one fenced text block, then one short line per component.`;
     case "cause": return `Follow-up — explain the bug: for [${asked}], explain in simple words why this error happens, how the fix in your previous answer solves it, and how to avoid it next time. Keep the exact file and line names.`;
+    case "hidden": return `Follow-up — hidden tests: ${HIDDEN_TESTS_NOTE} The problem: [${asked}].`;
     case "next": return `Follow-up — still broken: the fix in your previous answer for [${asked}] did not solve it. Give the next most likely causes in order; for each, what to check (the file and line, or the command to run) and the fix. End with the exact screenshots to take next if the cause is still unclear.`;
   }
 }

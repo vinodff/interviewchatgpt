@@ -83,3 +83,66 @@ export function sanitizeThink(value: unknown): { question: string; kind: ThinkKi
   const question = typeof raw.question === "string" ? raw.question.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 300) : "";
   return { question, kind: raw.kind };
 }
+
+/**
+ * Code the model copied from the screenshot, one entry per file: each line starts with the editor's line
+ * number and a bar ("84| res.status(500)"), or has no number when none was visible. The desktop keeps
+ * these for the session, so later screenshots and Think mode work from code the user really has.
+ */
+export type ScreenCode = { file: string; code: string };
+export const SCREEN_CODE_LIMITS = { files: 4, fileChars: 6000 } as const;
+/** The user's own message sent with screenshots from Chat. */
+export const NOTE_LIMIT = 2000;
+
+export function sanitizeNote(value: unknown): string {
+  return block(value, NOTE_LIMIT);
+}
+
+export function sanitizeScreenCode(value: unknown): ScreenCode[] {
+  if (!Array.isArray(value)) return [];
+  const files: ScreenCode[] = [];
+  for (const item of value) {
+    if (files.length >= SCREEN_CODE_LIMITS.files) break;
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const raw = item as Record<string, unknown>;
+    const code = block(raw.code, SCREEN_CODE_LIMITS.fileChars);
+    if (!code) continue;
+    const file = typeof raw.file === "string" ? raw.file.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, REPO_CODE_LIMITS.pathChars) : "";
+    files.push({ file, code });
+  }
+  return files;
+}
+
+/** "84| text" → line 84 and its text; a line without a number keeps line null. */
+export function numberedLines(code: string): Array<{ line: number | null; text: string }> {
+  return code.split("\n").map(raw => {
+    const match = /^\s*(\d{1,6})\s?\|\s?(.*)$/.exec(raw);
+    return match ? { line: Number(match[1]), text: match[2] } : { line: null, text: raw };
+  });
+}
+
+const squash = (text: string) => text.replace(/\s+/g, " ").trim();
+
+/**
+ * The lines a fix removes (the "-" lines of its diff blocks) that appear in none of the code the model was
+ * given or copied: they were guessed, so the card warns the user to check them. Short lines ("}", "")
+ * are not checked. Empty when there is no known code to check against.
+ */
+export function unverifiedLines(answer: string, known: readonly string[]): string[] {
+  const texts = known.map(text => numberedLines(text).map(item => squash(item.text)).join("\n")).filter(Boolean);
+  if (!texts.length) return [];
+  const lines = new Set(texts.flatMap(text => text.split("\n")));
+  // Without any spacing, so a long line the editor wrapped and the model joined back still matches.
+  const compact = texts.join("\n").replace(/\s+/g, "");
+  const missing: string[] = [];
+  for (const fence of answer.matchAll(/```diff[^\n]*\n([\s\S]*?)```/g)) {
+    for (const raw of fence[1].split("\n")) {
+      if (!raw.startsWith("-") || raw.startsWith("---")) continue;
+      const removed = squash(raw.slice(1).replace(/^\s*\d{1,6}\s?\|\s?/, ""));
+      if (removed.length < 6 || lines.has(removed) || compact.includes(removed.replace(/\s+/g, ""))) continue;
+      if (!missing.includes(removed)) missing.push(removed);
+      if (missing.length >= 5) return missing;
+    }
+  }
+  return missing;
+}

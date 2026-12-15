@@ -22,6 +22,18 @@ const answer = [
   "**Check:** reload the page: the list renders and the console has no TypeError.",
 ].join("\n");
 
+const debugAnswer = [
+  "**Problem:** POST /api/posts returns 500.",
+  "**Where:** `src/controllers/postController.js` line 83, in createPost.",
+  "**Why:** the author is never set, and the schema requires it.",
+  "**Fix:**",
+  "1. `src/controllers/postController.js` line 83: pass the author.",
+  "```diff\n- const post = new Post(req.body);\n+ const post = await Post.create({ title, body, author: userId });\n```",
+  "Why: the schema rejects a post without an author.",
+  "**Need to see:**",
+  "1. Open src/models/Post.js and capture the whole file, then Analyze.",
+].join("\n");
+
 test.use({ viewport: { width: 1100, height: 900 }, permissions: ["microphone", "clipboard-read", "clipboard-write"], launchOptions: { args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] } });
 
 async function desktopApp(page: Page) {
@@ -56,7 +68,22 @@ async function desktopApp(page: Page) {
     const body = JSON.parse((route.request() as Request).postData() || "{}") as Record<string, unknown>;
     analyses.push(body);
     const ndjson = (events: unknown[]) => ({ status: 200, contentType: "application/x-ndjson", body: events.map(event => JSON.stringify(event)).join("\n") + "\n" });
-    if (!body.think) {
+    const think = body.think as { kind?: string } | undefined;
+    if (body.note && !think) {
+      await route.fulfill(ndjson([{ type: "complete", requests_answer: true, speaker_role: "unknown", question: "Create post fails with 500", answer: debugAnswer, evidence: [], keywords: [], latency_ms: 4200, kind: "debug",
+        screen_code: [{ file: "src/controllers/postController.js", code: "83| const post = await Post.create({ title, body });" }], unverified: ["const post = new Post(req.body);"] }]));
+      return;
+    }
+    // After a Chat message, a plain Analyze in this test shows a coding problem.
+    if (!think && analyses.some(item => item.note)) {
+      await route.fulfill(ndjson([{ type: "complete", requests_answer: true, speaker_role: "unknown", question: "Two sum", answer: "```python\nprint(solve())\n```\nHidden tests: O(n).", evidence: [], keywords: [], latency_ms: 3000, kind: "coding_problem" }]));
+      return;
+    }
+    if (think?.kind === "coding_problem") {
+      await route.fulfill(ndjson([{ type: "complete", requests_answer: true, speaker_role: "unknown", question: "Two sum", answer: "```python\nimport sys\n```\nHidden tests: fixed input reading.", evidence: [], keywords: [], latency_ms: 9000, kind: "coding_problem", thought: true }]));
+      return;
+    }
+    if (!think) {
       await route.fulfill(ndjson([{ type: "think", question: "TypeError in UserCard.tsx", kind: "debug", search_terms: ["src/components/UserCard.tsx:42", "UserCard"], project_notes: "Next.js shop. Bug: users undefined in UserCard." }]));
       return;
     }
@@ -116,5 +143,51 @@ test("desktop Think mode: Analyze on a bug reads the opened repository and answe
   const code = analyses[1].repo_code as Array<{ path: string; text: string }>;
   expect(code[0].path).toBe("src/components/UserCard.tsx");
   expect(code[0].text).toContain("42|   return users.map");
+  expect(errors).toEqual([]);
+});
+
+test("desktop Chat: a typed message goes with the attached screen, a guessed line is flagged, and hidden tests are checked again", async ({ page }) => {
+  test.setTimeout(60000);
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  const analyses = await desktopApp(page);
+  await page.goto("/desktop");
+  await page.getByRole("button", { name: /Free session/ }).click();
+  await page.getByLabel(/rules allow AI assistance/).check();
+  await page.getByRole("button", { name: /Start interview/ }).click();
+  const toolbar = page.getByRole("toolbar", { name: "Live session controls" });
+  await toolbar.getByRole("button", { name: "Chat" }).click();
+
+  await page.getByRole("button", { name: "Attach your screen" }).click();
+  await expect(page.getByPlaceholder("Ask about the attached screen…")).toBeVisible();
+  await page.getByLabel("Type a question").fill("Create post gives 500 error, where is the bug?");
+  await shot(page, "chat-1-attached");
+  await page.getByRole("button", { name: "Send the message with the attached screens" }).click();
+
+  await expect(page.locator(".iwd-question")).toHaveText("Create post fails with 500");
+  await expect(page.locator(".iwd-unverified")).toContainText("const post = new Post(req.body);");
+  await expect(page.locator(".iwd-next-capture")).toBeVisible();
+  await page.locator(".iwd-answer-body").evaluate(body => body.scrollTo(0, body.scrollHeight));
+  await shot(page, "chat-2-flagged");
+  expect(analyses[0]).toMatchObject({ note: "Create post gives 500 error, where is the bug?" });
+  expect(analyses[0]).not.toHaveProperty("think");
+
+  // "Still broken?" looks at the screen as it is now, in Think mode, with the code seen so far.
+  await page.getByRole("button", { name: "Still broken?" }).click();
+  await expect(page.locator(".iwd-think")).toContainText("Thought for", { timeout: 15000 });
+  expect(analyses[1]).toMatchObject({ think: { kind: "debug" }, seen_code: [expect.objectContaining({ start: 83 })] });
+  expect(String(analyses[1].note)).toContain("still broken");
+
+  // A coding problem from the screen, then "Hidden tests fail?" looks at the same screen again in Think mode.
+  await toolbar.getByRole("button", { name: "Analyze" }).click();
+  await expect(page.locator(".iwd-question")).toHaveText("Two sum");
+  await page.getByRole("button", { name: "Hidden tests fail?" }).click();
+  await expect(page.locator(".iwd-answer-body")).toContainText("fixed input reading");
+  await expect(page.locator(".iwd-think")).toContainText("Thought for");
+  const last = analyses.at(-1)!;
+  expect(last).toMatchObject({ think: { kind: "coding_problem" } });
+  expect(String(last.note)).toContain("hidden test cases");
+  // The code seen in the first screenshot goes along.
+  expect(last.seen_code).toEqual([expect.objectContaining({ path: "src/controllers/postController.js", start: 83 })]);
   expect(errors).toEqual([]);
 });

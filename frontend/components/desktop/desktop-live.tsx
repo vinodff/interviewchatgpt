@@ -2,7 +2,7 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { ImagePlus, Layers, Loader2, MessageSquare, Mic, MicOff, Minus, Monitor, MonitorOff, MoreVertical, MousePointerClick, Move, ScanSearch, ScrollText, Send, Sparkles, X } from "lucide-react";
 import { desktopBridge, isDesktopApp, type DesktopShortcut, type ShortcutName, type ShortcutStatus } from "@/lib/desktop-bridge";
-import { stepEntry, type RefineKind } from "@/lib/desktop-answers";
+import { HIDDEN_TESTS_NOTE, STILL_BROKEN_NOTE, stepEntry, type RefineKind } from "@/lib/desktop-answers";
 import { shortcutAvailability, shortcutFromKey, shortcutLabel } from "@/lib/desktop-shortcuts";
 import { CODING_HELP_OPTIONS, DELIVERY_OPTIONS, LENGTH_OPTIONS, isScreenOnly, type DesktopSetup } from "@/lib/desktop-setup";
 import type { AnalyzeFocus, ScreenImage } from "@/lib/live-controller";
@@ -173,13 +173,24 @@ export function DesktopLiveOverlay({ live, user, setup, overlayWidth, onOverlayW
       const added = freshParts(parts, Date.now());
       const screen = await bridge.captureScreen();
       if (!screen && !added.length) { setNotice("Your screen couldn’t be captured. Check screen-recording permission and try again."); return; }
-      const all: ScreenImage[] = (screen ? addScreenPart(added, screen, Date.now()).parts : added).map(part => ({ image: part.image, mime: part.mime }));
-      setParts([]);
-      if (all.length === 1) { await live.analyze(all[0], focus); return; }
-      const fitted = await fitScreenParts(all);
-      if (!fitted) { setNotice("These screens are too large to send together. Add fewer parts and try again."); return; }
-      await live.analyze(fitted, focus);
+      await sendScreens((screen ? addScreenPart(added, screen, Date.now()).parts : added).map(part => ({ image: part.image, mime: part.mime })), focus);
     } finally { setAnalyzing(false); }
+  }
+  /** One screen, or the parts fitted together, to the AI with an optional typed note. */
+  async function sendScreens(all: ScreenImage[], focus: AnalyzeFocus, note?: string) {
+    setParts([]);
+    const options = note ? { note } : undefined;
+    if (all.length === 1) { await live.analyze(all[0], focus, options); return; }
+    const fitted = await fitScreenParts(all);
+    if (!fitted) { setNotice("These screens are too large to send together. Add fewer parts and try again."); return; }
+    await live.analyze(fitted, focus, options);
+  }
+  /** Chat with screens attached: the attached screens and the typed message go together. */
+  async function sendAttached(note: string) {
+    const attached = freshParts(parts, Date.now());
+    if (!attached.length) { setParts([]); showNextAnswer(); live.ask(note); return; }
+    setAnalyzing(true); showNextAnswer();
+    try { await sendScreens(attached.map(part => ({ image: part.image, mime: part.mime })), "solve", note); } finally { setAnalyzing(false); }
   }
   function clearParts() { setParts([]); setNotice("Added screens cleared."); }
   function cycleDelivery() {
@@ -202,11 +213,29 @@ export function DesktopLiveOverlay({ live, user, setup, overlayWidth, onOverlayW
   function sendChat(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = chatText.trim();
-    if (!text) return;
-    showNextAnswer(); live.ask(text); setChatText("");
+    if (!text || analyzing) return;
+    setChatText("");
+    if (parts.length) { void sendAttached(text); return; }
+    showNextAnswer(); live.ask(text);
   }
   function answerLine(text: string) { showNextAnswer(); live.answerHeard(text); }
-  function refine(kind: RefineKind, question: string) { showNextAnswer(); live.refine(kind, question); }
+  function refine(kind: RefineKind, question: string) {
+    showNextAnswer();
+    // Hidden test cases: the same screens again, in Think mode, rather than a text follow-up without them.
+    if (kind === "hidden") { void live.reanalyze(HIDDEN_TESTS_NOTE, "coding_problem", `Hidden tests: ${question}`.slice(0, 200)); return; }
+    // A fix that did not work: the screen as it is now (the new error), in Think mode, with all the code seen so far.
+    if (kind === "next" && inApp) { void stillBroken(question); return; }
+    live.refine(kind, question);
+  }
+  async function stillBroken(question: string) {
+    if (analyzing || capturing) return;
+    setAnalyzing(true);
+    try {
+      const screen = await bridge.captureScreen();
+      if (!screen) { live.refine("next", question); return; }
+      await live.analyze({ image: screen.image, mime: screen.mime }, "solve", { note: STILL_BROKEN_NOTE, think: "debug", title: `Still broken: ${question}`.slice(0, 200) });
+    } finally { setAnalyzing(false); }
+  }
   function scrollAnswer(direction: 1 | -1) {
     const element = body.current;
     if (element) element.scrollBy({ top: direction * Math.max(MIN_SCROLL_PX, element.clientHeight * SCROLL_FRACTION), behavior: "smooth" });
@@ -330,13 +359,19 @@ export function DesktopLiveOverlay({ live, user, setup, overlayWidth, onOverlayW
     <p className="iwd-caption" aria-live="off">{caption}</p>
     {parts.length > 0 && <div className="iwd-parts" role="status">
       <Layers size={14} aria-hidden="true" />
-      <span>{parts.length} of {MAX_SCREEN_PARTS} screens added. {parts.length < MAX_SCREEN_PARTS ? <>Scroll and add the next part{keyFor("add-screen") ? ` (${keyFor("add-screen")})` : ""}, or </> : null}Analyze{keyFor("analyze") ? ` (${keyFor("analyze")})` : ""} to answer from {parts.length < MAX_SCREEN_PARTS ? "all of them plus this screen" : "them"}.</span>
+      {chatOpen ? <span>{parts.length} of {MAX_SCREEN_PARTS} screens attached. Type your message and send it with them{parts.length < MAX_SCREEN_PARTS ? ", or scroll and attach the next part" : ""}.</span>
+        : <span>{parts.length} of {MAX_SCREEN_PARTS} screens added. {parts.length < MAX_SCREEN_PARTS ? <>Scroll and add the next part{keyFor("add-screen") ? ` (${keyFor("add-screen")})` : ""}, or </> : null}Analyze{keyFor("analyze") ? ` (${keyFor("analyze")})` : ""} to answer from {parts.length < MAX_SCREEN_PARTS ? "all of them plus this screen" : "them"}.</span>}
       <button type="button" onClick={clearParts} aria-label="Clear added screens"><X size={13} /></button>
     </div>}
     {clickThrough && <p className="iwd-passthrough" role="status"><MousePointerClick size={14} aria-hidden="true" />Click-through is on: clicks reach the app behind. Press {keyFor("click-through")} to use this window again.</p>}
     {chatOpen && <form className="iwd-chat" onSubmit={sendChat}>
-      <input autoFocus value={chatText} maxLength={4000} placeholder="Type a question for the AI…" aria-label="Type a question" onChange={event => setChatText(event.target.value)} />
-      <button type="submit" disabled={!chatText.trim()} aria-label="Send question"><Send size={15} /></button>
+      <button type="button" className="iwd-chat-attach" onClick={() => { void addScreen(); }} disabled={analyzing || capturing}
+        aria-label={parts.length ? `Attach another screen (${parts.length} attached)` : "Attach your screen"} title="Attach your screen to this message. Scroll or switch windows and attach more, then type and send.">
+        {capturing ? <Loader2 size={15} className="iwd-spin" /> : <ImagePlus size={15} />}{parts.length > 0 && <b aria-hidden="true">{parts.length}</b>}
+      </button>
+      <input autoFocus value={chatText} maxLength={4000} placeholder={parts.length ? `Ask about the ${parts.length === 1 ? "attached screen" : `${parts.length} attached screens`}…` : "Type a question, or attach your screen first…"}
+        aria-label="Type a question" onChange={event => setChatText(event.target.value)} />
+      <button type="submit" disabled={!chatText.trim() || analyzing} aria-label={parts.length ? "Send the message with the attached screens" : "Send question"}><Send size={15} /></button>
     </form>}
     {helpOpen && <DesktopShortcutsHelp status={shortcutStatus} platform={platform} inApp={inApp} requested={setup.shortcuts} onClose={() => setHelpOpen(false)} />}
     {transcriptOpen && <DesktopTranscript transcripts={state.transcripts} pendingQuestion={pendingQuestion} onAnswer={answerLine} />}

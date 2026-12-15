@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { buildRepoIndex, parseRepoSnapshot, repoDebugCode, repoDebugMap, repoTree } from "@/lib/repo-index";
-import { REPO_CODE_LIMITS, REPO_MAP_LIMIT, sanitizeProjectNotes, sanitizeRepoCode, sanitizeSearchTerms, sanitizeThink } from "@/lib/screen-debug";
-import { reduceAnswerEntries, refineOptionsFor, refinePrompt } from "@/lib/desktop-answers";
+import { numberedLines, REPO_CODE_LIMITS, REPO_MAP_LIMIT, sanitizeNote, sanitizeProjectNotes, sanitizeRepoCode, sanitizeScreenCode, sanitizeSearchTerms, sanitizeThink, unverifiedLines } from "@/lib/screen-debug";
+import { SeenCode } from "@/lib/seen-code";
+import { HIDDEN_TESTS_NOTE, reduceAnswerEntries, refineOptionsFor, refinePrompt } from "@/lib/desktop-answers";
 import { thinksFirst } from "@/lib/server-answer";
 import { AnswerText } from "@/components/desktop/answer-text";
 
@@ -140,5 +141,67 @@ describe("the Auto AI model for spoken questions", () => {
     expect(thinksFirst({ answer_model: "fast" }, "Design a URL shortener", true, false)).toBe(false);
     expect(thinksFirst({ answer_model: "smart" }, "What is a REST API?", false, false)).toBe(true);
     expect(thinksFirst({}, "Design a URL shortener", true, false)).toBe(false);
+  });
+});
+
+describe("grounding a fix in code the AI saw", () => {
+  const known = ["83| const post = await Post.create({ title, body });\n84| res.status(201).json(post);", "1| import express from 'express';"];
+  const fix = (removed: string) => `**Fix:**\n\`\`\`diff\n- ${removed}\n+ const post = await Post.create({ title, body, author });\n  res.status(201).json(post);\n\`\`\``;
+
+  it("accepts removed lines copied from the screen, whatever their spacing or line number", () => {
+    expect(unverifiedLines(fix("const post = await Post.create({ title, body });"), known)).toEqual([]);
+    expect(unverifiedLines(fix("83|   const post  = await Post.create({ title, body });"), known)).toEqual([]);
+    // A line the editor wrapped, joined back by the model.
+    expect(unverifiedLines(fix("res.status(201).json(post);"), ["84| res.status(201)\n85| .json(post);"].map(text => text))).toEqual([]);
+  });
+
+  it("flags a removed line no screenshot or file showed, and checks nothing without known code", () => {
+    expect(unverifiedLines(fix("const post = new Post(req.body);"), known)).toEqual(["const post = new Post(req.body);"]);
+    expect(unverifiedLines(fix("const post = new Post(req.body);"), [])).toEqual([]);
+    // Short lines and code outside diff blocks are not checked.
+    expect(unverifiedLines("```diff\n- }\n```\n```js\nconst made = up();\n```", known)).toEqual([]);
+  });
+
+  it("reads numbered and unnumbered lines, and keeps screen code and notes bounded", () => {
+    expect(numberedLines("12| a = 1\n  13 |b\nplain")).toEqual([{ line: 12, text: "a = 1" }, { line: 13, text: "b" }, { line: null, text: "plain" }]);
+    expect(sanitizeScreenCode([{ file: "a.js", code: "1| x" }, { code: "" }, "bad", ...Array(6).fill({ file: "b.js", code: "2| y" })])).toHaveLength(4);
+    expect(sanitizeScreenCode([{ file: "a\u0000.js", code: "1| x" }])).toEqual([{ file: "a.js", code: "1| x" }]);
+    expect(sanitizeNote("n".repeat(3000))).toHaveLength(2000);
+  });
+});
+
+describe("the code a session has seen", () => {
+  it("joins screenshots of one file by line number, and lets a newer copy win", () => {
+    const seen = new SeenCode();
+    seen.remember([{ file: "postController.js", code: "80| export const createPost = async (req, res) => {\n81|   try {" }]);
+    seen.remember([{ file: "src/controllers/postController.js", code: "81|   try {\n82|     const { title } = req.body;\n83|     const post = await Post.create({ title });" }]);
+    seen.remember([{ file: "src/controllers/postController.js", code: "83|     const post = await Post.create({ title, body });" }]);
+    expect(seen.size).toBe(1);
+    const [piece] = seen.pieces([], "");
+    expect(piece).toMatchObject({ path: "src/controllers/postController.js", start: 80, end: 83 });
+    expect(piece.text).toContain("83|     const post = await Post.create({ title, body });");
+    expect(sanitizeRepoCode(seen.pieces([], ""))).toEqual(seen.pieces([], ""));
+  });
+
+  it("sends the files the error names first, then the latest, within the limit", () => {
+    const seen = new SeenCode();
+    seen.remember([{ file: "src/routes/postRoutes.js", code: "1| router.post('/', createPost);" }]);
+    for (let file = 0; file < 30; file++) seen.remember([{ file: `src/f${file}.js`, code: Array.from({ length: 80 }, (_, line) => `${line + 1}| const v${line} = "${"x".repeat(40)}";`).join("\n") }]);
+    seen.remember([{ file: "", code: "res.status(500)\nconsole.error(error)" }]);
+    expect(seen.size).toBe(24);
+    const pieces = seen.pieces(["src/f20.js:40"], "", 9000);
+    expect(pieces[0].path).toBe("src/f20.js");
+    expect(pieces.reduce((sum, piece) => sum + piece.text.length, 0)).toBeLessThanOrEqual(9000);
+    // Pieces past the limit are cut at a line, keeping their last line number right.
+    for (const piece of pieces) expect(piece.text.split("\n").at(-1)).toMatch(new RegExp(`^${piece.end}\\| |^res|^console`));
+  });
+});
+
+describe("a coding problem from the screen", () => {
+  it("offers to look again for hidden test cases", () => {
+    expect(refineOptionsFor({ answer: "```python\nprint(1)\n```", kind: "coding", screenKind: "coding_problem" }).map(option => option.label)).toEqual(["Hidden tests fail?", "Test cases", "Optimize"]);
+    expect(refineOptionsFor({ answer: "```python\nprint(1)\n```", kind: "coding" }).map(option => option.label)).not.toContain("Hidden tests fail?");
+    expect(HIDDEN_TESTS_NOTE).toMatch(/input format/i);
+    expect(refinePrompt("hidden", "Two sum")).toContain("[Two sum]");
   });
 });

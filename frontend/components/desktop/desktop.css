@@ -271,6 +271,8 @@
 .iwd-chat { display: flex; gap: 6px; padding: 5px; border-radius: 14px; background: rgb(var(--iwd-night) / .94); border: 1px solid rgb(255 255 255 / .08); }
 .iwd-chat input { flex: 1; min-width: 0; height: 36px; padding: 0 12px; border: 1px solid var(--iwd-night-line); border-radius: 10px; background: rgb(255 255 255 / .05); color: var(--iwd-night-text); outline: none; }
 .iwd-chat input:focus { border-color: var(--iwd-mint); }
+.iwd-chat .iwd-chat-attach { position: relative; background: rgb(255 255 255 / .07); color: var(--iwd-night-text); }
+.iwd-chat .iwd-chat-attach b { position: absolute; top: -5px; right: -5px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; font: 700 10px/17px var(--iwd-ui); background: var(--iwd-mint); color: var(--iwd-mint-ink); }
 .iwd-chat button { display: grid; place-items: center; width: 40px; border: 0; border-radius: 10px; background: var(--iwd-mint); color: var(--iwd-mint-ink); }
 .iwd-live-notice { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 12px; border-radius: 11px; background: rgb(var(--iwd-night) / .94); border: 1px solid #6b4a2b; color: #ffd9a8; font-size: 12px; }
 .iwd-live-notice button { display: grid; place-items: center; border: 0; background: none; color: inherit; }
@@ -411,6 +413,12 @@
 .iwd-think { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 8px; border-radius: 999px; font: 600 11px/1 var(--iwd-ui); font-variant-numeric: tabular-nums; color: #e3d1ff; background: rgb(167 139 250 / .16); }
 .iwd-think.is-live svg { animation: iwd-blink 1.4s ease-in-out infinite; }
 .iwd-thinking-note { display: grid; gap: 6px; }
+.iwd-unverified { display: flex; gap: 8px; margin-top: 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid rgb(251 191 36 / .35); background: rgb(251 191 36 / .08); color: #fde7b0; font-size: 13px; }
+.iwd-unverified svg { flex: none; margin-top: 2px; }
+.iwd-unverified p { margin: 0 0 6px; }
+.iwd-unverified ul { margin: 0 0 6px; padding-left: 16px; list-style: disc; }
+.iwd-unverified code { font-size: 12px; overflow-wrap: anywhere; }
+.iwd-next-capture { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--iwd-night-line); color: var(--iwd-night-muted); font-size: 12.5px; }
 .iwd-thinking-note p { margin: 0; }
 .iwd-latency { display: inline-flex; align-items: center; gap: 3px; font: 600 11px/1 var(--iwd-mono); font-variant-numeric: tabular-nums; color: var(--iwd-night-muted); }
 .iwd-latency.is-fast { color: var(--iwd-mint); }

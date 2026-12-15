@@ -11,7 +11,7 @@ export type LiveMessage =
   /** `thinking`: a screenshot answered in Think mode (it takes longer). `screen_kind`: what the screen was. */
   | { type: "question"; generation_id: string; question: string; project_id?: string | null; keywords: string[]; thinking?: boolean; screen_kind?: ScreenKind }
   | { type: "answer_delta"; generation_id: string; text: string }
-  | { type: "answer_complete"; generation_id: string; answer: string; evidence: Evidence[]; keywords: string[]; latency_ms: number; screen_kind?: ScreenKind }
+  | { type: "answer_complete"; generation_id: string; answer: string; evidence: Evidence[]; keywords: string[]; latency_ms: number; screen_kind?: ScreenKind; unverified?: string[] }
   | { type: "answer_cancelled"; generation_id: string }
   | { type: "memory"; summary: string; active_project_id?: string | null }
   | { type: "metrics"; first_token_ms?: number; total_ms?: number; questions: number; reconnects: number; audio_dropped: number }

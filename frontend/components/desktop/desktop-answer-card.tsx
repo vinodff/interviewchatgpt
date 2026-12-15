@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
-import { Brain, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsDown, Copy, Eye, FileText, HelpCircle, Pause, Play, Trash2, Zap } from "lucide-react";
+import { AlertTriangle, Brain, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsDown, Copy, Eye, FileText, HelpCircle, Pause, Play, Trash2, Zap } from "lucide-react";
 import { glanceOf } from "@/lib/glance";
 import { latencyLabel, latencyTone, refineOptionsFor, stepEntry, visibleEntryIndex, type AnswerEntry, type RefineKind } from "@/lib/desktop-answers";
 import { QUESTION_KIND_LABELS } from "@/lib/question-kind";
@@ -74,6 +74,21 @@ function ThinkingNote({ debug }: { debug: boolean }) {
   </div>;
 }
 
+/**
+ * A fix that removes lines no screenshot or file showed: the model guessed them, so the user checks the
+ * file before changing it.
+ */
+function UnverifiedNote({ lines }: { lines: readonly string[] }) {
+  return <div className="iwd-unverified" role="note">
+    <AlertTriangle size={14} aria-hidden="true" />
+    <div>
+      <p><strong>Check before you change these lines.</strong> They were not in any screenshot or file the AI saw, so they may not match your code:</p>
+      <ul>{lines.map(line => <li key={line}><code>{line}</code></li>)}</ul>
+      <p className="iwd-dim">Attach a screenshot of that part of the file in Chat for an exact fix.</p>
+    </div>
+  </div>;
+}
+
 /** Copy, and the one-tap follow-ups, under a finished answer. */
 function AnswerActions({ entry, onRefine }: { entry: AnswerEntry; onRefine: (kind: RefineKind, question: string) => void }) {
   const [copied, setCopied] = useState(false);
@@ -134,6 +149,9 @@ export function DesktopAnswerCard(props: Props) {
         <div ref={bodyRef} className="iwd-answer-body" style={{ height: bodyHeight }} tabIndex={0} aria-live={following ? "polite" : "off"}>
           {entry.answer ? glance ? <GlanceView answer={entry.answer} /> : <AnswerText answer={entry.answer} />
             : entry.thinking ? <ThinkingNote debug={entry.screenKind === "debug"} /> : <p className="iwd-dim">Working on it…</p>}
+          {entry.done && !glance && entry.unverified?.length ? <UnverifiedNote lines={entry.unverified} /> : null}
+          {entry.done && !glance && entry.screenKind === "debug" && /\*\*Need to see:\*\*/.test(entry.answer) &&
+            <p className="iwd-next-capture">Capture what it asks with Add screen, or attach it in Chat with a note, then send. The AI keeps the code you have shown in this session.</p>}
         </div>
         {entry.sources && entry.sources.length > 0 && <div className="iwd-sources" aria-label="Sources this answer used">
           <span>SOURCES</span>{entry.sources.map(source => <span key={source} className="iwd-source" title={source}><FileText size={11} aria-hidden="true" />{source}</span>)}

@@ -177,6 +177,7 @@ export function useDemoLive({ paused, onEnded }: Options): DemoLive {
       refine: (kind, question) => answer(demoRefine(kind, question)),
       // The overlay only calls this inside the desktop app; the preview shows its "desktop app" note instead.
       analyze: async () => undefined,
+      reanalyze: async () => undefined,
       // Answer settings changed from the live menu: the scripted answers stay as written.
       updatePreferences: () => undefined,
       setHeld: held => { flags.current = { ...flags.current, held }; },
