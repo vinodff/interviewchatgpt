@@ -35,6 +35,8 @@ type RawBridge = {
   openRepo?(): Promise<unknown>;
   // Added with the minimized bubble (desktop 1.3).
   moveBy?(dx: number, dy: number): Promise<unknown>;
+  // Added in desktop 1.4.
+  openPracticeTest?(): Promise<unknown>;
 };
 
 /** Opening a repository: the files read, "cancelled", or "unsupported" (a browser, or an older desktop app). */
@@ -61,6 +63,8 @@ export type DesktopBridge = {
   onWindowState(listener: (state: DesktopWindowState) => void): () => void;
   /** Ask the user for a code folder and read it (desktop 1.3+). The snapshot is validated by parseRepoSnapshot. */
   openRepo(): Promise<RepoOpenResult>;
+  /** Opens the proctored practice test in its own window (desktop 1.4+); opens /practice-test in a browser tab otherwise. */
+  openPracticeTest(): void;
 };
 
 const FALLBACK_CAPABILITIES: DesktopCapabilities = { systemAudio: "none", platform: "web", version: "" };
@@ -145,5 +149,9 @@ export function desktopBridge(): DesktopBridge {
     onWindowState: listener => bridge && typeof bridge.onWindowState === "function"
       ? bridge.onWindowState(value => { if (value && typeof value === "object") listener({ clickThrough: (value as Record<string, unknown>).clickThrough === true }); })
       : () => {},
+    openPracticeTest: () => {
+      if (bridge && typeof bridge.openPracticeTest === "function") quietly(() => bridge.openPracticeTest!());
+      else window.open("/practice-test", "_blank", "noopener,noreferrer");
+    },
   };
 }

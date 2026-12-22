@@ -26,6 +26,7 @@ const { APP_SHORTCUTS, isWindowShortcut, registerShortcuts, sanitizeLiveOptions 
 const { loadWindowState, restorePosition, saveWindowState, withPosition } = require("./window-state");
 const { keepOnTop } = require("./stay-on-top");
 const { readRepo } = require("./repo-reader");
+const { createPracticeTestController } = require("./practice-test-window");
 
 // In-window sign-in (the fallback when Google can't open in the browser) may only pass through
 // this project's Supabase host and Google's account pages — not every *.google.com or *.supabase.co site.
@@ -142,6 +143,12 @@ function openExternal(url) {
   const safe = safeExternalUrl(url);
   if (safe) shell.openExternal(safe).catch(() => {});
 }
+
+// A separate, normal window (taskbar entry, visible in screen shares, no DevTools) for the proctored
+// practice test — reusing the overlay window would carry its content protection and click-through.
+const practiceTest = createPracticeTestController({
+  BrowserWindow, appUrl: APP_URL, policy, openExternal, icon: path.join(__dirname, "..", "assets", "icon.png"),
+});
 
 function wireNavigation(contents) {
   // No pop-up windows: links that open new windows go to the system browser.
@@ -382,6 +389,7 @@ function registerIpc() {
   ipcMain.handle("win:click-through", (event, on) => fromDesktopPage(event) ? setClickThrough(on === true) : false);
   ipcMain.handle("screen:capture", async (event) => fromApp(event) ? captureScreen(win).catch(() => null) : null);
   ipcMain.handle("repo:open", (event) => fromDesktopPage(event) ? openRepo() : null);
+  ipcMain.handle("practice-test:open", (event) => { if (fromDesktopPage(event)) practiceTest.open(); });
   ipcMain.handle("auth:google", (event) => fromApp(event) ? beginGoogleLogin() : { ok: false, message: "Sign-in is only available in InterviewWin." });
   ipcMain.handle("auth:pending", (event) => {
     if (!fromApp(event) || !pendingAuth) return null;

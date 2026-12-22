@@ -25,6 +25,8 @@ contextBridge.exposeInMainWorld("iwDesktop", {
   captureScreen: () => ipcRenderer.invoke("screen:capture"),
   /** Repo mode: pick a code folder; resolves to its text files, null when cancelled, or { error }. */
   openRepo: () => ipcRenderer.invoke("repo:open"),
+  /** Opens the proctored practice test in its own window (taskbar entry, no click-through, DevTools off). */
+  openPracticeTest: () => ipcRenderer.invoke("practice-test:open"),
   openExternal: (url) => ipcRenderer.invoke("shell:open", String(url)),
   capabilities: () => ipcRenderer.invoke("app:capabilities"),
   retry: () => ipcRenderer.invoke("app:retry"),

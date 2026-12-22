@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { ArrowLeft, ChevronRight, ClipboardCheck, Clock3, Copy, Download, Loader2, RefreshCw, Search } from "lucide-react";
+import { ArrowLeft, ChevronRight, ClipboardCheck, Clock3, Copy, Download, Loader2, RefreshCw, Search, ShieldCheck } from "lucide-react";
 import { answeredTurns, filterSessions, sessionFileName, sessionMarkdown } from "@/lib/desktop-export";
 import { debriefFromSavedSession, type DebriefSource } from "@/lib/debrief";
 import { api, formatDate, messageOf } from "@/lib/api";
@@ -23,9 +23,11 @@ type Props = {
   onDebrief?: (source: DebriefSource) => void;
   /** The session that just ended, when it has answers to debrief. */
   lastDebrief?: DebriefSource | null;
+  /** Opens the proctored practice test (absent in the home page preview). Uses no live minutes. */
+  onOpenPracticeTest?: () => void;
 };
 
-export function DesktopHome({ user, sessions, notice, onDismissNotice, onCreate, onBuyMinutes, onRefresh, onDebrief, lastDebrief = null }: Props) {
+export function DesktopHome({ user, sessions, notice, onDismissNotice, onCreate, onBuyMinutes, onRefresh, onDebrief, lastDebrief = null, onOpenPracticeTest }: Props) {
   const [tab, setTab] = useState<"create" | "past">("create");
   const left = minutesLeft(user.minute_limit, user.minutes_used);
   const canStart = left === null || left >= 1;
@@ -48,6 +50,11 @@ export function DesktopHome({ user, sessions, notice, onDismissNotice, onCreate,
         <button type="button" className="iwd-choice iwd-choice-dark" onClick={onBuyMinutes}>Buy minutes</button>
       </div>
       {!canStart && <p className="iwd-hint">You’re out of live minutes. Buy a minute pack to start a session — it opens in your browser.</p>}
+      {onOpenPracticeTest && <button type="button" className="iwd-extra-row" onClick={onOpenPracticeTest}>
+        <ShieldCheck size={15} aria-hidden="true" />
+        <span><strong>Practice test, proctored</strong><small>Rehearse under exam rules — window, tab and fullscreen are watched. Uses no live minutes.</small></span>
+        <ChevronRight size={15} aria-hidden="true" />
+      </button>}
     </> : <PastSessions sessions={sessions} onRefresh={onRefresh} onDebrief={onDebrief} />}
   </div>;
 }
