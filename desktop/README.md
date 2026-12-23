@@ -9,6 +9,18 @@ process only sizes the transparent window around it and supplies the desktop-onl
 system audio, screenshots for **Analyze**, the **Ctrl+G** shortcut, and Google sign-in through your
 browser. Same account, same minutes, same sessions as the website.
 
+### Windows focus behavior
+
+The desktop window opens without taking keyboard focus. Buttons, toggles and sliders
+work while another app keeps the keyboard. To type in Chat, click the question field.
+When you switch back to the other app, button clicks again leave keyboard focus there.
+Opening a file picker, a sign-in page or another window can still change focus.
+
+Run `npm run test:focus` from `desktop` on Windows to check which controls request
+activation. This test uses an isolated Electron page. It checks the renderer requests
+only. To verify Windows behavior, use a separate browser window with a focus log and
+check that each button responds while the browser stays active.
+
 ## The flow
 
 1. **Sign in.** Continue with Google opens your default browser; when you finish there, the window
@@ -147,7 +159,20 @@ npm install
 npm start      # production site
 npm run dev    # local frontend at http://127.0.0.1:3001 (run `npx next dev --port 3001` in ../frontend)
 npm test       # unit tests: URL policy, window fitting, shortcuts, remembered position
+npm run test:focus  # Windows only. Runs the sandboxed preload against local sample controls.
 ```
+
+On Windows, pressing a button in the desktop card or live overlay does not request
+keyboard focus. This applies to setup, toolbar actions, menus and display controls.
+**After opening Chat, click the message field before typing.** The current app keeps
+receiving keystrokes until you focus a field. Text fields, links, select controls and
+separate windows such as file pickers or sign-in can still change focus.
+
+The focus check counts activation requests from real Chromium pointer events. It uses
+an isolated test window with no account, microphone or network connection. To verify
+the full Windows interaction, focus a browser text field, adjust the overlay text size,
+and confirm that typing still goes to the browser. Then open Chat, click its text
+field and confirm that typing goes to Chat.
 
 Point it elsewhere with `IW_APP_URL` (http is only allowed for 127.0.0.1/localhost):
 

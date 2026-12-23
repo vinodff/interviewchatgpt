@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ArrowLeft, ChevronRight, ClipboardCheck, Clock3, Copy, Download, Loader2, RefreshCw, Search, ShieldCheck } from "lucide-react";
 import { answeredTurns, filterSessions, sessionFileName, sessionMarkdown } from "@/lib/desktop-export";
 import { debriefFromSavedSession, type DebriefSource } from "@/lib/debrief";
@@ -25,9 +25,11 @@ type Props = {
   lastDebrief?: DebriefSource | null;
   /** Opens the proctored practice test (absent in the home page preview). Uses no live minutes. */
   onOpenPracticeTest?: () => void;
+  /** Optional window activity status panel shown on the desktop home view. */
+  activitySlot?: ReactNode;
 };
 
-export function DesktopHome({ user, sessions, notice, onDismissNotice, onCreate, onBuyMinutes, onRefresh, onDebrief, lastDebrief = null, onOpenPracticeTest }: Props) {
+export function DesktopHome({ user, sessions, notice, onDismissNotice, onCreate, onBuyMinutes, onRefresh, onDebrief, lastDebrief = null, onOpenPracticeTest, activitySlot }: Props) {
   const [tab, setTab] = useState<"create" | "past">("create");
   const left = minutesLeft(user.minute_limit, user.minutes_used);
   const canStart = left === null || left >= 1;
@@ -55,6 +57,7 @@ export function DesktopHome({ user, sessions, notice, onDismissNotice, onCreate,
         <span><strong>Practice test, proctored</strong><small>Rehearse under exam rules — window, tab and fullscreen are watched. Uses no live minutes.</small></span>
         <ChevronRight size={15} aria-hidden="true" />
       </button>}
+      {activitySlot}
     </> : <PastSessions sessions={sessions} onRefresh={onRefresh} onDebrief={onDebrief} />}
   </div>;
 }

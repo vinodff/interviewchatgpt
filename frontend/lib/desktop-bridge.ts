@@ -15,6 +15,13 @@ export type ShortcutName = DesktopShortcut | "toggle-window" | "click-through";
 /** Which global shortcuts the app registered for this session (others are taken by another app). */
 export type ShortcutStatus = { registered: ShortcutName[]; unavailable: ShortcutName[] };
 export type DesktopWindowState = { clickThrough: boolean };
+export type NativeWindowActivity = {
+  isWindowFocused: boolean;
+  isWindowVisible: boolean;
+  isWindowFullscreen: boolean;
+  lastFocusChange: number | null;
+  lastVisibilityChange: number | null;
+};
 export type ScreenCapture = { image: string; mime: "image/jpeg" | "image/png" };
 
 type RawBridge = {
@@ -37,6 +44,9 @@ type RawBridge = {
   moveBy?(dx: number, dy: number): Promise<unknown>;
   // Added in desktop 1.4.
   openPracticeTest?(): Promise<unknown>;
+  // Native Electron BrowserWindow focus, visibility, and fullscreen state.
+  getWindowActivity?(): Promise<unknown>;
+  onWindowActivity?(listener: (activity: unknown) => void): () => void;
 };
 
 /** Opening a repository: the files read, "cancelled", or "unsupported" (a browser, or an older desktop app). */
@@ -61,6 +71,8 @@ export type DesktopBridge = {
   onAuth(listener: (event: DesktopAuthEvent) => void): () => void;
   onShortcut(listener: (name: DesktopShortcut) => void): () => void;
   onWindowState(listener: (state: DesktopWindowState) => void): () => void;
+  getWindowActivity(): Promise<NativeWindowActivity | null>;
+  onWindowActivity(listener: (activity: NativeWindowActivity) => void): () => void;
   /** Ask the user for a code folder and read it (desktop 1.3+). The snapshot is validated by parseRepoSnapshot. */
   openRepo(): Promise<RepoOpenResult>;
   /** Opens the proctored practice test in its own window (desktop 1.4+); opens /practice-test in a browser tab otherwise. */
@@ -115,6 +127,27 @@ export function parseShortcutStatus(value: unknown, on: boolean): ShortcutStatus
   return { registered: shortcutNames(status.registered), unavailable: shortcutNames(status.unavailable) };
 }
 
+function parseTimestamp(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+export function parseNativeWindowActivity(value: unknown): NativeWindowActivity | null {
+  if (!value || typeof value !== "object") return null;
+  const activity = value as Record<string, unknown>;
+  if (
+    typeof activity.isWindowFocused !== "boolean" ||
+    typeof activity.isWindowVisible !== "boolean" ||
+    typeof activity.isWindowFullscreen !== "boolean"
+  ) return null;
+  return {
+    isWindowFocused: activity.isWindowFocused,
+    isWindowVisible: activity.isWindowVisible,
+    isWindowFullscreen: activity.isWindowFullscreen,
+    lastFocusChange: parseTimestamp(activity.lastFocusChange),
+    lastVisibilityChange: parseTimestamp(activity.lastVisibilityChange),
+  };
+}
+
 /** Never throws: a failed bridge call must not break the interview UI. */
 const quietly = (call: () => Promise<unknown>) => { void call().catch(() => undefined); };
 
@@ -148,6 +181,12 @@ export function desktopBridge(): DesktopBridge {
     },
     onWindowState: listener => bridge && typeof bridge.onWindowState === "function"
       ? bridge.onWindowState(value => { if (value && typeof value === "object") listener({ clickThrough: (value as Record<string, unknown>).clickThrough === true }); })
+      : () => {},
+    getWindowActivity: async () => bridge && typeof bridge.getWindowActivity === "function"
+      ? parseNativeWindowActivity(await bridge.getWindowActivity().catch(() => null))
+      : null,
+    onWindowActivity: listener => bridge && typeof bridge.onWindowActivity === "function"
+      ? bridge.onWindowActivity(value => { const activity = parseNativeWindowActivity(value); if (activity) listener(activity); })
       : () => {},
     openPracticeTest: () => {
       if (bridge && typeof bridge.openPracticeTest === "function") quietly(() => bridge.openPracticeTest!());

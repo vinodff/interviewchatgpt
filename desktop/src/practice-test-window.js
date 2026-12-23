@@ -9,6 +9,7 @@
 // overlay window's own policy.
 
 const path = require("node:path");
+const { activateWindow } = require("./window-activation");
 const { nativeProctorSignal } = require("./practice-test-signals");
 
 const PRACTICE_TEST_PATH = "/practice-test";
@@ -43,9 +44,7 @@ function createPracticeTestController({ BrowserWindow, appUrl, policy, openExter
 
   function open() {
     if (win && !win.isDestroyed()) {
-      if (win.isMinimized()) win.restore();
-      win.show();
-      win.focus();
+      activateWindow(win);
       return;
     }
     win = new BrowserWindow({

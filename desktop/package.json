@@ -9,6 +9,7 @@
     "start": "electron .",
     "dev": "cross-env IW_APP_URL=http://127.0.0.1:3001 electron .",
     "test": "node --test \"test/*.test.js\"",
+    "test:focus": "electron scripts/check-window-focus.js",
     "build": "electron-builder",
     "build:win": "electron-builder --win",
     "build:mac": "electron-builder --mac"

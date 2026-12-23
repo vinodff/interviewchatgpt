@@ -5,6 +5,34 @@
 // checks that every call comes from InterviewWin's own pages before acting on it.
 const { contextBridge, ipcRenderer } = require("electron");
 
+if (process.platform === "win32" && process.isMainFrame) {
+  // Resolve the actual control, including clicks on its icon or label. A button
+  // opening an editor and a click inside that editor are separate interactions.
+  const controls = [
+    "button", "input", "textarea", "select", "a[href]", "label", "[contenteditable]",
+    '[role="button"]', '[role="link"]', '[role="textbox"]', '[role="combobox"]',
+  ].join(", ");
+  const pointerInputs = new Set(["button", "submit", "reset", "image", "checkbox", "radio", "range"]);
+
+  function needsActivation(target) {
+    if (!(target instanceof Element)) return false;
+    const closest = target.closest(controls);
+    const control = closest instanceof HTMLLabelElement ? closest.control : closest;
+    if (!control || control.matches('button, [role="button"]')) return false;
+    if (control instanceof HTMLInputElement) return !pointerInputs.has(control.type);
+    return control.isContentEditable || control.matches(
+      'textarea, select, a[href], [role="link"], [role="textbox"], [role="combobox"]'
+    );
+  }
+
+  window.addEventListener("pointerdown", (event) => {
+    // Renderer focus can disagree with OS focus on first show. The main process
+    // checks the native window state before activating it.
+    if (!event.isTrusted || event.button !== 0 || !/^\/desktop\/?$/.test(location.pathname)) return;
+    if (needsActivation(event.target)) ipcRenderer.send("win:activate-control");
+  }, { passive: true });
+}
+
 function subscribe(channel, listener) {
   const handler = (_event, payload) => listener(payload);
   ipcRenderer.on(channel, handler);
@@ -22,6 +50,8 @@ contextBridge.exposeInMainWorld("iwDesktop", {
   /** Resolves to whether clicks now pass through the window (only possible while live). */
   setClickThrough: (on) => ipcRenderer.invoke("win:click-through", Boolean(on)),
   onWindowState: (listener) => subscribe("window:state", listener),
+  getWindowActivity: () => ipcRenderer.invoke("win:activity"),
+  onWindowActivity: (listener) => subscribe("window:activity", listener),
   captureScreen: () => ipcRenderer.invoke("screen:capture"),
   /** Repo mode: pick a code folder; resolves to its text files, null when cancelled, or { error }. */
   openRepo: () => ipcRenderer.invoke("repo:open"),

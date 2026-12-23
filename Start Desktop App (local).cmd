@@ -5,9 +5,10 @@ rem Once the website is deployed, open InterviewWin normally from the Start menu
 cd /d "%~dp0"
 set "IW_APP_URL=http://127.0.0.1:3001"
 set "ELECTRON_RUN_AS_NODE="
-taskkill /im InterviewWin.exe /f >nul 2>&1
-if exist "%ProgramFiles%\InterviewWin\InterviewWin.exe" (
-  start "" "%ProgramFiles%\InterviewWin\InterviewWin.exe"
-) else (
-  start "" "%~dp0desktop\dist\win-unpacked\InterviewWin.exe"
+rem Run this checkout's desktop code and leave any existing session alone.
+if not exist "%~dp0desktop\node_modules\electron\dist\electron.exe" (
+  echo Install the desktop dependencies with npm ci in the desktop folder first.
+  pause
+  exit /b 1
 )
+start "InterviewWin local" /d "%~dp0desktop" "%~dp0desktop\node_modules\electron\dist\electron.exe" .

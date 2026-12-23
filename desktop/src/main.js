@@ -25,6 +25,8 @@ const { startExternalGoogleLogin } = require("./auth");
 const { APP_SHORTCUTS, isWindowShortcut, registerShortcuts, sanitizeLiveOptions } = require("./shortcuts");
 const { loadWindowState, restorePosition, saveWindowState, withPosition } = require("./window-state");
 const { keepOnTop } = require("./stay-on-top");
+const { trackWindowActivity } = require("./window-activity");
+const { initialDisplay, activateWindow, syncFocusability } = require("./window-activation");
 const { readRepo } = require("./repo-reader");
 const { createPracticeTestController } = require("./practice-test-window");
 
@@ -52,6 +54,8 @@ const ALLOWED_PERMISSIONS = new Set(["media", "display-capture", "clipboard-sani
 const debug = (...args) => { if (process.env.IW_DEBUG) console.log("[iw]", ...args); };
 
 let win = null;
+let showOnFirstLayout = null;
+let activityTracker = null;
 let layoutMode = null;
 let retries = 0;
 let probeTimer = null;
@@ -87,7 +91,7 @@ function systemAudioSupport() {
   return "none";
 }
 
-const isDesktopPage = (url) => { try { return policy.isAppUrl(url) && new URL(url).pathname === "/desktop"; } catch { return false; } };
+const isDesktopPage = (url) => { try { return policy.isAppUrl(url) && /^\/desktop\/?$/.test(new URL(url).pathname); } catch { return false; } };
 
 // ---------- Window ----------
 
@@ -95,10 +99,11 @@ function applyLayout(layout) {
   if (!win) return;
   // Switching views: go back to where the user last put this view, if that spot is still on a display.
   const restored = layout.mode !== layoutMode ? restorePosition(windowState[layout.mode], layout, screen.getAllDisplays().map((display) => display.workArea)) : null;
-  const workArea = restored ? restored.workArea : screen.getDisplayMatching(win.getBounds()).workArea;
-  const bounds = fitBounds(layout, win.getBounds(), workArea, layoutMode, restored);
+  const current = win.getBounds();
+  const workArea = restored ? restored.workArea : screen.getDisplayMatching(current).workArea;
+  const bounds = fitBounds(layout, current, workArea, layoutMode, restored);
   layoutMode = layout.mode;
-  win.setBounds(bounds);
+  if (Object.keys(bounds).some(key => bounds[key] !== current[key])) win.setBounds(bounds);
 }
 
 /** Remember where the user dragged the window (debounced; only the final spot of a drag is written). */
@@ -182,6 +187,7 @@ function wireLoadRecovery(contents) {
   // navigation that got a real HTTP response counts as success. Otherwise retries never run out.
   let lastLoadFailed = false;
   contents.on("did-navigate", (_event, url, httpResponseCode) => {
+    syncFocusability(win, isDesktopPage(url));
     pageReported = false; // a new document has committed; none of its scripts has run yet
     // The page that was live is gone (reload, deploy-skew refresh) and can't end its session: release
     // its shortcuts and click-through here, so the new page never starts unclickable. Fires only on
@@ -189,6 +195,9 @@ function wireLoadRecovery(contents) {
     setLive(false);
     if (httpResponseCode > 0) lastLoadFailed = false;
     if (isDesktopPage(url) && httpResponseCode >= 400) showError(httpResponseCode === 404 ? "outdated" : "offline", httpResponseCode);
+  });
+  contents.on("did-navigate-in-page", (_event, url, isMainFrame) => {
+    if (isMainFrame) syncFocusability(win, isDesktopPage(url));
   });
   contents.on("did-finish-load", () => {
     const url = contents.getURL();
@@ -227,6 +236,8 @@ function createWindow() {
     frame: false, transparent: true, hasShadow: false, backgroundColor: "#00000000",
     resizable: false, maximizable: false, fullscreenable: false,
     alwaysOnTop: true, show: false, title: "InterviewWin",
+    // Windows handles mouse activation before the renderer gets pointerdown.
+    focusable: process.platform !== "win32",
     // No taskbar button; on Windows a tool window is also left out of Alt+Tab and Task View.
     // Minimized, it comes back when InterviewWin is launched again (see "second-instance").
     skipTaskbar: HIDE_FROM_CAPTURE, ...(HIDE_FROM_CAPTURE && process.platform === "win32" ? { type: "toolbar" } : {}),
@@ -244,7 +255,7 @@ function createWindow() {
   // Windows 10 2004+: removed from capture entirely; older Windows: captured as a black box.
   win.setContentProtection(HIDE_FROM_CAPTURE);
   win.webContents.setUserAgent(chromeUserAgent());
-  win.once("ready-to-show", () => { if (win) win.show(); });
+  showOnFirstLayout = initialDisplay(win);
   // Stay hidden from screen share and screenshots even while the cursor is on this window.
   if (HIDE_FROM_CAPTURE) {
     win.on("focus", () => { if (win && !win.isDestroyed()) win.setContentProtection(true); });
@@ -252,7 +263,24 @@ function createWindow() {
     win.on("show", () => { if (win && !win.isDestroyed()) win.setContentProtection(true); });
   }
   win.on("moved", rememberPosition);
-  win.on("closed", () => { stopProbe(); clearStartupWatchdog(); setLive(false); win = null; });
+  const overlay = win;
+  const endKeyboardEntry = () => {
+    if (!overlay.isDestroyed() && !overlay.webContents.isDestroyed()) {
+      syncFocusability(overlay, isDesktopPage(overlay.webContents.getURL()), { lostFocus: true });
+    }
+  };
+  overlay.on("blur", endKeyboardEntry);
+  overlay.on("hide", endKeyboardEntry);
+  overlay.on("minimize", endKeyboardEntry);
+  activityTracker = trackWindowActivity(win);
+  win.on("closed", () => {
+    stopProbe();
+    clearStartupWatchdog();
+    setLive(false);
+    if (activityTracker) { activityTracker.dispose(); activityTracker = null; }
+    showOnFirstLayout = null;
+    win = null;
+  });
   wireNavigation(win.webContents);
   wireLoadRecovery(win.webContents);
   if (process.env.IW_SMOKE_SHOT) smokeShot(process.env.IW_SMOKE_SHOT);
@@ -329,7 +357,7 @@ function deliverSession(supabaseSession) {
   const event = { type: "session", session: { access_token: supabaseSession.access_token, refresh_token: supabaseSession.refresh_token } };
   pendingAuth = { event, expires: Date.now() + PENDING_AUTH_MS };
   if (!win) return;
-  win.show(); win.focus();
+  activateWindow(win);
   if (isDesktopPage(win.webContents.getURL()) && !win.webContents.isLoading()) sendAuth(event);
   else loadApp();
 }
@@ -359,13 +387,16 @@ const fromAppOrErrorPage = (event) => fromApp(event) || isErrorPage(topFrameUrl(
 const fromDesktopPage = (event) => isDesktopPage(topFrameUrl(event));
 
 function registerIpc() {
+  ipcMain.on("win:activate-control", (event) => {
+    if (process.platform === "win32" && fromDesktopPage(event)) activateWindow(win, { control: true });
+  });
   ipcMain.handle("win:layout", (event, input) => {
     if (!fromAppOrErrorPage(event)) { debug("layout rejected from", topFrameUrl(event) || "(not the top frame)"); return false; }
     const layout = sanitizeLayout(input);
     if (!layout) return false;
     if (fromApp(event)) { if (!pageReported) debug("page ready", layout.mode); pageReported = true; clearStartupWatchdog(); }
     applyLayout(layout);
-    if (win && !win.isVisible()) win.show();
+    showOnFirstLayout();
     return true;
   });
   ipcMain.handle("win:minimize", (event) => { if (fromAppOrErrorPage(event) && win) win.minimize(); });
@@ -387,6 +418,7 @@ function registerIpc() {
   ipcMain.handle("app:capabilities", (event) => fromAppOrErrorPage(event) ? { systemAudio: systemAudioSupport(), platform: process.platform, version: app.getVersion() } : null);
   ipcMain.handle("live:set", (event, on, options) => fromDesktopPage(event) ? setLive(on === true, sanitizeLiveOptions(options)) : null);
   ipcMain.handle("win:click-through", (event, on) => fromDesktopPage(event) ? setClickThrough(on === true) : false);
+  ipcMain.handle("win:activity", (event) => fromApp(event) && activityTracker ? activityTracker.getSnapshot() : null);
   ipcMain.handle("screen:capture", async (event) => fromApp(event) ? captureScreen(win).catch(() => null) : null);
   ipcMain.handle("repo:open", (event) => fromDesktopPage(event) ? openRepo() : null);
   ipcMain.handle("practice-test:open", (event) => { if (fromDesktopPage(event)) practiceTest.open(); });
@@ -450,8 +482,7 @@ if (!app.requestSingleInstanceLock()) {
   app.setAppUserModelId("live.interviewwin.desktop");
   app.on("second-instance", () => {
     if (!win) return;
-    if (win.isMinimized()) win.restore();
-    win.show(); win.focus();
+    activateWindow(win);
   });
   registerIpc();
   app.whenReady().then(() => {

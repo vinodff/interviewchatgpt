@@ -24,6 +24,8 @@ import { DesktopDebrief } from "./desktop-debrief";
 import { DesktopLiveOverlay, OVERLAY_WIDTH } from "./desktop-live";
 import { minutesLabel, minutesLeft } from "./desktop-ui";
 import { useDesktopLive } from "./use-desktop-live";
+import { WindowActivityProvider } from "./window-activity-provider";
+import { WindowActivityStatus } from "./window-activity-status";
 
 type Step = "home" | "setup" | "stories" | "repo" | "live" | "debrief";
 type AuthState = "checking" | "signed-out" | "ready";
@@ -46,6 +48,10 @@ async function identify(): Promise<User | null> {
 }
 
 export function DesktopApp() {
+  return <WindowActivityProvider><DesktopAppContent /></WindowActivityProvider>;
+}
+
+function DesktopAppContent() {
   const bridge = useMemo(() => desktopBridge(), []);
   const [auth, setAuth] = useState<AuthState>("checking");
   const [authError, setAuthError] = useState("");
@@ -246,7 +252,7 @@ export function DesktopApp() {
         {auth === "signed-out" && <DesktopSignIn onGoogle={signInWithGoogle} waitingForBrowser={waitingForBrowser} error={authError} onCreateAccount={() => openSite("/interview?signup=1")} />}
         {auth === "ready" && user && <>
           {step === "home" && <DesktopHome user={user} sessions={sessions} notice={notice} onDismissNotice={() => setNotice("")} onCreate={() => setStep("setup")} onBuyMinutes={() => openSite("/interview?view=billing")} onRefresh={() => { void loadData(); }}
-            onDebrief={openDebrief} lastDebrief={lastDebrief} onOpenPracticeTest={bridge.openPracticeTest} />}
+            onDebrief={openDebrief} lastDebrief={lastDebrief} onOpenPracticeTest={bridge.openPracticeTest} activitySlot={<WindowActivityStatus onOpenTestPage={() => openSite("/activity-test")} />} />}
           {step === "debrief" && debriefSource && <DesktopDebrief source={debriefSource} onBack={() => setStep("home")} onDeleted={sessionDeleted} />}
           {step === "setup" && <DesktopSetupStart setup={setup} sources={sources} capabilities={capabilities} minutesLeft={left} isFreePlan={user.plan === "free"} onChange={setSetup}
             onSourceAdded={source => setSources(current => [source, ...current.filter(item => item.id !== source.id)])} onBack={() => setStep("home")} onActivate={activate}
