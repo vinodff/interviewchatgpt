@@ -59,7 +59,7 @@ export function DesktopSetupStories({ stories, onChange, onDone }: Props) {
   </div>;
 
   return <div className="iwd-body">
-    <p className="iwd-lead">Write your real stories once, in STAR form. For a behavioral question, the best match is used, and answers only use what you wrote. Stories stay on this computer.</p>
+    <p className="iwd-lead">Write your real stories once, in STAR form. For a behavioral question, the best match is used, and answers only use what you wrote. Stories are stored on this device.</p>
     {stories.length ? <ul className="iwd-session-list">{stories.map(story => <li key={story.id}>
       <button type="button" onClick={() => open(story)}>
         <span><strong>{story.title}</strong><small>{story.tags.length ? story.tags.join(" · ") : "No tags"}</small></span>

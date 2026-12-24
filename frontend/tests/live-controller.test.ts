@@ -814,6 +814,8 @@ describe("fast start on the hosted site", () => {
     finishSession({ id: "remote", status: "created" }); await vi.advanceTimersByTimeAsync(0);
     expect(onSession).toHaveBeenLastCalledWith(expect.objectContaining({ id: "remote" }));
     await live.stop();
+    await live.stop();
+    expect(doubles.api.mock.calls.filter(([path]) => path === "/sessions/remote/stop")).toHaveLength(1);
   });
 
   it("runs browser-side locally when configured like the hosted site, for any microphone engine", async () => {

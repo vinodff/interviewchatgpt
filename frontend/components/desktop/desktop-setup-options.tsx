@@ -4,10 +4,10 @@ import { CODING_HELP_OPTIONS, CODING_LANGUAGES, CUSTOM_INSTRUCTIONS_LIMIT, DELIV
 import { SPEECH_LANGUAGE_OPTIONS } from "@/lib/streaming-speech-config";
 import { FieldLabel, Segmented, ToggleRow } from "./desktop-ui";
 
-type Props = { setup: DesktopSetup; onChange: (setup: DesktopSetup) => void };
+type Props = { web?: boolean; setup: DesktopSetup; onChange: (setup: DesktopSetup) => void };
 
 /** How answers look and behave: under "More options" on the setup screen. All of it can also change while live. */
-export function AnswerOptions({ setup, onChange }: Props) {
+export function AnswerOptions({ setup, onChange, web }: Props) {
   const set = (patch: Partial<DesktopSetup>) => onChange({ ...setup, ...patch });
   return <>
     <FieldLabel tip="Natural uses conversational sentences. Talking points gives you short cues. Steps numbers actions in order.">Answer format</FieldLabel>
@@ -22,7 +22,7 @@ export function AnswerOptions({ setup, onChange }: Props) {
         </select><ChevronDown size={14} aria-hidden="true" /></div>
       </div>
       <div className="iwd-field">
-        <FieldLabel htmlFor="iwd-coding-language" tip="Used when a question doesn't name a language. Auto uses the language on your screen, else Python.">Coding language</FieldLabel>
+        <FieldLabel htmlFor="iwd-coding-language" tip="Used when a question doesn’t specify a language.">Coding language</FieldLabel>
         <div className="iwd-select"><select id="iwd-coding-language" value={setup.codingLanguage} onChange={event => set({ codingLanguage: (CODING_LANGUAGES as readonly string[]).includes(event.target.value) ? event.target.value as CodingLanguage : "auto" })}>
           {CODING_LANGUAGES.map(language => <option key={language} value={language}>{language === "auto" ? "Auto" : language}</option>)}
         </select><ChevronDown size={14} aria-hidden="true" /></div>
@@ -36,13 +36,13 @@ export function AnswerOptions({ setup, onChange }: Props) {
     </div>
     <ToggleRow checked={setup.humanize} onChange={humanize => set({ humanize })} icon={<Sparkles size={15} />} label="Humanize" tip="Answers use plain, varied sentences instead of stiff, AI-sounding phrasing." />
     <ToggleRow checked={setup.glance} onChange={glance => set({ glance })} icon={<Eye size={15} />} label="Start in Glance mode" badge="BETA" tip="Shows a three-point summary of each answer. Short answers always show in full.">
-      Press <kbd>Ctrl</kbd>+<kbd>G</kbd> during the session to switch Glance on or off.
+      {web ? "Change Glance in Session options while live." : <>Press <kbd>Ctrl</kbd>+<kbd>G</kbd> during the session to switch Glance on or off.</>}
     </ToggleRow>
     <ToggleRow checked={setup.autoAnswer} onChange={autoAnswer => set({ autoAnswer })} icon={<Zap size={15} />} label="Auto AI answer" badge="BETA" tip="On: questions are answered as soon as they’re heard. Off: questions wait until you press Answer." />
-    <ToggleRow checked={setup.shortcuts} onChange={shortcuts => set({ shortcuts })} icon={<Keyboard size={15} />} label="Keyboard shortcuts" tip="Drive the overlay from any app without touching the mouse. Turn this off if the keys clash with your code editor.">
+    {!web && <ToggleRow checked={setup.shortcuts} onChange={shortcuts => set({ shortcuts })} icon={<Keyboard size={15} />} label="Keyboard shortcuts" tip="Drive the overlay from any app without touching the mouse. Turn this off if the keys clash with your code editor.">
       Every key is in the Keyboard shortcuts list on this screen, and in the live menu.
-    </ToggleRow>
-    <ToggleRow checked={setup.saveSessions} onChange={saveSessions => set({ saveSessions })} icon={<History size={15} />} label="Save to Past Sessions" tip="On: questions and answers are kept so you can review, export or debrief them later, and delete them any time. Off: nothing is saved, the session is titled “not saved”, and you can still debrief it right after it ends.">
+    </ToggleRow>}
+    <ToggleRow checked={setup.saveSessions} onChange={saveSessions => set({ saveSessions })} icon={<History size={15} />} label={web ? "Save to Past interviews" : "Save to Past Sessions"} tip="Keep questions and answers for later review. You can still debrief an unsaved session right after it ends.">
       {setup.saveSessions ? "You can delete a saved session from its debrief." : "This session won’t be saved anywhere. Live minutes are still counted."}
     </ToggleRow>
     <div className="iwd-field">

@@ -5,13 +5,13 @@ import { PROFILES_STORAGE_KEY, PROFILE_NAME_LIMIT, applyProfile, deleteProfile, 
 import type { DesktopSetup } from "@/lib/desktop-setup";
 import { FieldLabel } from "./desktop-ui";
 
-type Props = { setup: DesktopSetup; onChange: (setup: DesktopSetup) => void };
+type Props = { storageKey?: string; setup: DesktopSetup; onChange: (setup: DesktopSetup) => void };
 
 /** Saved setups: pick one to fill in this session, or save the current one under a name. */
-export function DesktopProfiles({ setup, onChange }: Props) {
+export function DesktopProfiles({ setup, onChange, storageKey = PROFILES_STORAGE_KEY }: Props) {
   // This step only renders in the browser after sign-in, so storage can be read while rendering.
   const [profiles, setProfiles] = useState<SetupProfile[]>(() => {
-    try { return readProfiles(typeof window === "undefined" ? null : window.localStorage.getItem(PROFILES_STORAGE_KEY)); } catch { return []; }
+    try { return readProfiles(typeof window === "undefined" ? null : window.localStorage.getItem(storageKey)); } catch { return []; }
   });
   const [selected, setSelected] = useState("");
   const [naming, setNaming] = useState(false);
@@ -21,7 +21,7 @@ export function DesktopProfiles({ setup, onChange }: Props) {
 
   function store(next: SetupProfile[]) {
     setProfiles(next);
-    try { window.localStorage.setItem(PROFILES_STORAGE_KEY, JSON.stringify(next)); } catch { setStatus("Couldn’t save on this device."); }
+    try { window.localStorage.setItem(storageKey, JSON.stringify(next)); } catch { setStatus("Couldn’t save on this device."); }
   }
   function choose(id: string) {
     setSelected(id);
@@ -50,7 +50,7 @@ export function DesktopProfiles({ setup, onChange }: Props) {
   }
 
   return <div className="iwd-field iwd-profiles">
-    <FieldLabel htmlFor="iwd-profile" tip="Save the company, role, files and answer settings for a kind of interview, then load them in one click next time. Kept on this computer.">Profile</FieldLabel>
+    <FieldLabel htmlFor="iwd-profile" tip="Save the company, role, files and answer settings for a kind of interview, then load them in one click next time. Kept on this device.">Profile</FieldLabel>
     {naming ? <form className="iwd-profile-row" onSubmit={save}>
       <input autoFocus value={name} maxLength={PROFILE_NAME_LIMIT} placeholder="e.g. Amazon SDE loop" aria-label="Profile name" onChange={event => setName(event.target.value)} />
       <button type="submit" className="iwd-btn iwd-btn-primary iwd-small" disabled={!name.trim()}>Save</button>

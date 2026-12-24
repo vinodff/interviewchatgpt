@@ -137,6 +137,9 @@ export class LiveController {
   private generationSequence = 0;
   private recognitionRestart: ReturnType<typeof setTimeout> | null = null;
   private browserMode = false;
+  // Browser audio can run with a server-backed session or with device-only history.
+  // stopStoredSession returns a synthetic result for unknown IDs, so it cannot tell us which.
+  private browserRecord: "device" | "pending" | "server" = "device";
   private interviewMemory = new InterviewMemory();
   // Questions already answered this interview: repeats and echoes keep the current answer.
   private answeredQuestions = new AnsweredQuestions();
@@ -176,7 +179,7 @@ export class LiveController {
   /** Bill time so far and report the updated minutes; ends the session once no minutes remain. */
   private async reportUsage(): Promise<void> {
     const session = this.session;
-    if (this.stopped || !this.browserMode || !session || session.id.startsWith("local_")) return;
+    if (this.stopped || this.browserRecord !== "server" || !session) return;
     try {
       const result = await api<{ user?: User }>(`/sessions/${encodeURIComponent(session.id)}/usage`, post());
       const user = result?.user;
@@ -385,7 +388,7 @@ export class LiveController {
 
   /** Whether answers go to the server's copy of this session: signed in, and the user chose to keep it. */
   private keepsTurns(): boolean {
-    return !!this.session && !!this.session.id && !this.session.id.startsWith("local_") && this.session.retention !== false;
+    return !!this.session?.id && (!this.browserMode || this.browserRecord === "server") && this.session.retention !== false;
   }
 
   /** Keep a finished answer in this session's history (device copy and, when signed in, the server). */
@@ -562,10 +565,12 @@ export class LiveController {
         // Start listening at once, still inside the tap: one microphone, no session or ticket round trips
         // first. The server record (minutes, history) is created alongside and swapped in when ready.
         this.browserMode = true;
-        this.session = createStoredSession({ title, audio_mode: mode, retention });
-        this.onSession(this.session);
+        // Do not publish a second, permanently "live" entry in local history while POST is pending.
+        this.browserRecord = "pending";
+        this.session = { id: "local_pending", title, audio_mode: mode, retention, status: "live",
+          created_at: new Date().toISOString(), ended_at: null, summary: "", metrics: {} };
         this.startBrowserLiveMode();
-        void this.createServerSession(mode, title, retention);
+        if (!this.stopped) void this.createServerSession(mode, title, retention);
         return;
       }
       // Browser permission requests run in Start's gesture, before the first await or HTTP call.
@@ -598,14 +603,27 @@ export class LiveController {
     let remote: Session;
     try {
       remote = await api<Session>("/sessions", post({ consent: true, audio_mode: mode, title: title.trim() || "Live conversation", retention }));
-    } catch { return; /* Same as before: the session continues on the local record. */ }
+    } catch (error) {
+      if (this.stopped) return;
+      if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
+        await this.fail(messageOf(error));
+        return;
+      }
+      // Keep the existing local fallback for a temporarily unavailable server.
+      this.browserRecord = "device";
+      this.session = createStoredSession({ title, audio_mode: mode, retention });
+      this.onSession(this.session);
+      return;
+    }
     if (this.stopped) {
       // Stopped before the record existed: close it so it is not left open.
       if (this.stopRemote) await api(`/sessions/${encodeURIComponent(remote.id)}/stop`, post()).catch(() => undefined);
       return;
     }
-    this.session = remote;
-    this.onSession(remote);
+    this.browserRecord = "server";
+    // Either side can opt out. A stale server default must never re-enable saving.
+    this.session = { ...remote, retention: retention && remote.retention !== false };
+    this.onSession(this.session);
     void this.reportUsage();
   }
 
@@ -789,17 +807,13 @@ export class LiveController {
 
   private finishRemoteSession(): Promise<void> {
     if (this.remoteStop) return this.remoteStop;
-    if (!this.session) return Promise.resolve();
+    if (!this.session || this.browserRecord === "pending") return Promise.resolve();
     const id = this.session.id;
     this.remoteStop = (async () => {
       try {
         let ended: Session | null = null;
-        if (this.browserMode) {
-          try { ended = stopStoredSession(id); } catch { /* ignore */ }
-        }
-        if (!ended) {
-          try { ended = await api<Session>(`/sessions/${encodeURIComponent(id)}/stop`, post()); } catch { /* ignore */ }
-        }
+        if (this.browserMode && this.browserRecord === "device") ended = stopStoredSession(id);
+        else ended = await api<Session>(`/sessions/${encodeURIComponent(id)}/stop`, { ...post(), keepalive: true });
         if (ended) this.onSession(ended);
       } catch (error) {
         this.notify({ type: "local", error: `Capture is stopped. Session status could not be saved: ${messageOf(error)}` });
@@ -867,8 +881,11 @@ export class LiveController {
   private startBrowserLiveMode(): void {
     if (this.stopped) return;
     this.startUsageHeartbeat();
-    if (this.discussion) { this.discussion.start(); return; }
-    this.loadKnowledge();
+    if (typeof document !== "undefined" && !this.keepListeningInBackground) {
+      const visibility = () => { if (document.hidden) void this.fail("Your browser moved this page to the background. Capture stopped; return here and start again."); };
+      document.addEventListener("visibilitychange", visibility);
+      this.removeVisibilityListener = () => document.removeEventListener("visibilitychange", visibility);
+    }
 
     // Acquire Screen Wake Lock on mobile devices so screen and audio don't sleep.
     // The request resolves asynchronously, so stop() can run first: release the lock
@@ -887,6 +904,9 @@ export class LiveController {
         /* ignore */
       }
     }
+
+    if (this.discussion) { this.discussion.start(); return; }
+    this.loadKnowledge();
 
     // Keep hardware microphone continuously active on mobile (Android/iOS).
     // Holding a silent AudioContext source prevents the OS from shutting down the
@@ -1275,11 +1295,6 @@ export class LiveController {
           this.notify({ type: "local", phase: "capturing", detail: "Waiting for microphone permission…" });
           void recognition.ready.then(() => { if (!this.stopped) this.notify({ type: "status", state: "listening", detail: `${microphoneStatus} Keep this page visible.` }); }).catch(() => undefined);
         } else this.notify({ type: "status", state: "listening", detail: "Listening through browser speech recognition. Keep this page visible." });
-        if (typeof document !== "undefined" && !this.keepListeningInBackground) {
-          const visibility = () => { if (document.hidden) void this.fail("Your browser moved this page to the background. Capture stopped; return here and start again."); };
-          document.addEventListener("visibilitychange", visibility);
-          this.removeVisibilityListener = () => document.removeEventListener("visibilitychange", visibility);
-        }
       } else {
         void this.fail("This browser does not support speech recognition. Use Safari on iPhone or Chrome/Edge, with microphone and speech permissions enabled.");
       }

@@ -31,10 +31,10 @@ const scenes = [
   ["A normal pause", "system", "If AI gives feedback, I still want to see what the student changed.", "system", "A short note explaining the changes might work.", "Listening", null],
 ] as const;
 
-function create(system = true) {
+function create(system = true, browserMic = false, discussion = setup.discussion) {
   let view: DiscussionView | undefined;
   const callbacks = { notify: vi.fn(), save: vi.fn(), fail: vi.fn(), change: (v: DiscussionView) => { view = v; } };
-  const session = new DiscussionSession(setup, system, callbacks);
+  const session = new DiscussionSession({ ...setup, discussion }, system, callbacks, browserMic);
   return { session, callbacks, current: () => view };
 }
 
@@ -127,6 +127,59 @@ describe("Group Discussion in the desktop session", () => {
     await session.suggest("build");
     expect(api).toHaveBeenCalledOnce();
     expect(session.review()).toMatchObject({ shared: true, turns: 0, lines: [{ speaker: "room" }] });
+  });
+
+  it.each([
+    ["Candidate four, how would you approach this?", "Your turn", "reply"],
+    ["వినోద్, నీ అభిప్రాయం ఏంటి?", "Your turn", "reply"],
+    ["Vinod, can you sum up the discussion?", "Your turn", "close"],
+    ["Vinu, can you start us off?", "Your turn", "open"],
+    ["Priya, what do you think of this?", "Listening", null],
+    ["Vinod, you're next.", "Up next", null],
+    ["Anyone else?", "Open floor", null],
+    ["Vinod, [overlap] what do you think?", "Check name", null],
+  ])("follows browser mic invitations without assigning speakers — %s", async (line, cue, action) => {
+    const { session, current } = create(false, true);
+    session.hear("microphone", "Some students lack access.", true);
+    session.hear("microphone", line, false);
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(api).not.toHaveBeenCalled();
+    session.hear("microphone", line, true);
+    session.hear("microphone", line, true);
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(current()).toMatchObject({ cue, shared: true });
+    expect(session.review()).toMatchObject({ shared: true, turns: 0, seconds: 0 });
+    expect(api).toHaveBeenCalledTimes(action ? 1 : 0);
+    if (action) expect(JSON.parse(String(vi.mocked(api).mock.calls[0][1]?.body))).toMatchObject({
+      action, lines: [{ speaker: "room", text: "Some students lack access." }, { speaker: "room", text: line }],
+    });
+    session.stop();
+  });
+
+  it("holds a browser invitation when someone cuts in, and keeps manual drafts during speech", async () => {
+    const { session, current } = create(false, true);
+    session.hear("microphone", "Vinod, can you respond?", true);
+    await vi.advanceTimersByTimeAsync(400);
+    session.hear("microphone", "ఒక్క నిమిషం", false);
+    session.hear("microphone", "ఒక్క నిమిషం", true);
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(current()?.cue).toBe("Hold");
+    expect(api).not.toHaveBeenCalled();
+    await session.suggest("reply");
+    session.hear("microphone", "I would give them a choice.", true);
+    expect(current()?.draft).toBe("Private suggestion");
+    session.stop();
+  });
+
+  it("respects manual-only browser mode even with a matching name", async () => {
+    const { session, current } = create(false, true, { ...setup.discussion, detection: "manual" });
+    session.hear("microphone", "Vinod, can you respond?", true);
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(current()?.cue).toBe("Manual");
+    expect(api).not.toHaveBeenCalled();
+    await session.suggest("reply");
+    expect(api).toHaveBeenCalledOnce();
+    session.stop();
   });
 
   it("remembers earlier points without including the name settings or unrelated resume", async () => {

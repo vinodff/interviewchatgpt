@@ -59,7 +59,7 @@ export type DesktopLive = DesktopLiveActions & {
 
 const NO_LEVELS: DesktopAudioLevels = { microphone: null, system: null };
 
-export function useDesktopLive(callbacks: Callbacks): DesktopLive {
+export function useDesktopLive(callbacks: Callbacks, surface: "desktop" | "web" = "desktop"): DesktopLive {
   const [state, setState] = useState<LiveState>(initialLiveState);
   const [entries, setEntries] = useState<AnswerEntry[]>([]);
   const [pendingQuestion, setPendingQuestion] = useState("");
@@ -127,7 +127,9 @@ export function useDesktopLive(callbacks: Callbacks): DesktopLive {
       else void group.current?.suggest(action);
     },
     start(setup, user, includeSystemAudio, knowledge = {}) {
-      if (controller.current) return;
+      const web = surface === "web";
+      if (controller.current || (web && isScreenOnly(setup))) return;
+      if (web) includeSystemAudio = false;
       const stories = knowledge.stories ?? [];
       const repo = knowledge.repo ?? null;
       endedReported.current = false;
@@ -145,9 +147,9 @@ export function useDesktopLive(callbacks: Callbacks): DesktopLive {
           notify, change: setDiscussion,
           save: (id, question, answer, started) => live.saveDiscussionTurn(id, question, answer, started),
           fail: error => { notify({ type: "local", phase: "ended", error }); void live.stop(); },
-        });
+        }, web);
         group.current = discussion;
-        void live.start("microphone", sessionTitle(setup), setup.saveSessions, { browserTransport: true, discussion });
+        void live.start("microphone", sessionTitle(setup, surface), setup.saveSessions, { browserTransport: true, keepListeningInBackground: !web, discussion });
         return;
       }
       if (isScreenOnly(setup)) {
@@ -157,9 +159,9 @@ export function useDesktopLive(callbacks: Callbacks): DesktopLive {
         return;
       }
       // No await before start(): the capture below is created inside this click's gesture.
-      void live.start("microphone", sessionTitle(setup), setup.saveSessions, {
+      void live.start("microphone", sessionTitle(setup, surface), setup.saveSessions, {
         speechLanguages: speechLanguageCodes(setup.speechLanguage),
-        streamingMicrophone: true, browserTransport: true, keepListeningInBackground: true,
+        streamingMicrophone: true, browserTransport: true, keepListeningInBackground: !web,
         autoAnswer: setup.autoAnswer, knowledgeSources: knowledgeSourcesOf(setup), resumeSourceIds: setup.resumeId ? [setup.resumeId] : [],
         extraEvidence: stories.length || repo ? question => [...storyEvidence(stories, question), ...repoEvidence(repo, question)] : undefined,
         // Analyze on a bug reads the opened repository: its map always, and the code the error points to in Think mode.
@@ -189,7 +191,7 @@ export function useDesktopLive(callbacks: Callbacks): DesktopLive {
     levels: () => group.current?.levels() ?? capture.current?.levels() ?? NO_LEVELS,
     sourceProblems: () => ({ ...(capture.current?.problems ?? {}) }),
     clearEntries: () => setEntries([]),
-  }), [notify]);
+  }), [notify, surface]);
 
   return { ...actions, discussion, state, entries, pendingQuestion, running };
 }

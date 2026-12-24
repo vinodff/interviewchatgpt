@@ -13,11 +13,14 @@ import { Library } from "./library";
 import { History } from "./history";
 import { Profile } from "./settings";
 import { Billing } from "./billing";
-import { LivePanel } from "./live-panel";
+import dynamic from "next/dynamic";
 import { interviewUrl, interviewView, type InterviewView } from "@/lib/interview-navigation";
 import { REFERRAL_STORAGE_KEY } from "./referral/referral-capture";
 import { ReferralCard } from "./referral/referral-card";
 
+const LivePanel = dynamic(() => import("./web-live").then(component => component.WebLive), {
+  loading: () => <p role="status">Loading live session…</p>,
+});
 type Page = InterviewView;
 const mobileQuery = "(max-width:760px)";
 function subscribeMobile(change: () => void) { const media = window.matchMedia(mobileQuery); media.addEventListener("change", change); return () => media.removeEventListener("change", change); }
@@ -52,6 +55,9 @@ export function Workspace({ initialPage = "overview", initialRegister = false, i
   const [authVersion, setAuthVersion] = useState(0);
   const mobile = useSyncExternalStore(subscribeMobile, () => window.matchMedia(mobileQuery).matches, () => false);
   const mobileLive = mobile && page === "live";
+  // Load the live bundle on first visit, then keep the session and debrief across tabs.
+  const [visitedLive, setVisitedLive] = useState(page === "live");
+  if (!visitedLive && page === "live") setVisitedLive(true);
   const router = useRouter();
   const sidebar = useRef<HTMLElement>(null);
   const dataRequest = useRef<AbortController | null>(null);
@@ -220,7 +226,7 @@ export function Workspace({ initialPage = "overview", initialRegister = false, i
     setMenu(false);
     if (!active) return;
     event.preventDefault();
-    if (!window.confirm("Your live interview is still running. End it and go to the home page?")) return;
+    if (!window.confirm("Your live session is still running. End it and go to the home page?")) return;
     try { await liveStop.current?.(); } catch { /* Leaving still unmounts the panel, which stops capture. */ }
     router.push("/");
   }
@@ -287,7 +293,7 @@ export function Workspace({ initialPage = "overview", initialRegister = false, i
   const globalAlerts = <>{error && <div className="global-alert"><Alert>{error}</Alert></div>}{notice && <div className="global-alert"><Alert tone="success">{notice}</Alert></div>}</>;
   // H-2: the live panel stays mounted while hidden, so without this banner a
   // user on another tab has no visible way to end a running session.
-  const liveBanner = active && page !== "live" && <div className="live-banner" role="status"><span className="status-dot" /><span><strong>Live interview still running.</strong> Your microphone is still live and minutes are still counting.</span><Button variant="ghost" onClick={() => navigate("live")}>Back to live</Button><Button variant="danger" onClick={() => { void liveStop.current?.(); }}>End interview</Button></div>;
+  const liveBanner = active && page !== "live" && <div className="live-banner" role="status"><span className="status-dot" /><span><strong>Live session still running.</strong> Your microphone is still live and minutes are still counting.</span><Button variant="ghost" onClick={() => navigate("live")}>Back to live</Button><Button variant="danger" onClick={() => { void liveStop.current?.(); }}>End interview</Button></div>;
   const liveHeaderBrand = <Link href="/" className="mobile-live-brand" aria-label="InterviewWin home page" onClick={event => { void goToWebsite(event); }}><AudioLines size={26} aria-hidden="true" /></Link>;
   const liveHeaderMenu = <Button variant="ghost" className="mobile-live-menu" aria-label="Open navigation" aria-expanded={menu} onClick={() => setMenu(true)}><Menu size={22} /></Button>;
   async function ownedRefresh() { if (identity.current === user?.id) await refresh(); }
@@ -300,6 +306,13 @@ export function Workspace({ initialPage = "overview", initialRegister = false, i
 {page === "history" && <History key={user.id} sessions={sessions} refresh={ownedRefresh} notice={ownedNotice} loading={loading} />}
 {page === "profile" && <Profile key={user.id} user={user} setUser={ownedUpdateUser} notice={ownedNotice} />}
 {page === "billing" && <Billing key={user.id} user={user} health={health} selectedPlan={initialPlan} />}
-<div hidden={page !== "live"}><LivePanel key={user.id} sources={sources} health={health} user={user} mobile={mobile} visible={page === "live"} headerBrand={liveHeaderBrand} headerMenu={liveHeaderMenu} alerts={mobileLive ? globalAlerts : null} onUser={ownedUpdateUser} onAnswerHeight={setAnswerHeight} onViewportHeight={setMobileViewportHeight} onActive={setActive} onStopReady={stop => { liveStop.current = stop; }} onSession={session => { if (renderEpoch !== authEpoch.current || identity.current !== user.id) return; setSessions(current => [session, ...current.filter(item => item.id !== session.id)]); if (session.status === "ended") void refresh(); }} /></div>
+{visitedLive && <div hidden={page !== "live"}><LivePanel key={user.id} sources={sources}
+  onSourceAdded={source => {
+    if (renderEpoch === authEpoch.current && identity.current === user.id) setSources(current => [source, ...current.filter(s => s.id !== source.id)]);
+  }}
+  onDeleted={id => {
+    if (renderEpoch === authEpoch.current && identity.current === user.id) setSessions(current => current.filter(session => session.id !== id));
+  }}
+  onBilling={() => navigate("billing")} health={health} user={user} mobile={mobile} visible={page === "live"} headerBrand={liveHeaderBrand} headerMenu={liveHeaderMenu} alerts={mobileLive ? globalAlerts : null} onUser={ownedUpdateUser} onAnswerHeight={setAnswerHeight} onViewportHeight={setMobileViewportHeight} onActive={setActive} onStopReady={stop => { liveStop.current = stop; }} onSession={session => { if (renderEpoch !== authEpoch.current || identity.current !== user.id) return; setSessions(current => [session, ...current.filter(item => item.id !== session.id)]); if (session.status === "ended") void refresh(); }} /></div>}
 </main><footer className="main-footer"><span>InterviewWin Live</span><nav aria-label="Website resources"><a href="/help" target="_blank" rel="noreferrer">Help</a><a href="/contact" target="_blank" rel="noreferrer">Contact</a><Link href="/" onClick={event => { void goToWebsite(event); }}>Home page</Link></nav><span>Your experience is the source of truth.</span></footer></div></div>;
 }

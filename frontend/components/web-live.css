@@ -1,0 +1,134 @@
+/* Same setup and answers as the installed app, sized to the workspace instead of a floating window. */
+.web-session {
+  max-width: 640px;
+  margin: 0 auto;
+  font-size: 14px;
+  min-width: 0;
+  container: web-session / inline-size;
+}
+.web-session-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 16px;
+}
+.web-session-head h1 { font-size: 26px; line-height: 1.2; font-weight: 600; margin: 0; flex: 1; letter-spacing: -.03em; }
+.web-session-head > button:not(.mobile-live-menu) {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  border: 0;
+  border-radius: 12px;
+  background: var(--iwd-paper-2);
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.web-session .iwd-card { box-shadow: 0 5px 25px -12px #142c242b; }
+.web-session .iwd-body { padding: 20px; gap: 14px; }
+.web-session .iwd-card > .iwd-notice, .web-review { margin: 14px 16px 0; }
+.web-session :is(.iwd-start, .iwd-more-body, .iwd-grid, .iwd-profile-row) > * { min-width: 0; }
+.web-session .iwd-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.web-session .iwd-start > .iwd-segmented { grid-template-columns: 1fr 1fr 1.45fr; }
+.web-session .iwd-segmented button { min-width: 0; padding: 4px; line-height: 1.25; min-height: 44px; }
+.web-session .iwd-segmented .is-on { color: white; background: #15675b; }
+.web-session .iwd-start .iwd-lead { font-size: 14px; margin: 0; color: var(--iwd-muted); }
+.web-session :is(.iwd-field > input, .iwd-field textarea, .iwd-select select, .iwd-multiselect summary, .iwd-more > summary, .iwd-btn) { min-height: 44px; }
+.web-session .iwd-label-row { flex-wrap: wrap; }
+.web-session .iwd-label-row .iwd-add { margin-left: auto; width: 36px; height: 36px; }
+.web-session .iwd-label-row .iwd-add svg { width: 18px; height: 18px; }
+.web-session .iwd-select:has(select[id^="gd-"]) select { appearance: auto; padding-right: 6px; }
+.web-session :is(.iwd-hint, .iwd-consent, .iwd-toggle-help) { font-size: 13px; line-height: 1.5; }
+.web-session .iwd-consent { align-items: center; gap: 10px; min-height: 44px; }
+.web-session .iwd-consent input { flex: none; width: 20px; height: 20px; margin: 0; }
+.web-session .iwd-footer { margin: 0; }
+.web-session .iwd-footer .iwd-btn { min-height: 50px; font-size: 16px; }
+.web-session .iwd-counter { position: static; align-self: end; }
+.web-session .iwd-gd-review { max-height: none; overflow: visible; }
+.web-session .web-mic { display: grid; gap: 6px; padding: 10px 14px 14px; border-radius: 12px; background: var(--iwd-paper-2); }
+.web-mic > div:first-child { display: flex; align-items: center; gap: 8px; }
+.web-mic > div:first-child svg { color: var(--iwd-green); flex: none; }
+.web-session .web-mic .iwd-btn { flex: none; margin-left: auto; min-height: 40px; padding: 0 12px; background: var(--iwd-paper); border: 1px solid var(--iwd-line); }
+.web-mic p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--iwd-muted); }
+.web-session.is-live { max-width: 860px; background: #182b25; border-radius: 20px; color: var(--iwd-night-text); }
+.web-session.is-live .web-session-head { padding: 16px 20px 0; }
+.web-session-head > span { color: var(--iwd-mint); font-weight: 600; }
+.web-session.is-live .web-session-scroll { padding: 14px; }
+.web-session .iwd-overlay { width: 100%; gap: 10px; }
+.web-session .iwd-toolbar { height: auto; min-height: 54px; border-radius: 14px; gap: 4px; padding: 4px 6px; position: sticky; top: 0; }
+.web-session .iwd-toolbar .iwd-tool { min-height: 44px; gap: 6px; padding: 0 12px; font-size: 14px; }
+.web-session .iwd-toolbar .iwd-tool:not(.iwd-chat-toggle) { color: #0b342b; background: var(--iwd-mint); font-weight: 700; }
+.web-session .iwd-tool:not(.iwd-chat-toggle) svg { color: inherit; }
+.web-session .iwd-toolbar .iwd-tool-icon, .web-session .iwd-end { min-width: 44px; height: 44px; }
+.web-session .iwd-menu { max-height: min(340px, 55dvh); overflow-y: auto; }
+.web-session .iwd-menu button { min-height: 44px; font-size: 14px; }
+.web-session .iwd-caption { margin: 0 8px; line-height: 1.45; font-size: 14px; text-align: left; }
+.web-session .iwd-answer-body { height: auto !important; min-height: 160px; max-height: 56dvh; font-size: calc(17px * var(--iwd-text-scale)); overflow-wrap: anywhere; }
+.web-session .iwd-answer-empty { height: clamp(185px, 42dvh, 380px) !important; }
+.web-session .iwd-answer-empty p { font-size: 14px; }
+.web-session .iwd-answer-actions { flex-wrap: wrap; padding: 10px 12px; }
+.web-session :is(.iwd-chip, .iwd-discussion button, .iwd-mode-toggle, .iwd-transcript-answer, .iwd-gd-foot summary) { min-height: 40px; font-size: 13px; }
+.web-session .iwd-answer-bar { padding: 4px; }
+.web-session .iwd-dark-btn { height: 40px; width: 40px; }
+.web-session .iwd-gd-content { max-height: 50dvh; }
+.web-session .iwd-gd-content p, .web-session .iwd-gd-foot { font-size: 14px; }
+.web-session .iwd-gd-foot summary { line-height: 40px; }
+.web-session .iwd-gd-foot details[open] { max-height: 40dvh; }
+.web-session .iwd-gd-top span { min-width: 80px; }
+.web-session .iwd-gd-actions { gap: 8px; }
+.web-session .iwd-chat input { min-width: 0; font-size: 16px; }
+.web-session .iwd-chat button { min-width: 40px; min-height: 40px; }
+.web-session .iwd-toolbar .iwd-wave { display: inline-flex; }
+@container web-session (max-width: 600px) {
+  .web-session .iwd-body { padding: 14px; gap: 12px; }
+  .web-session .iwd-start > .iwd-segmented button { flex-direction: column; gap: 5px; min-height: 64px; font-size: 13px; }
+  .web-session .iwd-start > .iwd-segmented svg { width: 19px; height: 19px; }
+  .web-session .iwd-toolbar .iwd-wave, .web-session .iwd-toolbar .iwd-divider { display: none; }
+  .web-session .iwd-toolbar { gap: 1px; padding: 4px; }
+  .web-session .iwd-toolbar .iwd-tool.iwd-chat-toggle { font-size: 0; gap: 0; min-width: 42px; justify-content: center; }
+  .web-session .iwd-toolbar .iwd-tool:not(.iwd-chat-toggle) { padding: 0 10px; }
+  .web-session .iwd-timer { padding: 0 5px; font-size: 13px; }
+  .web-session .iwd-dark-btn { width: 36px; }
+  .web-session .iwd-gd-top > span { flex-basis: 100%; order: 1; }
+  .web-session .iwd-gd-top button { margin-left: auto; }
+  .web-session .iwd-discussion { padding: 12px; }
+  .web-session .iwd-more-body .iwd-grid, .web-session .iwd-grid:has(#gd-speech) { grid-template-columns: minmax(0, 1fr); }
+}
+@container web-session (max-width: 390px) {
+  .web-session .iwd-toolbar .iwd-tool:not(.iwd-chat-toggle) svg { display: none; }
+  .web-session .iwd-toolbar .iwd-tool-icon, .web-session .iwd-toolbar .iwd-tool.iwd-chat-toggle { min-width: 38px; padding: 0; }
+  .web-session .iwd-answer-bar { flex-wrap: wrap; justify-content: center; }
+  .web-session .iwd-answer-bar .iwd-spacer { display: none; }
+  .web-session .iwd-answer-bar .iwd-dark-btn { width: 32px; }
+}
+@container web-session (max-width: 355px) {
+  .web-session .iwd-grid { grid-template-columns: minmax(0, 1fr); }
+  .web-session .iwd-toolbar { flex-wrap: wrap; }
+  .web-session .iwd-toolbar .iwd-tool-icon, .web-session .iwd-toolbar .iwd-tool.iwd-chat-toggle { min-width: 34px; }
+  .web-session .iwd-toolbar .iwd-tool:not(.iwd-chat-toggle) { font-size: 13px; padding: 0 6px; }
+  .web-session .iwd-answer-bar .iwd-dark-btn { width: 28px; }
+  .web-session .iwd-pager { min-width: 40px; }
+}
+@media (max-width: 760px) {
+  .mobile-live .web-session { height: 100%; max-width: none; display: flex; flex-direction: column; border-radius: 0; }
+  .web-session .web-session-head, .web-session.is-live .web-session-head {
+    flex: none; padding: max(8px, env(safe-area-inset-top)) 10px 8px; gap: 8px;
+    background: #103d34; color: white;
+  }
+  .web-session .web-session-head h1 { font-size: 17px; }
+  .web-session-head > button:not(.mobile-live-menu) { font-size: 12px; padding: 10px 6px; background: #ffffff14; color: #dbf6e8; }
+  .web-session-head .mobile-live-menu { color: white; padding: 8px; }
+  .web-session-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; background: var(--iwd-paper); }
+  .web-session .iwd-card { border: 0; border-radius: 0; box-shadow: none; }
+  .web-session.is-live .web-session-scroll { background: #182b25; padding: 8px; }
+  .web-session :is(.iwd-field > input, .iwd-field textarea, .iwd-select select, .iwd-profile-row > input) { font-size: 16px; }
+  .web-session .iwd-footer { padding-bottom: max(8px, env(safe-area-inset-bottom)); background: var(--iwd-paper); }
+  .web-session .iwd-footer:has(button:enabled) { position: sticky; bottom: 0; padding-top: 8px; z-index: 2; }
+  .web-session-scroll { scroll-padding-bottom: 80px; }
+  .web-session .iwd-answer-body { max-height: 52dvh; }
+  .web-session .iwd-overlay { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+}
+@media (max-width: 355px) {
+  .web-session .web-session-head h1 { font-size: 15px; }
+  .web-session-head > button:not(.mobile-live-menu) svg { display: none; }
+}

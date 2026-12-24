@@ -40,7 +40,7 @@ export function DiscussionCard({ live, shortcut, bodyRef }: {
     </div>
     <div className="iwd-gd-foot">
       <details><summary>Transcript</summary>
-        {live.state.transcripts.map(line => <p key={line.id}><b>{line.role === "user" ? "You" : v.cue === "Confirm turn" ? "Room" : "Group"}</b> {line.text}</p>)}
+        {live.state.transcripts.map(line => <p key={line.id}><b>{line.role === "user" ? "You" : v.shared ? "Room" : "Group"}</b> {line.text}</p>)}
       </details>
       <span>Private text only{shortcut && " · My turn " + shortcut}</span>
       {v.draft && <button type="button" onClick={() => void navigator.clipboard.writeText(v.draft).then(() => setCopied(v.draft), () => setCopied("failed"))}>{copied === v.draft ? "Copied" : copied === "failed" ? "Retry copy" : "Copy answer"}</button>}
@@ -48,7 +48,7 @@ export function DiscussionCard({ live, shortcut, bodyRef }: {
   </section>;
 }
 
-export function DiscussionDebrief({ review, language, onBack }: { review: DiscussionReview; language: string; onBack(): void }) {
+export function DiscussionDebrief({ review, language, onBack, backLabel = "Back to home" }: { review: DiscussionReview; language: string; onBack(): void; backLabel?: string }) {
   const [coaching, setCoaching] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -83,6 +83,6 @@ export function DiscussionDebrief({ review, language, onBack }: { review: Discus
     <details className="iwd-more"><summary>Discussion highlights</summary>
       {review.lines.map((line, i) => <p key={i}><b>{line.speaker === "you" ? "You" : review.shared ? "Room" : "Group"}</b> {line.text}</p>)}
     </details>
-    <button type="button" className="iwd-btn iwd-btn-ghost" onClick={onBack}>Back to home</button>
+    <button type="button" className="iwd-btn iwd-btn-ghost" onClick={onBack}>{backLabel}</button>
   </section>;
 }

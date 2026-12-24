@@ -81,11 +81,13 @@ test("profile suggestions work with keyboard and the text-size label updates bef
 test("advanced options stay collapsed and invalid reading speeds do not autosave", async ({ page }) => {
   const account = await mockAccount(page);
   await page.goto("/interview?view=live");
+  await page.getByText("More options", { exact: true }).click();
+  await page.getByRole("button", { name: "Use classic interview reader" }).click();
   const panel = page.locator(".live-options-panel");
   await expect(panel).not.toHaveAttribute("open");
   await panel.locator(":scope > summary").click();
   const form = panel.locator("form");
-  await expect(form.locator(".preference-primary select")).toHaveCount(3);
+  await expect(form.locator(".preference-primary .preference-chips")).toHaveCount(3);
   await form.locator(".preference-advanced > summary").click();
   await form.getByLabel("Reading speed", { exact: true }).fill("1");
   await page.waitForTimeout(450);
@@ -159,7 +161,7 @@ test("interview controls and plans fit the smallest supported screen", async ({ 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole("button", { name: "Open navigation", exact: true }).click();
   await page.getByRole("button", { name: "Plans & billing", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Plans & billing", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Plans & Live Minutes", exact: true })).toBeVisible();
   const overflow = await page.evaluate(() => [...document.querySelectorAll("body *")].filter(element => element.getBoundingClientRect().right > innerWidth + 1 && element.getBoundingClientRect().width > 0).map(element => ({ tag: element.tagName, class: element.className, right: Math.round(element.getBoundingClientRect().right) })).slice(0, 12));
   expect(overflow).toEqual([]);
 });
@@ -181,11 +183,16 @@ test("a plan picked for checkout stays on billing and does not leak into other s
   await expect(page).toHaveURL(/\/interview\?view=billing&plan=value$/);
 });
 
-test("on a phone the answer comes first and the control dock keeps home, status, Start and the menu in view", async ({ page }) => {
+test("the classic phone reader keeps the answer and controls in view", async ({ page }) => {
   await mockAccount(page);
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/interview?view=live");
+  await page.getByText("More options", { exact: true }).click();
+  await page.getByRole("button", { name: "Use classic interview reader" }).click();
   const header = page.locator(".mobile-live-dock");
+  await expect(header).toBeVisible();
+  await expect(header.getByRole("button", { name: "Start interview", exact: true })).toBeDisabled();
+  await page.getByLabel("All participants agree to AI assistance", { exact: false }).check();
   expect((await page.locator("#live-answer-pane").boundingBox())!.y).toBe(0);
   expect((await header.boundingBox())!.y).toBeGreaterThan((await page.locator("#live-answer-pane").boundingBox())!.height);
   await expect(header.getByRole("heading", { name: "Live interview", exact: true })).toBeInViewport();

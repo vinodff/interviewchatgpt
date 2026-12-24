@@ -34,6 +34,7 @@ type Props = {
   autoAnswer: boolean;
   /** An MCQ test: nothing is heard, every answer comes from a screenshot. */
   screenOnly?: boolean;
+  web?: boolean;
   /** Tooltip hints, e.g. "Ctrl+G". Empty when the shortcut is off. */
   keys: { glance: string };
 };
@@ -132,7 +133,7 @@ export function DesktopAnswerCard(props: Props) {
         <button type="button" className="iwd-dark-btn is-small-a" aria-label="Smaller text" title={`Smaller text (${textScale}%)`} disabled={textScale <= TEXT_SCALE.min} onClick={() => onTextScale(textScale - TEXT_SCALE.step)}>A</button>
         <button type="button" className="iwd-dark-btn is-large-a" aria-label="Larger text" title={`Larger text (${textScale}%)`} disabled={textScale >= TEXT_SCALE.max} onClick={() => onTextScale(textScale + TEXT_SCALE.step)}>A</button>
       </span>
-      <label className="iwd-opacity"><span>OPACITY</span><input type="range" min={35} max={100} step={5} value={opacity} onChange={event => onOpacity(Number(event.target.value))} aria-label="Answer card opacity" /><output>{opacity}%</output></label>
+      {!props.web && <label className="iwd-opacity"><span>OPACITY</span><input type="range" min={35} max={100} step={5} value={opacity} onChange={event => onOpacity(Number(event.target.value))} aria-label="Answer card opacity" /><output>{opacity}%</output></label>}
       <button type="button" className="iwd-dark-btn" aria-label="Clear answers" title="Clear answers" disabled={!entries.length} onClick={onClear}><Trash2 size={14} /></button>
       <button type="button" className="iwd-dark-btn" aria-label={collapsed ? "Show answers" : "Hide answers"} aria-expanded={!collapsed} onClick={onCollapse}>{collapsed ? <ChevronDown size={15} /> : <ChevronUp size={15} />}</button>
     </div>
@@ -170,10 +171,10 @@ export function DesktopAnswerCard(props: Props) {
           <p>Open a question on screen, then press Analyze. For a long question, add each part as you scroll, then Analyze.</p>
         </> : <>
         <h2>{listening ? "Listening for the next question" : "Getting ready…"}</h2>
-        <p>{autoAnswer ? "Answers appear here as soon as a question is asked." : "Questions you hear wait for you. Press Answer when you want a suggestion."} Use Analyze for a question on your screen, or Chat to type one.</p>
+        <p>{autoAnswer ? "Answers appear here as soon as a question is asked." : "Questions you hear wait for you. Press Answer when you want a suggestion."} {props.web ? "You can also type a question in Chat." : "Use Analyze for a question on your screen, or Chat to type one."}</p>
         </>}
       </div>}
-      <span className="iwd-resize" role="separator" aria-label="Resize answer card" onPointerDown={onResizeStart} />
+      {!props.web && <span className="iwd-resize" role="separator" aria-label="Resize answer card" onPointerDown={onResizeStart} />}
     </>}
   </section>;
 }

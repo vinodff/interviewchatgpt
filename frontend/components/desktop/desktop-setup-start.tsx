@@ -37,13 +37,14 @@ type Props = {
   isFreePlan: boolean;
   onChange: (setup: DesktopSetup) => void;
   onSourceAdded: (source: Source) => void;
-  onBack: () => void;
+  onBack?: () => void;
   /** Called synchronously from the Start click so capture permissions keep the user's gesture. */
   onActivate: (includeSystemAudio: boolean) => void;
   /** How many STAR stories are saved, and the editor that manages them. */
   storyCount: number;
   onEditStories: () => void;
-  repo: RepoControls;
+  repo?: RepoControls;
+  web?: { enabled: boolean; micIssue: string; profileKey: string; openReader: () => void };
 };
 
 const ACCEPTED_FILES = ".pdf,.docx,.txt,.md";
@@ -77,7 +78,7 @@ function AddButton({ label, busy, disabled, onClick }: { label: string; busy: bo
  * The one screen before a session: what kind of session, the two or three things it needs, Start.
  * Everything else (answer style, documents, stories, audio test) waits under "More options".
  */
-export function DesktopSetupStart({ setup, sources, capabilities, minutesLeft, isFreePlan, onChange, onSourceAdded, onBack, onActivate, storyCount, onEditStories, repo }: Props) {
+export function DesktopSetupStart({ setup, sources, capabilities, minutesLeft, isFreePlan, onChange, onSourceAdded, onBack, onActivate, storyCount, onEditStories, repo, web }: Props) {
   const type = setup.sessionType;
   const screenOnly = isScreenOnly(setup);
   const ready = sources.filter(source => source.status === "ready");
@@ -114,25 +115,27 @@ export function DesktopSetupStart({ setup, sources, capabilities, minutesLeft, i
   const knownValues = companyValuesFor(setup.company);
   const roleSuggestions = ROLES.filter(role => role.toLowerCase().includes(setup.role.toLowerCase())).slice(0, 8);
   const docSummary = setup.docIds.length ? `${setup.docIds.length} document${setup.docIds.length === 1 ? "" : "s"} selected` : "No documents selected";
-  const blocked = minutesLeft !== null && minutesLeft < 1;
+  const blocked = (minutesLeft !== null && minutesLeft < 1) || web?.enabled === false;
+  const startLabel = web && type === "interview" ? "Start live interview" : START_LABEL[type];
   const minutesText = minutesLeft === null ? "Unlimited minutes on your plan."
     : screenOnly ? `${Math.floor(minutesLeft)} min left · each screenshot uses 1 minute.`
     : `${Math.floor(minutesLeft)} min left${isFreePlan ? " on your free plan" : ""} · the session ends by itself when they run out.`;
 
   function start() {
+    if (!consent || blocked || uploading || (web && screenOnly)) return;
     stopAudioTest.current?.();
     onActivate(capabilities.systemAudio !== "none");
   }
 
   return <div className="iwd-body iwd-start">
-    <Segmented label="Session type" value={type} onChange={sessionType => { setConsent(false); set({ sessionType }); }} options={TYPE_OPTIONS} />
-    <p className="iwd-lead">{LEAD[type]}</p>
+    <Segmented label="Session type" value={type} onChange={sessionType => { setConsent(false); set({ sessionType }); }} options={web ? TYPE_OPTIONS.filter(item => item.value !== "mcq") : TYPE_OPTIONS} />
+    <p className="iwd-lead">{web && type === "interview" && !setup.resumeId ? "Choose a resume for personal answers or start with technical questions." : LEAD[type]}</p>
 
     {type === "interview" && <>
       <div className="iwd-grid">
         <div className="iwd-field">
           <FieldLabel htmlFor="iwd-company">Company</FieldLabel>
-          <input id="iwd-company" list="iwd-company-list" value={setup.company} maxLength={120} placeholder="e.g. Google (optional)" onChange={event => set({ company: event.target.value })} />
+          <input id="iwd-company" list="iwd-company-list" value={setup.company} maxLength={120} placeholder={web ? "Optional" : "e.g. Google (optional)"} onChange={event => set({ company: event.target.value })} />
           <datalist id="iwd-company-list">{companySuggestions.map(company => <option key={company.name} value={company.name} />)}</datalist>
         </div>
         <div className="iwd-field">
@@ -161,7 +164,7 @@ export function DesktopSetupStart({ setup, sources, capabilities, minutesLeft, i
     <div className="iwd-grid">
       <div className="iwd-field">
         <FieldLabel htmlFor="iwd-company">Meeting with</FieldLabel>
-        <input id="iwd-company" value={setup.company} maxLength={120} placeholder="e.g. Acme team (optional)" onChange={event => set({ company: event.target.value })} />
+        <input id="iwd-company" value={setup.company} maxLength={120} placeholder={web ? "e.g. Acme" : "e.g. Acme team (optional)"} onChange={event => set({ company: event.target.value })} />
       </div>
       <div className="iwd-field">
         <FieldLabel htmlFor="iwd-role">Your role</FieldLabel>
@@ -177,8 +180,8 @@ export function DesktopSetupStart({ setup, sources, capabilities, minutesLeft, i
       <li>Longer than the screen? Press <kbd>{shortcutLabel("add-screen", capabilities.platform)}</kbd> on each part as you scroll (up to {MAX_SCREEN_PARTS}), then Analyze.</li>
     </ol>}
 
-    {type === "group_discussion" ? <DiscussionSetup setup={setup} onChange={onChange} capabilities={capabilities} stopRef={stopAudioTest} /> : <>
-    <DesktopShortcutGuide platform={capabilities.platform} enabled={setup.shortcuts} screenOnly={screenOnly} onEnable={() => set({ shortcuts: true })} />
+    {type === "group_discussion" ? <DiscussionSetup web={!!web} setup={setup} onChange={onChange} capabilities={capabilities} stopRef={stopAudioTest} /> : <>
+    {!web && <DesktopShortcutGuide platform={capabilities.platform} enabled={setup.shortcuts} screenOnly={screenOnly} onEnable={() => set({ shortcuts: true })} />}
 
     <details className="iwd-more">
       <summary><span>More options</span><ChevronDown size={14} aria-hidden="true" /></summary>
@@ -194,7 +197,7 @@ export function DesktopSetupStart({ setup, sources, capabilities, minutesLeft, i
               {CODING_LANGUAGES.map(language => <option key={language} value={language}>{language === "auto" ? "Auto" : language}</option>)}
             </select><ChevronDown size={14} aria-hidden="true" /></div>
           </div> : <div className="iwd-field">
-            <FieldLabel htmlFor="iwd-model" tip="Auto answers at once, and thinks first for code, bugs and system design. Analyze on a bug or a hard problem switches to Think mode by itself. Fast always answers soonest. Smart always thinks a little longer.">AI model</FieldLabel>
+            <FieldLabel htmlFor="iwd-model" tip="Auto gives quick answers and takes more time for code, bugs and system design. Fast prioritizes speed. Smart prioritizes reasoning.">AI model</FieldLabel>
             <div className="iwd-select"><select id="iwd-model" value={setup.answerModel} onChange={event => set({ answerModel: (ANSWER_MODELS as readonly string[]).includes(event.target.value) ? event.target.value as AnswerModel : "auto" })}>
               <option value="auto">Auto · recommended</option><option value="fast">Fast · quickest answers</option><option value="smart">Smart · deeper reasoning</option>
             </select><ChevronDown size={14} aria-hidden="true" /></div>
@@ -226,27 +229,32 @@ export function DesktopSetupStart({ setup, sources, capabilities, minutesLeft, i
               <span><strong>STAR stories</strong><small>{storyCount ? `${storyCount} saved · used for behavioral questions` : "Write your real stories once; behavioral answers use them"}</small></span>
               <button type="button" className="iwd-btn iwd-btn-ghost iwd-small" onClick={onEditStories}>{storyCount ? "Edit" : "Add"}</button>
             </div>
-            <div className="iwd-extra-row">
+            {repo && <div className="iwd-extra-row">
               <FolderGit2 size={15} aria-hidden="true" />
               <span><strong>Code repository</strong><small>{repo.repo ? repoSummaryLine(repo.repo) : "Open a project folder: answers cite its files, and Analyze finds bugs in it"}</small></span>
               {repo.repo ? <>
                 <button type="button" className="iwd-icon-btn" aria-label="View the repository map" title="Repository map" onClick={repo.onView}><MapIcon size={14} /></button>
                 <button type="button" className="iwd-icon-btn" aria-label="Close the repository" title="Close the repository" onClick={repo.onRemove}><X size={14} /></button>
               </> : <button type="button" className="iwd-btn iwd-btn-ghost iwd-small" onClick={repo.onOpen} disabled={repo.opening}>{repo.opening && <Loader2 size={13} className="iwd-spin" aria-hidden="true" />}{repo.opening ? "Reading…" : "Open folder"}</button>}
-            </div>
+            </div>}
           </>}
-          <AnswerOptions setup={setup} onChange={onChange} />
-          <AudioCheck setup={setup} capabilities={capabilities} onChange={onChange} stopRef={stopAudioTest} />
+          <AnswerOptions web={!!web} setup={setup} onChange={onChange} />
+          {!web && <AudioCheck setup={setup} capabilities={capabilities} onChange={onChange} stopRef={stopAudioTest} />}
         </>}
-        <DesktopProfiles setup={setup} onChange={onChange} />
+        <DesktopProfiles storageKey={web?.profileKey} setup={setup} onChange={profile => { setConsent(false); onChange(profile); }} />
+        {web && type === "interview" && <button className="iwd-btn iwd-btn-soft" type="button" onClick={web.openReader}>Use classic interview reader</button>}
       </div>
     </details>
 
     </>}
-    {repo.error && <Notice tone="error" onDismiss={repo.onDismissError}>{repo.error}</Notice>}
+    {web && (web.micIssue ? <Notice tone="error">{web.micIssue}</Notice> :
+      <AudioCheck web setup={setup} capabilities={capabilities} onChange={onChange} stopRef={stopAudioTest} />)}
+    {repo?.error && <Notice tone="error" onDismiss={repo.onDismissError}>{repo.error}</Notice>}
     {uploadError && <Notice tone="error" onDismiss={() => setUploadError("")}>{uploadError}</Notice>}
-    <div className="iwd-start-minutes"><Clock3 size={14} aria-hidden="true" /><span>{minutesText}</span></div>
-    <label className="iwd-consent"><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} /><span>{CONSENT[type]}</span></label>
-    <StepFooter onBack={() => { stopAudioTest.current?.(); onBack(); }} primary={start} primaryLabel={isFreePlan ? `${START_LABEL[type]} (free)` : START_LABEL[type]} disabled={!consent || blocked || uploading !== null || repo.opening} />
+    {!web && <div className="iwd-start-minutes"><Clock3 size={14} aria-hidden="true" /><span>{minutesText}</span></div>}
+    <label className="iwd-consent"><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} /><span>{web && type === "interview" ? "All participants agree to AI assistance and the interview rules allow it." : CONSENT[type]}</span></label>
+    <StepFooter onBack={onBack && (() => { stopAudioTest.current?.(); onBack(); })} primary={start}
+      primaryLabel={!web && isFreePlan ? `${startLabel} (free)` : startLabel}
+      disabled={!consent || blocked || uploading !== null || repo?.opening} />
   </div>;
 }

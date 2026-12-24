@@ -27,6 +27,7 @@ export type DiscussionAction = keyof typeof discussionActions;
 export type Cue = "Listening" | "Your turn" | "Open floor" | "Up next" | "Check name" | "Hold" | "Speaking" | "Manual" | "Confirm turn";
 export type DiscussionLine = { speaker: "you" | "group" | "room"; text: string };
 export type DiscussionView = {
+  shared?: boolean;
   cue: Cue; busy: boolean; draft: string; topic: string; detail: string; action?: DiscussionAction;
 };
 export type DiscussionResult = { answer: string; topic: string };

@@ -41,12 +41,17 @@ export class DiscussionSession {
   private micFinished = 0;
   private lastDraft = "";
 
-  constructor(private setup: DesktopSetup, system: boolean, private callbacks: Callbacks) {
-    this.settings = { ...setup.discussion, shared: !system || setup.discussion.shared };
-    this.view = { cue: this.idleCue(), draft: "", busy: false, detail: "", topic: this.settings.topic.trim() };
+  constructor(private setup: DesktopSetup, system: boolean, private callbacks: Callbacks, private browserMic = false) {
+    this.settings = { ...setup.discussion, shared: browserMic || !system || setup.discussion.shared };
+    this.view = { cue: this.idleCue(), draft: "", busy: false, detail: "", topic: this.settings.topic.trim(), shared: this.settings.shared };
   }
 
-  private idleCue() { return turnCue("", this.settings, this.turns > 0); }
+  // A browser can hear an explicit invitation without identifying the person speaking.
+  // Desktop room mode and an unexpected loss of the call channel stay manual.
+  private cueFor(text: string) {
+    return turnCue(text, this.browserMic ? { ...this.settings, shared: false } : this.settings, this.turns > 0);
+  }
+  private idleCue() { return this.cueFor(""); }
   private change(patch: Partial<DiscussionView>) {
     this.view = { ...this.view, ...patch };
     if (!this.stopped) this.callbacks.change(this.view);
@@ -78,7 +83,7 @@ export class DiscussionSession {
         if (!mic) {
           this.cancel();
           this.settings.shared = true;
-          this.change({ cue: "Confirm turn", draft: "" });
+          this.change({ cue: "Confirm turn", draft: "", shared: true });
           this.callbacks.notify({ type: "local", phase: "listening", error: "Call audio unavailable. Using shared mic mode. Choose My turn to ask." });
         } else this.callbacks.fail(e.detail || "Microphone disconnected.");
       };
@@ -119,8 +124,8 @@ export class DiscussionSession {
   }
 
   private speechStarted(source: AudioSource) {
-    if (this.stopped || this.settings.shared) return;
-    if (source === "microphone") {
+    if (this.stopped || (this.settings.shared && !this.browserMic) || this.captures[source]?.isEnabled(source) === false) return;
+    if (source === "microphone" && !this.browserMic) {
       this.micInterim = true;
       this.interrupted = false;
       if (this.automatic || this.pending) this.cancel();
@@ -141,7 +146,7 @@ export class DiscussionSession {
   hear(source: AudioSource, text: string, final: boolean, start = Date.now(), end = Date.now()) {
     if (this.stopped || !text.trim() || this.captures[source]?.isEnabled(source) === false) return;
     const self = source === "microphone" && !this.settings.shared;
-    if (final && source === "system" && text === this.lastHandoff && Date.now() - this.handoffAt < 4000) return;
+    if (final && !self && text === this.lastHandoff && Date.now() - this.handoffAt < 4000) return;
     const id = source + "-" + this.ids[source];
     this.callbacks.notify({ type: "transcript", id, text, final, role: self ? "user" : "unknown" });
     this.speechStarted(source);
@@ -160,15 +165,16 @@ export class DiscussionSession {
       this.lastHandoff = "";
       return;
     }
-    const cue = turnCue(text, this.settings, this.turns > 0);
+    const cue = this.cueFor(text);
     this.handoffAt = Date.now();
     this.lastHandoff = cue === "Your turn" ? text : "";
-    const simultaneous = cue === "Your turn" && (this.channels[0]?.speakingNow ||
+    const simultaneous = !this.settings.shared && cue === "Your turn" && (this.channels[0]?.speakingNow ||
       this.micInterim || (start < this.micFinished && end > this.micStarted));
     const overlap = this.interrupted || simultaneous;
     this.interrupted = false;
     if (this.outstanding && !overlap) { this.missed++; this.outstanding = false; }
-    this.change({ cue: overlap ? "Hold" : cue, ...(this.request || this.settings.shared ? {} : { draft: "", detail: "" }) });
+    const keepDraft = this.request || (this.settings.shared && cue !== "Your turn");
+    this.change({ cue: overlap ? "Hold" : cue, ...(keepDraft ? {} : { draft: "", detail: "" }) });
     if (overlap || cue !== "Your turn" || this.request) return;
     this.outstanding = true;
     this.pending = setTimeout(() => {

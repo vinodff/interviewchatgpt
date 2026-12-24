@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
-import { AudioLines, BookOpen, Briefcase, Check, CheckCircle2, ChevronDown, Clock3, FileText, Headphones, Loader2, Mic, MonitorUp, Radio, ShieldCheck, Square, UploadCloud, Waves } from "lucide-react";
+import { AudioLines, BookOpen, Briefcase, Check, CheckCircle2, ChevronDown, Clock3, FileText, Headphones, Loader2, Mic, MonitorUp, Radio, Square, UploadCloud, Waves } from "lucide-react";
 import { isBrowserWorkspace } from "@/lib/workspace-mode";
 import { api, messageOf } from "@/lib/api";
 import { LiveController, type LocalEvent } from "@/lib/live-controller";
@@ -18,7 +18,8 @@ const subscribeCaptureCapability = () => () => {};
 const tabCaptureSnapshot = () => !isBrowserWorkspace() && typeof navigator.mediaDevices?.getDisplayMedia === "function";
 const serverCaptureSnapshot = () => false;
 
-type LivePanelProps = {
+export type LivePanelProps = {
+  onBackToSetup?: () => void;
   sources: Source[]; health: Health | null; user: User; mobile: boolean; visible: boolean;
   /** Mobile header slots: the home-link brand and the navigation menu button. */
   headerBrand: ReactNode; headerMenu: ReactNode; alerts: ReactNode; onUser: (user: User) => void;
@@ -28,10 +29,9 @@ type LivePanelProps = {
   onStopReady?: (stop: () => Promise<void>) => void;
 };
 
-export function LivePanel({ sources, health, user, mobile, visible, headerBrand, headerMenu, alerts, onUser, onAnswerHeight, onViewportHeight, onActive, onSession, onStopReady }: LivePanelProps) {
+export function LivePanel({ sources, health, user, mobile, visible, headerBrand, headerMenu, alerts, onUser, onAnswerHeight, onViewportHeight, onActive, onSession, onStopReady, onBackToSetup }: LivePanelProps) {
   const [state, setState] = useState<LiveState>(initialLiveState);
   const [mode, setMode] = useState<AudioMode>("microphone");
-  const [microphoneEngine, setMicrophoneEngine] = useState("streaming");
   const [microphoneLevel, setMicrophoneLevel] = useState<MicrophoneLevel | null>(null);
   const browserWorkspace = useSyncExternalStore(subscribeCaptureCapability, isBrowserWorkspace, serverCaptureSnapshot);
   const tabCaptureAvailable = useSyncExternalStore(subscribeCaptureCapability, tabCaptureSnapshot, serverCaptureSnapshot);
@@ -107,9 +107,8 @@ export function LivePanel({ sources, health, user, mobile, visible, headerBrand,
     }
   }
 
-  const [consent, setConsent] = useState(true);
-  const [retention, setRetention] = useState(true);
-  const [title, setTitle] = useState("");
+  const [consent, setConsent] = useState(false);
+  const retention = true;
   const [started, setStarted] = useState<number | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const [answerHeight, setAnswerHeight] = useState(ANSWER_HEIGHT_DEFAULT);
@@ -218,7 +217,8 @@ export function LivePanel({ sources, health, user, mobile, visible, headerBrand,
     } : reduceLiveMessage(current, event));
   }
   function start() {
-    if (!consent || active) return;
+    if (startBlocked || active) return;
+    setConsent(false);
     setIsLocked(false); setMicrophoneLevel(null); setState({ ...initialLiveState, phase: "capturing" }); setStarted(Date.now()); setElapsed(0);
     readerGeneration.current = null; latestReaderSpeech.current = null; setReaderSpeech(null); setReaderCompletion(null);
     if (mobile) setCaptureOpen(false);
@@ -227,7 +227,7 @@ export function LivePanel({ sources, health, user, mobile, visible, headerBrand,
       live.setPreferences(user.preferences);
       controller.current = live;
       // Capture permissions remain in Start's user gesture, including on mobile.
-      void live.start(mode, title, retention, { enhancedMicrophone: microphoneEngine === "enhanced", streamingMicrophone: microphoneEngine === "streaming" });
+      void live.start(mobile ? "microphone" : mode, "", retention, { streamingMicrophone: true });
     } catch (error) { setState(current => ({ ...current, phase: "ended", error: messageOf(error) })); }
   }
   function askManualQuestion(text: string) {
@@ -246,7 +246,7 @@ export function LivePanel({ sources, health, user, mobile, visible, headerBrand,
   const time = `${Math.floor(elapsed / 60).toString().padStart(2, "0")}:${(elapsed % 60).toString().padStart(2, "0")}`;
   const style = { "--answer-height": `${visibleAnswerHeight}%`, ...(mobile && viewportHeight ? { "--live-viewport-height": `${viewportHeight}px` } : {}) } as CSSProperties;
   const stopButton = <Button variant="danger" className={mobile ? "mobile-stop" : "wide"} onClick={() => { void controller.current?.stop(); }}><Square size={15} fill="currentColor" /> End interview</Button>;
-  const startBlocked = !consent || health?.ai_configured === false || !minutesAvailable;
+  const startBlocked = !consent || !health?.ai_configured || !minutesAvailable;
   const blockedReason = !minutesAvailable ? "No live minutes left" : health?.ai_configured === false ? "Live answers unavailable" : !consent ? "Confirm consent below" : "";
   const secondsLeft = user.minute_limit === null ? null
     : Math.max(0, Math.round((user.minute_limit - user.minutes_used) * 60 - (active && started ? (Date.now() - usageSyncedAt.current) / 1000 : 0)));
@@ -311,6 +311,7 @@ export function LivePanel({ sources, health, user, mobile, visible, headerBrand,
       </>}
 
       <div className="live-lower-scroll" tabIndex={mobile ? 0 : undefined} aria-label={mobile ? "Scrollable live controls" : undefined}>
+        {!active && onBackToSetup && <Button variant="ghost" onClick={onBackToSetup}>Back to session types</Button>}
         {Object.entries(state.transcriptionWarnings).map(([channel, message]) => <Alert key={channel} tone="info">{message}</Alert>)}
         <div className="live-alerts">{alerts}{state.error && <Alert>{state.error}</Alert>}{health?.ai_configured === false && <Alert tone="info">Live answers are unavailable right now. Try again later or contact support.</Alert>}{!minutesAvailable && <Alert tone="info">You’ve used your live minutes for this month. View Plans &amp; billing for your options.</Alert>}{active && elapsed >= 20 && state.transcripts.length === 0 && <Alert tone="info">No speech recognised yet. If the microphone meter above stays near silent, move closer, unmute, or pick another microphone. If the meter moves but no words appear, try Enhanced or Standard speech recognition, or type the question below.</Alert>}</div>
         <aside className="live-control">
@@ -424,7 +425,7 @@ export function LivePanel({ sources, health, user, mobile, visible, headerBrand,
 
                 {/* 3. Audio & 1-Click Start CTA */}
                 <div className="setup-action-box">
-                  {tabCaptureAvailable && (
+                  {tabCaptureAvailable && !mobile && (
                     <div className="audio-mode-pills">
                       <button
                         type="button"
@@ -468,7 +469,7 @@ export function LivePanel({ sources, health, user, mobile, visible, headerBrand,
               <div className="connection-row"><MonitorUp size={17} /><span>{mode === "tab" ? "Tab audio · interviewer" : "Microphone · mixed speakers"}</span><span className="channel-label">CH 0</span></div>
               {mode === "tab" && <div className="connection-row"><Mic size={17} /><span>Microphone · you</span><span className="channel-label">CH 1</span></div>}
               <p className="capture-status" role="status">{state.detail || "The assistant is listening for interview questions."}</p>
-              {(microphoneLevel || (browserWorkspace && microphoneEngine !== "standard")) && <div className="microphone-meter"><label htmlFor="microphone-input-level">Microphone input</label><meter id="microphone-input-level" min={0} max={1} value={microphoneLevel ? Math.max(0, Math.min(1, (20 * Math.log10(Math.max(0.000001, microphoneLevel.rms)) + 80) / 80)) : 0} /><p className="muted small">{!microphoneLevel ? "Waiting for microphone input…" : microphoneLevel.rms < 0.00012 ? "Almost silent — move the microphone closer or raise the interviewer's speaker volume." : microphoneLevel.peak > 0.95 ? "Very loud — move slightly farther from the microphone." : microphoneLevel.rms < 0.002 ? "Quiet input — amplification is enabled." : "Audio is reaching the microphone."}{microphoneLevel && ` Input gain: ${microphoneLevel.gain.toFixed(1)}×.`}</p></div>}
+              {(microphoneLevel || browserWorkspace) && <div className="microphone-meter"><label htmlFor="microphone-input-level">Microphone input</label><meter id="microphone-input-level" min={0} max={1} value={microphoneLevel ? Math.max(0, Math.min(1, (20 * Math.log10(Math.max(0.000001, microphoneLevel.rms)) + 80) / 80)) : 0} /><p className="muted small">{!microphoneLevel ? "Waiting for microphone input…" : microphoneLevel.rms < 0.00012 ? "Almost silent — move the microphone closer or raise the interviewer's speaker volume." : microphoneLevel.peak > 0.95 ? "Very loud — move slightly farther from the microphone." : microphoneLevel.rms < 0.002 ? "Quiet input — amplification is enabled." : "Audio is reaching the microphone."}{microphoneLevel && ` Input gain: ${microphoneLevel.gain.toFixed(1)}×.`}</p></div>}
               {!mobile && stopButton}<p className="audio-privacy">{retention ? "Session text will be retained." : "Session text will not be retained."} Audio is never stored.</p>
             </>}
           </details>

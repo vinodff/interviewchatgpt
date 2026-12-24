@@ -179,11 +179,11 @@ export function setupPreferences(setup: DesktopSetup, base: Preferences = {}, ex
 export const SESSION_TYPE_LABELS: Record<SessionType, string> = { interview: "Interview", meeting: "Meeting", mcq: "MCQ test", group_discussion: "Group Discussion" };
 
 /** The saved session's title. A session the user chose not to keep names no company or role. */
-export function sessionTitle(setup: DesktopSetup): string {
+export function sessionTitle(setup: DesktopSetup, surface: "desktop" | "web" = "desktop"): string {
   const kind = SESSION_TYPE_LABELS[setup.sessionType];
   if (!setup.saveSessions) return `${kind} (not saved)`;
   const detail = setup.sessionType === "group_discussion" ? setup.discussion.topic.trim() : [setup.company, setup.role].filter(Boolean).join(" · ");
-  return detail ? `${kind} · ${detail}` : `${kind} (desktop)`;
+  return detail ? `${kind} · ${detail}` : `${kind} (${surface})`;
 }
 
 /**

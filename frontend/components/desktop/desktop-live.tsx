@@ -22,8 +22,9 @@ type Props = {
   live: LiveSession;
   user: User;
   setup: DesktopSetup;
-  overlayWidth: number;
-  onOverlayWidth: (width: number) => void;
+  web?: boolean;
+  overlayWidth?: number;
+  onOverlayWidth?: (width: number) => void;
   /** Which global shortcuts the desktop app registered for this session; null in a browser preview. */
   shortcutStatus: ShortcutStatus | null;
   platform: string;
@@ -80,16 +81,16 @@ function previewPrefs(preview: OverlayPreview): OverlayPrefs {
   };
 }
 
-export function DesktopLiveOverlay({ live, user, setup, overlayWidth, onOverlayWidth, shortcutStatus, platform, preview, repo = null }: Props) {
+export function DesktopLiveOverlay({ live, user, setup, web = false, overlayWidth = OVERLAY_WIDTH.initial, onOverlayWidth, shortcutStatus, platform, preview, repo = null }: Props) {
   const bridge = useMemo(() => desktopBridge(), []);
   // The overlay only mounts in the browser (after sign-in), so reading the window and storage here is safe.
   const inApp = useMemo(() => isDesktopApp(), []);
   const isPreview = preview !== undefined;
-  const [prefs, setPrefs] = useState<OverlayPrefs>(() => preview ? previewPrefs(preview) : readOverlayPrefs());
+  const [prefs, setPrefs] = useState<OverlayPrefs>(() => preview ? previewPrefs(preview) : web ? DEFAULT_PREFS : readOverlayPrefs());
   useEffect(() => {
-    if (isPreview) return;
+    if (isPreview || web) return;
     try { window.localStorage.setItem(OVERLAY_KEY, JSON.stringify(prefs)); } catch { /* A per-device convenience only. */ }
-  }, [prefs, isPreview]);
+  }, [prefs, isPreview, web]);
   const group = setup.sessionType === "group_discussion";
   const [glance, setGlance] = useState(setup.glance);
   const [autoAnswer, setAutoAnswer] = useState(setup.autoAnswer);
@@ -130,6 +131,7 @@ export function DesktopLiveOverlay({ live, user, setup, overlayWidth, onOverlayW
   // An MCQ test only reads the screen: no audio controls, Answer, Chat, transcript or timer.
   const screenOnly = isScreenOnly(setup);
   const keyFor = (name: ShortcutName) => {
+    if (web) return "";
     const works = inApp ? shortcutAvailability(name, shortcutStatus) === "on" : !WINDOW_SHORTCUTS.has(name);
     return works ? shortcutLabel(name, platform) : "";
   };
@@ -276,7 +278,7 @@ export function DesktopLiveOverlay({ live, user, setup, overlayWidth, onOverlayW
   });
   useEffect(() => bridge.onShortcut(name => onShortcut(name)), [bridge]);
   useEffect(() => {
-    if (inApp) return;
+    if (inApp || web) return;
     const key = (event: KeyboardEvent) => {
       // On the home page, the preview must not take keys (Ctrl+G is the browser's Find next) from the rest of the page.
       if (isPreview && !root.current?.contains(event.target as Node)) return;
@@ -284,7 +286,7 @@ export function DesktopLiveOverlay({ live, user, setup, overlayWidth, onOverlayW
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [inApp, isPreview]);
+  }, [inApp, isPreview, web]);
   // Click-through is toggled by its shortcut in the app; the page only shows the state.
   useEffect(() => bridge.onWindowState(windowState => setClickThrough(windowState.clickThrough)), [bridge]);
   useEffect(() => { if (!confirmEnd) return; const timer = setTimeout(() => setConfirmEnd(false), END_CONFIRM_MS); return () => clearTimeout(timer); }, [confirmEnd]);
@@ -306,14 +308,14 @@ export function DesktopLiveOverlay({ live, user, setup, overlayWidth, onOverlayW
     const move = (moveEvent: PointerEvent) => {
       const drag = resize.current;
       if (!drag || drag.id !== moveEvent.pointerId) return;
-      onOverlayWidth(clamp(drag.width + (moveEvent.clientX - drag.x) / pointerScale, OVERLAY_WIDTH.min, OVERLAY_WIDTH.max));
+      onOverlayWidth?.(clamp(drag.width + (moveEvent.clientX - drag.x) / pointerScale, OVERLAY_WIDTH.min, OVERLAY_WIDTH.max));
       setPrefs(current => ({ ...current, bodyHeight: clamp(drag.height + (moveEvent.clientY - drag.y) / pointerScale, BODY_HEIGHT.min, BODY_HEIGHT.max) }));
     };
     const up = () => { resize.current = null; target.removeEventListener("pointermove", move); target.removeEventListener("pointerup", up); target.removeEventListener("pointercancel", up); };
     target.addEventListener("pointermove", move); target.addEventListener("pointerup", up); target.addEventListener("pointercancel", up);
   }
 
-  const caption = screenOnly ? (state.detail || `Open a question, then Analyze${keyFor("analyze") ? ` (${keyFor("analyze")})` : ""}. Each screenshot uses 1 minute.`)
+  const caption = web && !sources.microphone ? "Microphone muted" : screenOnly ? (state.detail || `Open a question, then Analyze${keyFor("analyze") ? ` (${keyFor("analyze")})` : ""}. Each screenshot uses 1 minute.`)
     : latestSpeech || (state.phase === "reconnecting" ? "Reconnecting…" : listening ? "Listening…" : state.detail || "Starting your audio…");
   const error = state.error && state.error !== dismissedError ? state.error : "";
   const message = error || notice || audio.problem;
@@ -321,14 +323,14 @@ export function DesktopLiveOverlay({ live, user, setup, overlayWidth, onOverlayW
   return <>
   {minimized && <DesktopBubble onOpen={() => setMinimizedAt(null)} onMove={bridge.canMove ? bridge.moveBy : undefined}
     listening={listening} unread={Math.max(0, entries.length - minimizedAt)} />}
-  <div ref={root} className={`iwd-overlay ${clickThrough ? "is-click-through" : ""}`} style={minimized ? { width: overlayWidth, display: "none" } : { width: overlayWidth }}>
+  <div ref={root} className={`iwd-overlay ${clickThrough ? "is-click-through" : ""}`} style={web ? undefined : minimized ? { width: overlayWidth, display: "none" } : { width: overlayWidth }}>
     <div className="iwd-toolbar" role="toolbar" aria-label="Live session controls">
-      <span className="iwd-toolbar-brand"><BrandMark size={22} /><span className="iwd-toolbar-name">InterviewWin</span></span>
+      {!web && <span className="iwd-toolbar-brand"><BrandMark size={22} /><span className="iwd-toolbar-name">InterviewWin</span></span>}
       {!screenOnly && <>
       <LiveWave readLevels={live.levels} active={listening} />
-      <button type="button" className="iwd-tool-icon" aria-pressed={sources.system} disabled={!audio.systemAvailable} title={!audio.systemAvailable ? "System audio is not available" : sources.system ? group ? "Mute call audio" : "Mute system audio (the interviewer)" : "Unmute system audio"} onClick={() => toggleSource("system")}>
+      {!web && <button type="button" className="iwd-tool-icon" aria-pressed={sources.system} disabled={!audio.systemAvailable} title={!audio.systemAvailable ? "System audio is not available" : sources.system ? group ? "Mute call audio" : "Mute system audio (the interviewer)" : "Unmute system audio"} onClick={() => toggleSource("system")}>
         {sources.system ? <Monitor size={17} /> : <MonitorOff size={17} />}<i className={`iwd-dot ${sources.system && audio.systemAvailable ? "is-live" : ""}`} />
-      </button>
+      </button>}
       <button type="button" className="iwd-tool-icon" aria-pressed={sources.microphone} title={sources.microphone ? "Mute your microphone" : "Unmute your microphone"} onClick={() => toggleSource("microphone")}>
         {sources.microphone ? <Mic size={17} /> : <MicOff size={17} />}<i className={`iwd-dot ${sources.microphone && audio.microphoneAvailable ? "is-live" : ""}`} />
       </button>
@@ -336,20 +338,20 @@ export function DesktopLiveOverlay({ live, user, setup, overlayWidth, onOverlayW
       <button type="button" className={`iwd-tool ${pendingQuestion ? "is-ready" : ""}`} aria-label={group ? "My turn" : undefined} onClick={group ? () => live.discuss?.("reply") : answerNow} title={withKey(group ? "My turn" : pendingQuestion ? `Answer: ${pendingQuestion}` : "Answer the latest question", "answer")}><Sparkles size={16} aria-hidden="true" />{group ? "My turn" : "Answer"}</button>
       </>}
       {group ? <LiveTimer user={user} /> : <>
-      <button type="button" className="iwd-tool" onClick={() => { void analyze(); }} disabled={analyzing} title={withKey("Answer the question on your screen", "analyze")}>{analyzing ? <Loader2 size={16} className="iwd-spin" aria-hidden="true" /> : <ScanSearch size={16} aria-hidden="true" />}Analyze</button>
+      {!web && <><button type="button" className="iwd-tool" onClick={() => { void analyze(); }} disabled={analyzing} title={withKey("Answer the question on your screen", "analyze")}>{analyzing ? <Loader2 size={16} className="iwd-spin" aria-hidden="true" /> : <ScanSearch size={16} aria-hidden="true" />}Analyze</button>
       <button type="button" className="iwd-tool-icon" onClick={() => { void addScreen(); }} disabled={analyzing || capturing} aria-label={parts.length ? `Add screen (${parts.length} added)` : "Add screen"}
         title={withKey("Add this screen as one part, then Analyze: a long question as you scroll, or a bug's error, code and file tree", "add-screen")}>
         {capturing ? <Loader2 size={17} className="iwd-spin" /> : <ImagePlus size={17} />}{parts.length > 0 && <b className="iwd-count" aria-hidden="true">{parts.length}</b>}
-      </button>
+      </button></>}
       {screenOnly ? <span className="iwd-timer" title="Minutes left. Each answered screenshot uses 1 minute.">{user.minute_limit === null ? "Unlimited" : `${Math.max(0, Math.floor(user.minute_limit - user.minutes_used))} min`}</span> : <>
-      <button type="button" className={`iwd-tool ${chatOpen ? "is-on" : ""}`} aria-expanded={chatOpen} onClick={() => setChatOpen(open => !open)}><MessageSquare size={16} aria-hidden="true" />Chat</button>
+      <button type="button" className={`iwd-tool iwd-chat-toggle ${chatOpen ? "is-on" : ""}`} aria-label="Chat" aria-expanded={chatOpen} onClick={() => setChatOpen(open => !open)}><MessageSquare size={16} aria-hidden="true" />Chat</button>
       <button type="button" className={`iwd-tool-icon iwd-tool-toggle ${transcriptOpen ? "is-on" : ""}`} aria-label="Transcript" aria-expanded={transcriptOpen} title="Transcript: answer any line you heard" onClick={() => setTranscriptOpen(open => !open)}><ScrollText size={17} /></button>
       <LiveTimer user={user} />
       </>}
       </>}
-      {!isPreview && <button type="button" className="iwd-tool-icon" aria-label="Minimize" title="Minimize to a small bubble. The session keeps listening; click the bubble to open it again." onClick={() => { setMenuOpen(false); setMinimizedAt(entries.length); }}><Minus size={16} /></button>}
-      <span className="iwd-tool-icon iwd-drag" title="Drag to move" aria-hidden="true"><Move size={15} /></span>
-      <div className="iwd-menu-wrap" ref={menu}>
+      {!isPreview && !web && <button type="button" className="iwd-tool-icon" aria-label="Minimize" title="Minimize to a small bubble. The session keeps listening; click the bubble to open it again." onClick={() => { setMenuOpen(false); setMinimizedAt(entries.length); }}><Minus size={16} /></button>}
+      {!web && <span className="iwd-tool-icon iwd-drag" title="Drag to move" aria-hidden="true"><Move size={15} /></span>}
+      {!(web && group) && <div className="iwd-menu-wrap" ref={menu}>
         <button type="button" className="iwd-tool-icon" aria-label="Session options" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(open => !open)}><MoreVertical size={16} /></button>
         {menuOpen && <div className="iwd-menu iwd-menu-dark" role="menu">
           {!screenOnly && !group && <>
@@ -357,15 +359,15 @@ export function DesktopLiveOverlay({ live, user, setup, overlayWidth, onOverlayW
           <button type="button" role="menuitem" onClick={cycleDelivery} title="Click to switch: Talking points, Natural, Steps">Format: {labelOf(DELIVERY_OPTIONS, delivery)}</button>
           <button type="button" role="menuitem" onClick={cycleLength} title="Click to switch: Short, Medium, Detailed">Length: {labelOf(LENGTH_OPTIONS, length)}</button>
           <button type="button" role="menuitem" onClick={cycleCodingHelp} title="Click to switch: Full code, Approach, Hints">Coding help: {labelOf(CODING_HELP_OPTIONS, codingHelp)}</button>
-          <button type="button" role="menuitem" onClick={explainScreen} disabled={analyzing} title="Explain the code on your screen block by block, with any bug and its fix">Explain the code on screen</button>
+          {!web && <button type="button" role="menuitem" onClick={explainScreen} disabled={analyzing} title="Explain the code on your screen block by block, with any bug and its fix">Explain the code on screen</button>}
           {repo && <button type="button" role="menuitem" onClick={repoWalkthrough} title="A five-minute walkthrough of the opened repository">Repo walkthrough: {repo.name}</button>}
           <button type="button" role="menuitemcheckbox" aria-checked={glance} onClick={() => { setGlance(on => !on); setMenuOpen(false); }}>{withKey(`Glance: ${glance ? "On" : "Off"}`, "glance")}</button>
           </>}
           {canClickThrough && <button type="button" role="menuitemcheckbox" aria-checked={clickThrough} onClick={toggleClickThrough}>{withKey(`Click-through: ${clickThrough ? "On" : "Off"}`, "click-through")}</button>}
-          {group ? <button type="button" role="menuitem" onClick={() => { live.discuss?.("reply"); setMenuOpen(false); }}>{withKey("My turn", "answer")}</button> : <button type="button" role="menuitem" onClick={() => { setHelpOpen(true); setMenuOpen(false); }}>Keyboard shortcuts</button>}
+          {!web && (group ? <button type="button" role="menuitem" onClick={() => { live.discuss?.("reply"); setMenuOpen(false); }}>{withKey("My turn", "answer")}</button> : <button type="button" role="menuitem" onClick={() => { setHelpOpen(true); setMenuOpen(false); }}>Keyboard shortcuts</button>)}
         </div>}
-      </div>
-      <button type="button" className={`iwd-end ${confirmEnd ? "is-confirm" : ""}`} onClick={end} aria-label={confirmEnd ? "Click again to end the session" : "End session"}>{confirmEnd ? "End?" : <X size={16} />}</button>
+      </div>}
+      <button type="button" className={`iwd-end ${confirmEnd ? "is-confirm" : ""}`} onClick={end} aria-label={confirmEnd ? "Click again to end the session" : "End session"}>{confirmEnd ? "End?" : web ? "End" : <X size={16} />}</button>
     </div>
     <p className="iwd-caption" aria-live="off">{caption}</p>
     {parts.length > 0 && <div className="iwd-parts" role="status">
@@ -376,11 +378,11 @@ export function DesktopLiveOverlay({ live, user, setup, overlayWidth, onOverlayW
     </div>}
     {clickThrough && <p className="iwd-passthrough" role="status"><MousePointerClick size={14} aria-hidden="true" />Click-through is on: clicks reach the app behind. Press {keyFor("click-through")} to use this window again.</p>}
     {chatOpen && <form className="iwd-chat" onSubmit={sendChat}>
-      <button type="button" className="iwd-chat-attach" onClick={() => { void addScreen(); }} disabled={analyzing || capturing}
+      {!web && <button type="button" className="iwd-chat-attach" onClick={() => { void addScreen(); }} disabled={analyzing || capturing}
         aria-label={parts.length ? `Attach another screen (${parts.length} attached)` : "Attach your screen"} title="Attach your screen to this message. Scroll or switch windows and attach more, then type and send.">
         {capturing ? <Loader2 size={15} className="iwd-spin" /> : <ImagePlus size={15} />}{parts.length > 0 && <b aria-hidden="true">{parts.length}</b>}
-      </button>
-      <input autoFocus value={chatText} maxLength={4000} placeholder={parts.length ? `Ask about the ${parts.length === 1 ? "attached screen" : `${parts.length} attached screens`}…` : "Type a question, or attach your screen first…"}
+      </button>}
+      <input autoFocus value={chatText} maxLength={4000} placeholder={web ? "Type a question…" : parts.length ? `Ask about the ${parts.length === 1 ? "attached screen" : `${parts.length} attached screens`}…` : "Type a question, or attach your screen first…"}
         aria-label="Type a question" onChange={event => setChatText(event.target.value)} />
       <button type="submit" disabled={!chatText.trim() || analyzing} aria-label={parts.length ? "Send the message with the attached screens" : "Send question"}><Send size={15} /></button>
     </form>}
@@ -390,7 +392,7 @@ export function DesktopLiveOverlay({ live, user, setup, overlayWidth, onOverlayW
       <span>{message}</span>
       {error && <button type="button" onClick={() => setDismissedError(state.error)} aria-label="Dismiss"><X size={13} /></button>}
     </div>}
-    {group ? <DiscussionCard live={live} shortcut={keyFor("answer")} bodyRef={body} /> : <DesktopAnswerCard entries={entries} selected={selected} onSelect={setSelected} glance={glance} onToggleGlance={() => setGlance(on => !on)} held={held} onToggleHeld={toggleHeld}
+    {group ? <DiscussionCard live={live} shortcut={keyFor("answer")} bodyRef={body} /> : <DesktopAnswerCard web={web} entries={entries} selected={selected} onSelect={setSelected} glance={glance} onToggleGlance={() => setGlance(on => !on)} held={held} onToggleHeld={toggleHeld}
       opacity={prefs.opacity} onOpacity={opacity => setPrefs(current => ({ ...current, opacity }))}
       textScale={prefs.textScale} onTextScale={textScale => setPrefs(current => ({ ...current, textScale: clamp(textScale, TEXT_SCALE.min, TEXT_SCALE.max) }))}
       onClear={() => { live.clearEntries(); setSelected(null); }} onRefine={refine}
