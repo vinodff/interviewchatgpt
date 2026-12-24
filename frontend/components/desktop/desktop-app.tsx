@@ -23,6 +23,8 @@ import { DesktopRepoMap } from "./desktop-repo-map";
 import { DesktopDebrief } from "./desktop-debrief";
 import { DesktopLiveOverlay, OVERLAY_WIDTH } from "./desktop-live";
 import { minutesLabel, minutesLeft } from "./desktop-ui";
+import { DiscussionDebrief } from "./discussion-card";
+import type { DiscussionReview } from "@/lib/discussion";
 import { useDesktopLive } from "./use-desktop-live";
 import { WindowActivityProvider } from "./window-activity-provider";
 import { WindowActivityStatus } from "./window-activity-status";
@@ -74,6 +76,7 @@ function DesktopAppContent() {
   const [repoError, setRepoError] = useState("");
   // The session that just ended, kept in memory for its debrief (even when it was not saved).
   const [lastDebrief, setLastDebrief] = useState<DebriefSource | null>(null);
+  const [discussionReview, setDiscussionReview] = useState<DiscussionReview>();
   const [debriefSource, setDebriefSource] = useState<DebriefSource | null>(null);
   const frame = useRef<HTMLDivElement>(null);
   const setupLoaded = useRef(false);
@@ -171,14 +174,15 @@ function DesktopAppContent() {
       liveRun.current += 1;
       const items = debriefItemsFromEntries(snapshot.entries);
       // A debrief coaches spoken answers; an MCQ test has none.
-      setLastDebrief(items.length && setup.sessionType !== "mcq" ? {
+      setDiscussionReview(snapshot.discussion?.lines.length ? snapshot.discussion : undefined);
+      setLastDebrief(!snapshot.discussion && items.length && setup.sessionType !== "mcq" ? {
         request: { title: snapshot.session?.title || "Your session", company: setup.company, role: setup.role, session_type: setup.sessionType === "meeting" ? "meeting" : "interview", items, candidate_lines: candidateLines(snapshot.transcripts) },
         sessionId: snapshot.session && !snapshot.session.id.startsWith("local_") ? snapshot.session.id : null,
         saved: snapshot.session?.retention !== false,
       } : null);
       void bridge.setLive(false);
       setShortcutStatus(null);
-      setStep("home"); setMinimized(false);
+      setStep(snapshot.discussion?.lines.length ? "debrief" : "home"); setMinimized(false);
       setNotice(sessionEndNotice(reason, stats, isScreenOnly(setup)));
       void identify().then(value => { if (value) setUser(value); }).catch(() => undefined);
       void loadData();
@@ -190,7 +194,10 @@ function DesktopAppContent() {
   useEffect(() => {
     const element = frame.current;
     if (!element) return;
-    const report = () => { const box = element.getBoundingClientRect(); bridge.layout({ mode, width: Math.ceil(box.width), height: Math.ceil(box.height) }); };
+    const report = () => {
+      element.style.setProperty("--iwd-available", Math.max(220, window.screen.availHeight - 106) + "px");
+      const box = element.getBoundingClientRect(); bridge.layout({ mode, width: Math.ceil(box.width), height: Math.ceil(box.height) });
+    };
     report();
     const observer = new ResizeObserver(report);
     observer.observe(element);
@@ -215,6 +222,7 @@ function DesktopAppContent() {
     setApiAuthToken(null); forgetKnowledge();
     if (supabase) await supabase.auth.signOut().catch(() => undefined);
     await api("/auth/logout", post()).catch(() => undefined);
+    setDiscussionReview(undefined);
     setUser(null); setAuth("signed-out"); setStep("home");
   }
   function openDebrief(source: DebriefSource) { setDebriefSource(source); setStep("debrief"); }
@@ -228,7 +236,7 @@ function DesktopAppContent() {
     setLastDebrief(null);
     // Save the session's answer settings to the profile too, so the web workspace matches.
     const preferences = setupPreferences(setup, user.preferences);
-    void api<User>("/profile", { method: "PATCH", body: JSON.stringify({ preferences: { company: preferences.company, role: preferences.role, language: preferences.language, session_type: preferences.session_type, answer_model: preferences.answer_model, humanize: preferences.humanize, custom_instructions: preferences.custom_instructions, response_delivery: preferences.response_delivery, answer_style: preferences.answer_style, coding_help: preferences.coding_help, coding_language: setup.codingLanguage === "auto" ? "" : setup.codingLanguage, company_values: cleanValues(setup.companyValues) } }) }).catch(() => undefined);
+    if (setup.sessionType !== "group_discussion") void api<User>("/profile", { method: "PATCH", body: JSON.stringify({ preferences: { company: preferences.company, role: preferences.role, language: preferences.language, session_type: preferences.session_type, answer_model: preferences.answer_model, humanize: preferences.humanize, custom_instructions: preferences.custom_instructions, response_delivery: preferences.response_delivery, answer_style: preferences.answer_style, coding_help: preferences.coding_help, coding_language: setup.codingLanguage === "auto" ? "" : setup.codingLanguage, company_values: cleanValues(setup.companyValues) } }) }).catch(() => undefined);
     live.start(setup, user, includeSystemAudio, { stories, repo });
     const run = ++liveRun.current;
     void bridge.setLive(true, { shortcuts: setup.shortcuts }).then(status => { if (liveRun.current === run) setShortcutStatus(status); });
@@ -253,7 +261,8 @@ function DesktopAppContent() {
         {auth === "ready" && user && <>
           {step === "home" && <DesktopHome user={user} sessions={sessions} notice={notice} onDismissNotice={() => setNotice("")} onCreate={() => setStep("setup")} onBuyMinutes={() => openSite("/interview?view=billing")} onRefresh={() => { void loadData(); }}
             onDebrief={openDebrief} lastDebrief={lastDebrief} onOpenPracticeTest={bridge.openPracticeTest} activitySlot={<WindowActivityStatus onOpenTestPage={() => openSite("/activity-test")} />} />}
-          {step === "debrief" && debriefSource && <DesktopDebrief source={debriefSource} onBack={() => setStep("home")} onDeleted={sessionDeleted} />}
+          {step === "debrief" && discussionReview && <DiscussionDebrief review={discussionReview} language={setup.language} onBack={() => { setDiscussionReview(undefined); setStep("home"); }} />}
+          {step === "debrief" && !discussionReview && debriefSource && <DesktopDebrief source={debriefSource} onBack={() => setStep("home")} onDeleted={sessionDeleted} />}
           {step === "setup" && <DesktopSetupStart setup={setup} sources={sources} capabilities={capabilities} minutesLeft={left} isFreePlan={user.plan === "free"} onChange={setSetup}
             onSourceAdded={source => setSources(current => [source, ...current.filter(item => item.id !== source.id)])} onBack={() => setStep("home")} onActivate={activate}
             storyCount={stories.length} onEditStories={() => setStep("stories")}

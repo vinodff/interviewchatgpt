@@ -64,6 +64,8 @@ export class StreamingRecognition {
   /** Languages to listen for, e.g. ["en", "hi"] for English mixed with Hindi. */
   languages: string[] = ["en"];
   private languageNoticeShown = false;
+  onspeechstart?: () => void;
+  get speakingNow() { return this.audible; }
   onresult: ((event: SpeechEvent) => void) | null = null;
   onerror: ((event: { error?: string; detail?: string }) => void) | null = null;
   onend: (() => void) | null = null;
@@ -131,6 +133,7 @@ export class StreamingRecognition {
     if (++this.frames % 3 === 0) this.onLevel({ ...level, gain: this.gain });
     const heard = level.rms >= speechThreshold(this.recentLevels);
     this.recentLevels.push(level.rms); if (this.recentLevels.length > NOISE_WINDOW_FRAMES) this.recentLevels.shift();
+    if (heard && !this.audible) this.onspeechstart?.();
     if (heard) { this.lastAudibleAt = now; this.audible = true; this.silence = 0; if (!this.turnStartedAt) this.turnStartedAt = now - 100; }
     else this.silence++;
     const end = this.audible && this.silence >= END_SILENCE_FRAMES;

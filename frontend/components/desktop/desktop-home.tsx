@@ -121,7 +121,7 @@ function SessionDetail({ session, onBack, onDebrief }: { session: Session; onBac
       <button type="button" className="iwd-btn iwd-btn-ghost iwd-small" onClick={onBack}><ArrowLeft size={14} aria-hidden="true" /> All sessions</button>
       <span className="iwd-spacer" />
       {answered.length > 0 && <>
-        {onDebrief && <button type="button" className="iwd-btn iwd-btn-ghost iwd-small" onClick={() => onDebrief(debriefFromSavedSession(session))}><ClipboardCheck size={13} aria-hidden="true" /> Debrief</button>}
+        {onDebrief && !session.title.startsWith("Group Discussion") && <button type="button" className="iwd-btn iwd-btn-ghost iwd-small" onClick={() => onDebrief(debriefFromSavedSession(session))}><ClipboardCheck size={13} aria-hidden="true" /> Debrief</button>}
         <button type="button" className="iwd-btn iwd-btn-ghost iwd-small" onClick={() => { void copy(); }}><Copy size={13} aria-hidden="true" /> Copy</button>
         <button type="button" className="iwd-btn iwd-btn-ghost iwd-small" onClick={save}><Download size={13} aria-hidden="true" /> Save .md</button>
       </>}

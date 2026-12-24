@@ -502,3 +502,27 @@ button.iwd-extra-row > svg:last-child { color: var(--iwd-muted); }
   :root:not([data-theme="light"]) .iwd[data-mode="card"] .iwd-activity-pill.is-warn { color: #f6cf86; }
 }
 :root[data-theme="dark"] .iwd[data-mode="card"] .iwd-activity-pill.is-warn { color: #f6cf86; }
+
+/* Group Discussion */
+.iwd-start .iwd-segmented[aria-label="Session type"] { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
+.iwd-start:has(#gd-source), .iwd-gd-review { max-height: min(1060px, var(--iwd-available, 650px)); overflow-y: auto; scrollbar-width: thin; }
+.iwd-start:has(#gd-source) > *, .iwd-gd-review > * { flex-shrink: 0; }
+.iwd-start:has(#gd-source) .iwd-select select { appearance: auto; padding-right: 4px; }
+.iwd-discussion { background: rgb(var(--iwd-night) / .97); border: 1px solid var(--iwd-night-line); border-radius: 16px; padding: 14px 18px; display: grid; gap: 12px; overflow-wrap: anywhere; }
+.iwd-gd-top, .iwd-gd-foot, .iwd-gd-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.iwd-gd-top > span { flex: 1; font-weight: 600; font-size: 14px; }
+.iwd-gd-top strong { border-radius: 12px; color: var(--iwd-night-text); background: var(--iwd-night-line); padding: 4px 11px; margin-right: 5px; }
+.iwd-gd-top strong[data-cue="Your turn"], .iwd-gd-top strong[data-cue="Open floor"] { color: var(--iwd-mint-ink); background: var(--iwd-mint); }
+.iwd-gd-top strong:is([data-cue="Hold"],[data-cue="Check name"],[data-cue="Up next"]) { color: #ffd086; }
+.iwd-discussion button { color: var(--iwd-night-text); background: transparent; border: 1px solid #40554b; border-radius: 8px; padding: 5px 10px; font-size: 12px; }
+.iwd-discussion button:is(:hover,[aria-pressed=true]) { color: var(--iwd-mint); background: #223c32; border-color: var(--iwd-green); }
+.iwd-gd-content, .iwd-gd-foot details[open] { max-height: 174px; overflow: auto; scrollbar-width: thin; }
+.iwd-gd-content p, .iwd-gd-foot { color: var(--iwd-night-muted); margin: 0; font-size: 12px; }
+.iwd-gd-draft { white-space: pre-wrap; font-size: 17px; line-height: 1.6; margin: 6px 0; }
+.iwd-gd-foot { border-top: 1px solid var(--iwd-night-line); padding-top: 9px; gap: 14px; }
+.iwd-gd-foot summary { cursor: pointer; color: var(--iwd-mint); }
+.iwd-gd-foot details[open] { flex-basis: 100%; }
+.iwd-gd-foot button { margin-left: auto; }
+.iwd-gd-metrics span { padding: 12px; border-radius: 10px; background: var(--iwd-paper-2); }
+.iwd-gd-metrics b { display: block; font-size: 21px; color: var(--iwd-green); }
+.iwd-gd-coaching { white-space: pre-wrap; }

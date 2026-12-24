@@ -1,3 +1,4 @@
+import { defaultDiscussion, discussionSettings, type DiscussionSettings } from "./discussion";
 import type { Preferences, Source } from "./types";
 import { cleanValues } from "./company-values";
 import { SPEECH_LANGUAGE_OPTIONS, type SpeechLanguage } from "./streaming-speech-config";
@@ -6,6 +7,7 @@ import { SPEECH_LANGUAGE_OPTIONS, type SpeechLanguage } from "./streaming-speech
 export type DesktopSetup = {
   /** "mcq": a screenshot-only test session: no audio, no timer, one minute per screenshot. */
   sessionType: SessionType;
+  discussion: DiscussionSettings;
   company: string;
   role: string;
   language: string;
@@ -47,8 +49,8 @@ export type DesktopSetup = {
 export type AnswerModel = "auto" | "fast" | "smart";
 export const ANSWER_MODELS: readonly AnswerModel[] = ["auto", "fast", "smart"];
 
-export type SessionType = "interview" | "meeting" | "mcq";
-export const SESSION_TYPES: readonly SessionType[] = ["interview", "meeting", "mcq"];
+export type SessionType = "interview" | "meeting" | "mcq" | "group_discussion";
+export const SESSION_TYPES: readonly SessionType[] = ["interview", "meeting", "mcq", "group_discussion"];
 /** What one screenshot of an MCQ session uses. */
 export const MCQ_SECONDS_PER_SCREENSHOT = 60;
 
@@ -83,7 +85,7 @@ const MAX_DOCS = 10;
 export const ANSWER_LANGUAGES = ["English", "Hindi", "Telugu", "Tamil", "Kannada", "Malayalam", "Marathi", "Bengali", "Gujarati", "Spanish", "French", "German", "Portuguese", "Japanese"] as const;
 
 export const DEFAULT_SETUP: DesktopSetup = {
-  sessionType: "interview", company: "", role: "", language: "English", answerModel: "auto",
+  sessionType: "interview", discussion: defaultDiscussion, company: "", role: "", language: "English", answerModel: "auto",
   resumeId: null, docIds: [], humanize: true, glance: false, autoAnswer: true, shortcuts: true, customInstructions: "", microphoneId: "",
   delivery: "natural", length: "balanced", codingHelp: "full", codingLanguage: "auto",
   companyValues: "", meetingGoal: "", speechLanguage: "en", saveSessions: true,
@@ -108,6 +110,7 @@ export function readSetup(stored: string | null, preferences: Preferences = {}):
   } catch { /* A corrupt entry falls back to defaults. */ }
   const language = text(saved.language ?? preferences.language);
   return {
+    discussion: discussionSettings(saved.discussion),
     sessionType: oneOf(saved.sessionType ?? preferences.session_type, SESSION_TYPES, "interview"),
     company: text(saved.company ?? preferences.company),
     role: text(saved.role ?? preferences.role),
@@ -144,7 +147,7 @@ export function withAvailableSources(setup: DesktopSetup, sources: Source[]): De
 /** Sources the answers may cite. An empty list means answers use no uploaded knowledge. */
 export function knowledgeSourcesOf(setup: DesktopSetup): string[] {
   // An MCQ test is answered from the screen alone: no resume or documents.
-  if (isScreenOnly(setup)) return [];
+  if (isScreenOnly(setup) || setup.sessionType === "group_discussion") return [];
   return [...new Set([...(setup.resumeId ? [setup.resumeId] : []), ...setup.docIds])];
 }
 
@@ -173,13 +176,13 @@ export function setupPreferences(setup: DesktopSetup, base: Preferences = {}, ex
   };
 }
 
-export const SESSION_TYPE_LABELS: Record<SessionType, string> = { interview: "Interview", meeting: "Meeting", mcq: "MCQ test" };
+export const SESSION_TYPE_LABELS: Record<SessionType, string> = { interview: "Interview", meeting: "Meeting", mcq: "MCQ test", group_discussion: "Group Discussion" };
 
 /** The saved session's title. A session the user chose not to keep names no company or role. */
 export function sessionTitle(setup: DesktopSetup): string {
   const kind = SESSION_TYPE_LABELS[setup.sessionType];
   if (!setup.saveSessions) return `${kind} (not saved)`;
-  const detail = [setup.company, setup.role].filter(Boolean).join(" · ");
+  const detail = setup.sessionType === "group_discussion" ? setup.discussion.topic.trim() : [setup.company, setup.role].filter(Boolean).join(" · ");
   return detail ? `${kind} · ${detail}` : `${kind} (desktop)`;
 }
 

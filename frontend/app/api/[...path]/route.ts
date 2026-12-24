@@ -7,7 +7,7 @@ import { sanitizeInterviewContext } from "@/lib/interview-memory";
 import { transcribeMicrophone, validMicrophoneWav } from "@/lib/server-transcription";
 import { createSpeechTicket } from "@/lib/server-streaming-speech";
 import { SPEECH_SERVICE_UNAVAILABLE, validSpeechLanguages } from "@/lib/streaming-speech-config";
-import { sessionDebrief } from "@/lib/server-coach";
+import { discussionResponse, sessionDebrief } from "@/lib/server-coach";
 import { sanitizeDebriefRequest } from "@/lib/debrief";
 import { extractDocxText } from "@/lib/docx-text";
 import { cleanKnowledgeChunks, isReadableText, KNOWLEDGE_LIMITS, prepareKnowledge, selectEvidence, type KnowledgeChunk } from "@/lib/knowledge-ranker";
@@ -33,7 +33,7 @@ const limits = new Map<string, { count: number; expires: number }>();
 type LimitKind = "answer" | "audio" | "ticket" | "analyze" | "think" | "coach";
 /** "think": Think mode passes on screenshots, which reason at length: each also counts as an analyze. */
 const LIMIT_PER_MINUTE: Record<LimitKind, number> = { answer: 30, audio: 60, ticket: 4, analyze: 8, think: 4, coach: 12 };
-const LIVE_ROUTES = ["live/answer", "live/transcribe", "live/speech-ticket", "live/analyze", "live/debrief"];
+const LIVE_ROUTES = ["live/answer", "live/discussion", "live/transcribe", "live/speech-ticket", "live/analyze", "live/debrief"];
 /** The debrief calls the AI outside a live session: signed in, limited per account. */
 const COACH_ROUTES = ["live/debrief"];
 const BODY_LIMIT: Record<string, number> = { "live/speech-ticket": 2048, "live/transcribe": 400000, "live/analyze": MAX_SCREEN_IMAGE_BASE64 + 200000, "live/debrief": 64000 };
@@ -572,6 +572,11 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
     body = value as Record<string, unknown>;
   } catch { return json({ detail: "Send a valid JSON object." }, 400); }
 
+  if (path === "live/discussion") {
+    const result = await discussionResponse(body, request.signal);
+    if (result === undefined) return json({ detail: "Supply a discussion topic or transcript and a valid action." }, 400);
+    return result ? json(result) : json({ detail: "Discussion suggestions are unavailable. Try again." }, 503);
+  }
   if (path === "live/speech-ticket") {
     // The browser may only choose among the offered language combinations; everything else is the server's.
     const keys = Object.keys(body);

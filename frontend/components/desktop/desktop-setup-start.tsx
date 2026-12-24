@@ -1,6 +1,6 @@
 "use client";
 import { useRef, useState, type ChangeEvent } from "react";
-import { BookOpen, Briefcase, ChevronDown, Clock3, FolderGit2, Keyboard, ListChecks, Loader2, Map as MapIcon, Phone, Plus, X } from "lucide-react";
+import { Users, BookOpen, Briefcase, ChevronDown, Clock3, FolderGit2, Keyboard, ListChecks, Loader2, Map as MapIcon, Phone, Plus, X } from "lucide-react";
 import { api, messageOf } from "@/lib/api";
 import { ROLES, searchCompanies } from "@/lib/companies";
 import { COMPANY_VALUES_LIMIT, companyValuesFor, valuesText } from "@/lib/company-values";
@@ -10,6 +10,7 @@ import { MAX_SCREEN_PARTS } from "@/lib/screen-parts";
 import { shortcutLabel } from "@/lib/desktop-shortcuts";
 import { repoSummaryLine, type RepoIndex } from "@/lib/repo-index";
 import type { Source } from "@/lib/types";
+import { DiscussionSetup } from "./discussion-setup";
 import { AudioCheck } from "./desktop-setup-audio";
 import { AnswerOptions } from "./desktop-setup-options";
 import { DesktopProfiles } from "./desktop-profiles";
@@ -52,14 +53,17 @@ const TYPE_OPTIONS: { value: SessionType; label: string; icon: React.ReactNode }
   { value: "interview", label: "Interview", icon: <Briefcase size={15} aria-hidden="true" /> },
   { value: "meeting", label: "Meeting", icon: <Phone size={15} aria-hidden="true" /> },
   { value: "mcq", label: "MCQ test", icon: <ListChecks size={15} aria-hidden="true" /> },
+  { value: "group_discussion", label: "Group Discussion", icon: <Users size={15} aria-hidden="true" /> },
 ];
 const LEAD: Record<SessionType, string> = {
+  group_discussion: "Get a private suggestion when you’re called on. You choose what to say.",
   interview: "Answers are written as you, from your resume.",
   meeting: "Suggests what to say next, steering toward your goal.",
   mcq: "Picks the right option from a screenshot. No microphone and no timer.",
 };
-const START_LABEL: Record<SessionType, string> = { interview: "Start interview", meeting: "Start meeting", mcq: "Start MCQ test" };
+const START_LABEL: Record<SessionType, string> = { interview: "Start interview", meeting: "Start meeting", mcq: "Start MCQ test", group_discussion: "Start discussion" };
 const CONSENT: Record<SessionType, string> = {
+  group_discussion: "Everyone in this discussion agrees to AI assistance and the rules allow it.",
   interview: "This interview’s rules allow AI assistance, and everyone in it agrees.",
   meeting: "Everyone in this meeting agrees to AI assistance.",
   mcq: "This test’s rules allow AI assistance.",
@@ -121,7 +125,7 @@ export function DesktopSetupStart({ setup, sources, capabilities, minutesLeft, i
   }
 
   return <div className="iwd-body iwd-start">
-    <Segmented label="Session type" value={type} onChange={sessionType => set({ sessionType })} options={TYPE_OPTIONS} />
+    <Segmented label="Session type" value={type} onChange={sessionType => { setConsent(false); set({ sessionType }); }} options={TYPE_OPTIONS} />
     <p className="iwd-lead">{LEAD[type]}</p>
 
     {type === "interview" && <>
@@ -173,6 +177,7 @@ export function DesktopSetupStart({ setup, sources, capabilities, minutesLeft, i
       <li>Longer than the screen? Press <kbd>{shortcutLabel("add-screen", capabilities.platform)}</kbd> on each part as you scroll (up to {MAX_SCREEN_PARTS}), then Analyze.</li>
     </ol>}
 
+    {type === "group_discussion" ? <DiscussionSetup setup={setup} onChange={onChange} capabilities={capabilities} stopRef={stopAudioTest} /> : <>
     <DesktopShortcutGuide platform={capabilities.platform} enabled={setup.shortcuts} screenOnly={screenOnly} onEnable={() => set({ shortcuts: true })} />
 
     <details className="iwd-more">
@@ -237,6 +242,7 @@ export function DesktopSetupStart({ setup, sources, capabilities, minutesLeft, i
       </div>
     </details>
 
+    </>}
     {repo.error && <Notice tone="error" onDismiss={repo.onDismissError}>{repo.error}</Notice>}
     {uploadError && <Notice tone="error" onDismiss={() => setUploadError("")}>{uploadError}</Notice>}
     <div className="iwd-start-minutes"><Clock3 size={14} aria-hidden="true" /><span>{minutesText}</span></div>

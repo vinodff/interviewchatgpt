@@ -100,6 +100,7 @@ export class DesktopAudioCapture implements PacketCapture {
       track.addEventListener("ended", () => {
         if (this.stopped) return;
         if (source === "microphone") this.onEnded("Your microphone was disconnected. Reconnect it and start a new session.");
+        else if (!this.options.includeMicrophone) this.onEnded("System audio sharing ended.");
         else this.problems.system = "System audio sharing ended.";
       });
     }

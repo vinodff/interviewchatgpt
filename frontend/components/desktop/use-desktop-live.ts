@@ -1,5 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { DiscussionSession } from "@/lib/discussion-session";
+import type { DiscussionAction, DiscussionReview, DiscussionView } from "@/lib/discussion";
 import { LiveController, type AnalyzeFocus, type AnalyzeImageOptions, type LocalEvent, type ScreenImage } from "@/lib/live-controller";
 import type { ThinkKind } from "@/lib/screen-debug";
 import { initialLiveState, reduceLiveMessage, type LiveMessage, type LiveState, type Transcript } from "@/lib/protocol";
@@ -15,11 +17,12 @@ import type { Preferences, Session, User } from "@/lib/types";
 export type SessionKnowledge = { stories?: Story[]; repo?: RepoIndex | null };
 
 /** What the session left behind, for the debrief: its answers, what was heard, and the saved session. */
-export type SessionSnapshot = { entries: AnswerEntry[]; transcripts: Transcript[]; session: Session | null };
+export type SessionSnapshot = { discussion?: DiscussionReview; entries: AnswerEntry[]; transcripts: Transcript[]; session: Session | null };
 type Callbacks = { onUser: (user: User) => void; onSession: (session: Session) => void; onEnded: (reason: string, stats: SessionStats, snapshot: SessionSnapshot) => void };
 
 /** The session's controls. Every function is stable for the hook's lifetime, so polling children never restart. */
 export type DesktopLiveActions = {
+  discuss?(action: DiscussionAction | "dismiss"): void;
   /** Must be called from a click handler: capture permissions need the user's gesture. */
   start(setup: DesktopSetup, user: User, includeSystemAudio: boolean, knowledge?: SessionKnowledge): void;
   /** Change answer settings mid-session (format, length, coding help); the next answer uses them. */
@@ -46,6 +49,7 @@ export type DesktopLiveActions = {
 };
 
 export type DesktopLive = DesktopLiveActions & {
+  discussion?: DiscussionView;
   state: LiveState;
   entries: AnswerEntry[];
   /** With auto-answer off: the question waiting for the Answer button. */
@@ -60,6 +64,8 @@ export function useDesktopLive(callbacks: Callbacks): DesktopLive {
   const [entries, setEntries] = useState<AnswerEntry[]>([]);
   const [pendingQuestion, setPendingQuestion] = useState("");
   const [running, setRunning] = useState(false);
+  const group = useRef<DiscussionSession | null>(null);
+  const [discussion, setDiscussion] = useState<DiscussionView>();
   const controller = useRef<LiveController | null>(null);
   const capture = useRef<DesktopAudioCapture | null>(null);
   const preferences = useRef<Preferences>({});
@@ -79,11 +85,13 @@ export function useDesktopLive(callbacks: Callbacks): DesktopLive {
   const reportEnd = useCallback((reason: string) => {
     if (endedReported.current) return;
     endedReported.current = true;
+    const review = group.current?.review();
+    group.current = null;
     controller.current = null; capture.current = null;
     setRunning(false);
     const { startedAt, answers } = stats.current;
     latest.current.onEnded(reason, { answers, seconds: startedAt ? (Date.now() - startedAt) / 1000 : 0 },
-      { entries: entriesRef.current.filter(entry => !isPrivateNote(entry.answer)), transcripts: transcriptsRef.current, session: sessionRef.current });
+      { discussion: review, entries: entriesRef.current.filter(entry => !isPrivateNote(entry.answer)), transcripts: transcriptsRef.current, session: sessionRef.current });
   }, []);
 
   const notify = useCallback((event: LiveMessage | LocalEvent) => {
@@ -114,6 +122,10 @@ export function useDesktopLive(callbacks: Callbacks): DesktopLive {
   }, []);
 
   const actions = useMemo<DesktopLiveActions>(() => ({
+    discuss(action) {
+      if (action === "dismiss") group.current?.dismiss();
+      else void group.current?.suggest(action);
+    },
     start(setup, user, includeSystemAudio, knowledge = {}) {
       if (controller.current) return;
       const stories = knowledge.stories ?? [];
@@ -127,6 +139,17 @@ export function useDesktopLive(callbacks: Callbacks): DesktopLive {
       preferences.current = setupPreferences(setup, user.preferences, { stories: stories.length, repo: repo !== null });
       live.setPreferences(preferences.current);
       controller.current = live;
+      setDiscussion(undefined);
+      if (setup.sessionType === "group_discussion") {
+        const discussion = new DiscussionSession(setup, includeSystemAudio, {
+          notify, change: setDiscussion,
+          save: (id, question, answer, started) => live.saveDiscussionTurn(id, question, answer, started),
+          fail: error => { notify({ type: "local", phase: "ended", error }); void live.stop(); },
+        });
+        group.current = discussion;
+        void live.start("microphone", sessionTitle(setup), setup.saveSessions, { browserTransport: true, discussion });
+        return;
+      }
       if (isScreenOnly(setup)) {
         // MCQ: screenshots only. Nothing listens, no timer; each answered screenshot uses one minute.
         setState({ ...initialLiveState, phase: "capturing", detail: "" });
@@ -161,12 +184,12 @@ export function useDesktopLive(callbacks: Callbacks): DesktopLive {
     },
     setHeld: held => controller.current?.setAnswerLocked(held),
     setAutoAnswer: on => { controller.current?.setAutoAnswer(on); if (on) setPendingQuestion(""); },
-    setSource: (source, on) => capture.current?.setEnabled(source, on),
+    setSource: (source, on) => group.current ? group.current.setSource(source, on) : capture.current?.setEnabled(source, on),
     sourceEnabled: source => capture.current?.isEnabled(source) ?? true,
-    levels: () => capture.current?.levels() ?? NO_LEVELS,
+    levels: () => group.current?.levels() ?? capture.current?.levels() ?? NO_LEVELS,
     sourceProblems: () => ({ ...(capture.current?.problems ?? {}) }),
     clearEntries: () => setEntries([]),
   }), [notify]);
 
-  return { ...actions, state, entries, pendingQuestion, running };
+  return { ...actions, discussion, state, entries, pendingQuestion, running };
 }

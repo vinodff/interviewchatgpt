@@ -23,6 +23,7 @@ export type LocalEvent = { type: "local"; phase?: "capturing" | "connecting" | "
   /** Auto-answer is off and this question was heard: it waits for an explicit Answer. */
   pendingQuestion?: string };
 export type LiveStartOptions = {
+  discussion?: { start(): void; stop(): void };
   enhancedMicrophone?: boolean; streamingMicrophone?: boolean;
   /**
    * Screenshots only (MCQ tests): no microphone, system audio, speech or timer. The session is a local
@@ -388,6 +389,10 @@ export class LiveController {
   }
 
   /** Keep a finished answer in this session's history (device copy and, when signed in, the server). */
+  saveDiscussionTurn(id: string, question: string, answer: string, started: number) {
+    this.saveTurn(id, question, question, answer, [], started);
+  }
+
   private saveTurn(id: string, text: string, question: string, answer: string, evidence: Evidence[], startedAt: number): void {
     if (!this.session) return;
     const createdAt = new Date().toISOString();
@@ -516,6 +521,8 @@ export class LiveController {
     if (held.terminal) this.notify(held.terminal);
   }
 
+  private discussion?: LiveStartOptions["discussion"];
+
   async start(mode: AudioMode, title: string, retention: boolean, options: LiveStartOptions = {}): Promise<void> {
     if (this.started || this.stopped) return;
     this.started = true;
@@ -525,6 +532,7 @@ export class LiveController {
     this.autoAnswer = options.autoAnswer !== false;
     this.keepListeningInBackground = options.keepListeningInBackground === true;
     this.createCapture = options.createCapture;
+    this.discussion = options.discussion;
     this.knowledgeSources = Array.isArray(options.knowledgeSources) ? [...options.knowledgeSources] : null;
     this.resumeSourceIds = Array.isArray(options.resumeSourceIds) ? options.resumeSourceIds.filter(id => typeof id === "string") : [];
     this.extraEvidence = typeof options.extraEvidence === "function" ? options.extraEvidence : null;
@@ -804,6 +812,8 @@ export class LiveController {
     if (this.stopped) return;
     this.cancelPendingBrowserAnswer();
     this.stopped = true; this.stopRemote = stopRemote;
+    this.discussion?.stop();
+    this.discussion = undefined;
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     this.reconnectTimer = null;
     this.ticketRequest?.abort(); this.ticketRequest = null;
@@ -857,6 +867,7 @@ export class LiveController {
   private startBrowserLiveMode(): void {
     if (this.stopped) return;
     this.startUsageHeartbeat();
+    if (this.discussion) { this.discussion.start(); return; }
     this.loadKnowledge();
 
     // Acquire Screen Wake Lock on mobile devices so screen and audio don't sleep.

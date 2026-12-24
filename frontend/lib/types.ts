@@ -9,7 +9,7 @@ export type User = {
 };
 export type Preferences = { include_simple_example?: boolean; role?: string; company?: string; language?: string; answer_style?: string; job_description?: string; answer_tone?: "professional" | "friendly" | "casual"; grounding?: "balanced" | "strict"; english_level?: "simple" | "everyday" | "advanced"; reading_mode?: "auto" | "speech" | "paced" | "off"; reading_wpm?: number; response_delivery?: "natural" | "talking_points" | "structured"; personalization?: "grounded" | "technical"; answer_text_size?: number; answer_font?: "system" | "serif" | "readable"; answer_theme?: "default" | "easy" | "contrast";
   /** Desktop session settings. They shape the answer prompt and model choice only. */
-  humanize?: boolean; custom_instructions?: string; session_type?: "interview" | "meeting" | "mcq"; company_values?: string; meeting_goal?: string; answer_model?: "auto" | "fast" | "smart";
+  humanize?: boolean; custom_instructions?: string; session_type?: "interview" | "meeting" | "mcq" | "group_discussion"; company_values?: string; meeting_goal?: string; answer_model?: "auto" | "fast" | "smart";
   /** Coding questions: a hint, the approach, or full code. And the language for code when none is named. */
   coding_help?: "hint" | "approach" | "full"; coding_language?: string };
 export type Project = { id: string; name: string; description: string; analysis: Record<string, unknown>; source_count: number; created_at: string };
