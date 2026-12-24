@@ -182,7 +182,8 @@ test('homepage clip gallery turns as the page scrolls, one clip playing at a tim
 
   await scrollThrough(0);
   await expect(focused.locator('video')).toHaveAttribute('aria-label', 'Clip: What is Python?');
-  await scrollThrough(0.5);
+  // Centre the fourth clip. At 50% a fractional section offset can round to either adjacent clip.
+  await scrollThrough(3 / 5);
   await expect(focused.locator('video')).toHaveAttribute('aria-label', 'Clip: What is polymorphism?');
   await expect.poll(() => playingClips(section)).toBe(1);
   // The questions are not printed on the cards (the clips carry their own captions), and the loop repeats
