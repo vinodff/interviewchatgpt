@@ -124,8 +124,8 @@ export function codingRules(preferences: Record<string, unknown>, isCode: boolea
   const language = codingLanguageOf(preferences);
   if (language) rules.push(`When neither the question nor the conversation names a programming language, write code in ${language}.`);
   if (isCode) {
-    if (preferences.coding_help === "hint") rules.push("CODING HELP: give one useful hint tied to an observation, input or invariant. Leave a decision for the candidate. Give the next hint only on request. Hold back code unless the latest request explicitly asks for full code.");
-    else if (preferences.coding_help === "approach") rules.push("CODING HELP: explain the approach without solution code. State the idea, trace a small input, explain the key step and cover the main edge case and cost. Number actions only if requested. If explicitly asked for full code, provide it.");
+    if (preferences.coding_help === "hint") rules.push("CODING HELP: give one useful hint tied to an observation, input or invariant. The candidate chose Hints. Even when the interviewer says 'write a function' or 'implement', treat that as the problem statement. Return only a small spoken nudge or question. No code, syntax, pseudocode or complete solution. Leave the next step to the candidate. The Full code button is a separate turn.");
+    else if (preferences.coding_help === "approach") rules.push("CODING HELP: explain the approach without solution code. State the idea, trace a small input, explain the key step and cover the main edge case and cost. Number actions only if requested. The candidate chose Approach. Treat 'write a function' as the problem statement. Keep the implementation for the Full code button.");
     else rules.push("For an implementation, state the key idea or important assumption in one short sentence, then give a complete solution in one language-tagged fenced code block. If asked for code only or code first, honor that. Preserve the signature, input format, side effects and constraints. Keep lines under 60 characters where practical. Check samples and boundary conditions without claiming execution. Briefly explain why it works, time and extra space and one relevant edge case unless only code was requested. For explanation or analysis alone, answer that question without rewriting working code.");
   }
   return rules.length ? `\n${rules.join("\n")}` : "";
@@ -262,7 +262,10 @@ Repair obvious technical homophones and ignore filler. Respond in the language n
     meeting ? MEETING_RULE : systemInstruction, exampleRules, memoryRules, audioRules,
     answerStyleRules(preferences, layout), shape,
     !meeting && !followUp && kind === "behavioral" && !isPitchQuestion(targetQuestion) ? companyValuesRule(preferences, kind) : "",
-    codingRules(preferences, isCode && !followUp && !meeting), sessionRules(preferences),
+    sessionRules(preferences), codingRules(preferences, isCode && !followUp && !meeting),
+    !meeting && !followUp && isPitchQuestion(targetQuestion) && !promptEvidence.some(item => item.text?.trim())
+      ? 'For this introduction or motivation question, there are no candidate facts. If it is a real request, the entire answer must be "[For you] " and one question asking for a relevant personal detail. Skip the pitch, generic qualities and all commentary about missing information.'
+      : "",
   ].filter(Boolean).join("\n");
   const attemptLimit = audio ? 5500 : longAnswer ? 18000 : 8000;
   const requestBody = (model: string) => JSON.stringify({

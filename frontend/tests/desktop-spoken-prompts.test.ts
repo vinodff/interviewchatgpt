@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { generateAnswer } from "@/lib/server-answer";
-import { analyzeScreen } from "@/lib/server-analyze";
+import { analyzeRules, analyzeScreen } from "@/lib/server-analyze";
 import { sessionDebrief } from "@/lib/server-coach";
 import { InterviewMemory, sanitizeInterviewContext } from "@/lib/interview-memory";
 import { DEFAULT_SETUP, readSetup, setupPreferences } from "@/lib/desktop-setup";
@@ -66,6 +66,27 @@ describe("spoken interview prompts at the provider boundary", () => {
     expect(instructions).toContain(expected);
     expect(instructions).toContain("[For you]");
     expect(instructions).not.toContain("[your strongest project]");
+  });
+
+  it("requires the specific tool and setting before claiming or denying experience", async () => {
+    await generateAnswer("Have you used Kafka in production?", { ...defaults, personalization: "grounded" }, [{ text: "I built a Python service." }]);
+    expect(request().instructions).toContain("BOTH the requested technology and the setting");
+    expect(request().instructions).toContain("If either is missing");
+  });
+
+  it("asks privately for a missing personal detail without suggesting a generic pitch", async () => {
+    const missing = await ask("Why should we hire you?");
+    expect(missing.instructions).toContain("the entire answer must be");
+    await generateAnswer("Why should we hire you?", { ...defaults, personalization: "grounded" }, [{ text: "I built a Python importer." }]);
+    expect(request().instructions).not.toContain("the entire answer must be");
+  });
+
+  it("keeps the hint setting when the problem statement itself requests code", async () => {
+    const spoken = await ask("Write a function to reverse a list.", { ...defaults, coding_help: "hint" });
+    for (const instructions of [spoken.instructions, analyzeRules({ coding_help: "hint" })]) {
+      expect(instructions).toContain("problem statement");
+      expect(instructions).toContain("No code, syntax, pseudocode or complete solution");
+    }
   });
 
   it("allows a full repository walkthrough even when short answers are preferred", async () => {

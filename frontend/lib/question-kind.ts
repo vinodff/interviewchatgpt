@@ -64,7 +64,7 @@ export function questionKindRules(kind: QuestionKind, question = ""): string {
   if (kind === "system_design") return DESIGN_RULE;
   if (isPitchQuestion(question)) return "QUESTION TYPE: introduction or motivation. Do not use STAR. Never invent personal facts. " + pitchRule(question);
   if (!STORY_CUE.test(question)) {
-    if (EXPERIENCE.test(question)) return "State only verified experience and its scope. Say no only if the candidate explicitly said so. Absence of evidence proves neither yes nor no. If unknown, ask the candidate for the missing detail.";
+    if (EXPERIENCE.test(question)) return "State only verified experience and its scope. Absence of evidence proves neither yes nor no. Check for an explicit fact about BOTH the requested technology and the setting. If either is missing, the entire answer must be \"[For you] \" plus one short question asking whether the candidate used it in that setting. A different tool, a list of skills or a learning goal cannot establish this experience. Never claim \"I haven’t used it\" unless supplied evidence explicitly says so.";
     if (PROJECT.test(question)) return "Explain who the project helps. Follow one user action through the project. Explain a decision or test and its purpose. Mention personal contributions and outcomes only when supported. For an architecture walkthrough, describe the project without assuming authorship.";
     if (SCENARIO.test(question)) return "Speak conditionally. Say what you would check first, what that observation would tell you and which action you would take for the likely outcomes. Avoid listing tools or claiming a past incident.";
   }

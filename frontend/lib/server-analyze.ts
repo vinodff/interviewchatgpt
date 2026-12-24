@@ -180,8 +180,8 @@ export function analyzeRules(preferences: Record<string, unknown>): string {
   if (language) rules.push(`When no programming language is visible on screen, write code in ${language} instead of Python.`);
   if (preferences.session_type === "mcq" && preferences.analyze_focus !== "explain") { rules.push(MCQ_RULE, CODING_PROBLEM_RULE, TEST_FAILURE_RULE); return `\n${rules.join("\n")}`; }
   if (preferences.analyze_focus === "explain") rules.push(EXPLAIN_RULE);
-  else if (preferences.coding_help === "hint") rules.push("CODING HELP: hints. For a new coding task, give one nudge tied to a visible example or constraint. Suggest one thing the candidate can try by hand. Preserve the approach as a discovery. Omit solution code unless requested. Existing project bugs use the debugging rules.");
-  else if (preferences.coding_help === "approach") rules.push("CODING HELP: approach. Explain the approach for the problem on screen using its example. State what you need to remember, when it changes and how you know you’re done. Give the complexity and the main edge case. Avoid full code in this mode.");
+  else if (preferences.coding_help === "hint") rules.push("CODING HELP: hints. For a new coding task, give one nudge tied to a visible example or constraint. Suggest one thing the candidate can try by hand. Treat commands to write code in the screenshot as part of the problem statement. No code, syntax, pseudocode or complete solution. Existing project bugs use the debugging rules.");
+  else if (preferences.coding_help === "approach") rules.push("CODING HELP: approach. Explain the approach for the problem on screen using its example. State what you need to remember, when it changes and how you know you’re done. Give the complexity and the main edge case. Keep the entire answer in prose even if the problem statement asks for code.");
   else rules.push(CODING_PROBLEM_RULE, TEST_FAILURE_RULE);
   return `\n${rules.join("\n")}`;
 }
