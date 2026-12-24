@@ -4,6 +4,14 @@ import type { BlogPost } from "../types";
 
 function Body() {
   return <>
+    <h2 id="no-experience">Tell me about yourself as a fresher with no work experience</h2>
+    <p>Start with what you study, describe a small problem you solved and connect it to the role. A class project is enough. Choose an example you can explain if the interviewer asks how you did it.</p>
+    <SampleAnswer label="Sample answer for a student with no internship">
+      <p>“I’m in my final year of B.Sc. Computer Science. I got interested in testing when our project team built an attendance app. We kept seeing duplicate entries when the connection was slow. I worked out how to reproduce it by tapping Submit twice, wrote down the steps and checked the fix with my teammates. I liked finding the exact conditions that caused the problem. That’s why I’m applying for this junior QA role.”</p>
+    </SampleAnswer>
+    <p><strong>Likely follow-up.</strong> “How did you check the fix?” A useful answer would walk through the double tap, what you expected and what you saw in the saved records. Replace the example with something you actually tested.</p>
+    <p>Already have some experience? Jump to the <a href="#samples">engineering, B.Com and career change examples</a> or the <a href="#structure">answer structure</a>.</p>
+
     <h2 id="why-they-ask">Why interviewers ask it</h2>
     <p>“Tell me about yourself” is not a request for your life story. It is the interviewer asking three things at once: who are you professionally, why are you here, and what should I ask you next? A good answer takes 60 to 90 seconds and ends somewhere that invites a follow-up question you are happy to answer.</p>
 
@@ -18,7 +26,7 @@ function Body() {
       <p>In India it is common to start with your father’s occupation, your hometown and your hobbies. Skip it unless the interviewer asks. Also skip your full resume in order, your marks in every semester, and anything you cannot back up with an example.</p>
     </Callout>
 
-    <h2 id="samples">Sample answers you can adapt</h2>
+    <h2 id="samples">Sample answers for freshers and experienced candidates</h2>
     <SampleAnswer label="Fresher, B.Tech computer science">
       <p>“I’m a final-year computer science student at [college], graduating this June. Over the last year I’ve focused on backend development. For my final-year project I built a library management system in Java and Spring Boot with two classmates. I designed the database and the REST APIs, and we got search time down from a few seconds to under one by adding the right indexes. I also did a two-month internship at [company], where I fixed bugs in their billing service and wrote my first production unit tests. I’m applying here because your team builds backend systems at real scale, and that is exactly what I want to learn next.”</p>
     </SampleAnswer>
@@ -53,12 +61,12 @@ export const post: BlogPost = {
   slug: "tell-me-about-yourself-answer",
   title: "“Tell me about yourself”: a simple structure and sample answers for freshers",
   seoTitle: "Tell Me About Yourself: Sample Answers for Freshers",
-  description: "How to answer “Tell me about yourself” in 60 to 90 seconds, with a present-past-future structure and sample answers for freshers, engineers and career switchers.",
+  description: "Five “Tell me about yourself” sample answers for freshers and experienced candidates, including a student with no work experience and a follow-up question.",
   category: "Interview answers",
   keywords: ["tell me about yourself answer", "tell me about yourself for freshers", "self introduction in interview", "how to answer tell me about yourself"],
   published: "2026-11-29",
-  updated: "2026-11-29",
-  readingMinutes: 6,
+  updated: "2026-12-24",
+  readingMinutes: 7,
   summary: "Answer “Tell me about yourself” in 60 to 90 seconds using present, past, future: what you do now, one or two experiences that prove you can do the job, and why this role is your next step. Leave out your family background and your full resume, and end on something you are happy to be asked about.",
   faq: [
     { question: "How long should “Tell me about yourself” be?", answer: "Between 60 and 90 seconds. Under a minute can feel thin, and over two minutes usually means you are reciting your resume." },

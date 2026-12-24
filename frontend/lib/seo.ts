@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { PAID_PLANS } from "./plans";
+import { sessionGuides, sessionSlugs } from "./session-guides";
 import { businessName, supportEmail, supportPhone } from "./site-content";
 import { DEMO_VIDEO, demoVideoEmbedUrl, demoVideoWatchUrl } from "./demo-video";
 
@@ -7,7 +8,7 @@ import { DEMO_VIDEO, demoVideoEmbedUrl, demoVideoWatchUrl } from "./demo-video";
 export const SITE_URL = "https://www.interviewwin.live";
 export const SITE_NAME = "InterviewWin";
 export const DEFAULT_TITLE = "Real-Time AI Interview Assistant & Copilot | InterviewWin";
-export const DEFAULT_DESCRIPTION = "Real-time AI interview assistant: it hears the question and shows a clear answer from your resume in seconds. Browser, Windows and Mac. Start free.";
+export const DEFAULT_DESCRIPTION = "Get real-time AI interview answers based on your resume. Practise meetings and group discussions on your phone or desktop. Solve MCQs on Windows and Mac.";
 /**
  * Crawling is blocked only for the API. The app pages (/interview, /desktop) stay crawlable on purpose:
  * they carry a noindex tag, and Google must be able to fetch them to see it. Blocking them here would
@@ -95,6 +96,8 @@ export function softwareJsonLd(): JsonLd {
   return {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
+    "@id": absoluteUrl("/") + "#software",
+    featureList: sessionSlugs.map(slug => sessionGuides[slug].label),
     name: SITE_NAME,
     applicationCategory: "BusinessApplication",
     operatingSystem: "Web, Windows 10, Windows 11, macOS 13 or later",

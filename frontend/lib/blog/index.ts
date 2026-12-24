@@ -7,16 +7,18 @@ import { post as tellMeAboutYourself } from "./posts/tell-me-about-yourself";
 import { post as starExamples } from "./posts/star-method-examples";
 import { post as salaryExpectations } from "./posts/salary-expectations";
 import { post as onlineTips } from "./posts/online-interview-tips";
+import { post as groupDiscussion } from "./posts/group-discussion-topics";
 
 export type { BlogCategory, BlogPost } from "./types";
 export const BLOG_PATH = "/blog";
 export const BLOG_TITLE = "Interview Tips & AI Interview Guides";
-export const BLOG_DESCRIPTION = "Practical interview guides: sample answers for freshers and experienced hires, online interview tips, and honest comparisons of AI interview assistants.";
+export const BLOG_DESCRIPTION = "Practise self-introductions, STAR interview answers and placement group discussions. Compare AI interview assistants and learn how to set up a live call.";
 
 /** Every published post, in reading order for the index: tools first, then answers, then tips. */
 export const posts: readonly BlogPost[] = [
   aiInterviewAssistant,
   tellMeAboutYourself,
+  groupDiscussion,
   starExamples,
   parakeetAlternatives,
   finalRoundAlternatives,

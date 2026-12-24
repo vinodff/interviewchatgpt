@@ -85,7 +85,11 @@ html:has(.site-shell) { scroll-behavior: smooth; scroll-padding-top: 110px; }
 .site-shell .landing-final > div { position: relative; z-index: 1; }
 
 .site-footer { background: #f5f7f0; border-top: 1px solid #dfe6d8; padding-top: 56px; }
-.site-footer-grid { display: grid; grid-template-columns: 1.7fr 1fr 1fr 1fr; gap: 38px; padding-bottom: 44px; }
+.site-footer-grid { display: grid; grid-template-columns: 1.55fr 1fr 1fr 1.1fr 1fr; gap: 24px; padding-bottom: 44px; }
+@media (min-width: 761px) and (max-width: 1100px) {
+  .site-footer-grid { grid-template-columns: repeat(3, minmax(0,1fr)); }
+  .site-footer-brand { grid-row: span 2; }
+}
 .site-footer-brand p { color: #60705f; font-size: 13px; line-height: 1.9; margin: 20px 0 12px; }
 .site-footer-contact { display: flex; flex-direction: column; gap: 6px; }
 .site-footer-contact a { font-size: 12px; color: #42714e; text-decoration: none; overflow-wrap: anywhere; }

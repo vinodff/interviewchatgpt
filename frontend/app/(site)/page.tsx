@@ -15,6 +15,7 @@ import { desktopPlatformFrom } from "@/lib/desktop-download";
 import { PricingSection } from "@/components/pricing-section";
 import { legacyInterviewUrl } from "@/lib/interview-navigation";
 import { JsonLd } from "@/components/json-ld";
+import { SessionDirectory } from "@/components/session-guides";
 import { homeFaq } from "@/lib/home-faq";
 import { FREE_MONTHLY_MINUTES, SIGNUP_HREF } from "@/lib/feature-tour";
 import { DEFAULT_DESCRIPTION, DEFAULT_TITLE, faqJsonLd, organizationJsonLd, pageMetadata, softwareJsonLd, videoJsonLd, websiteJsonLd } from "@/lib/seo";
@@ -41,6 +42,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       <HomeHeroIntro platform={platform} />
       <div className="home-product-scroll" data-scroll-layer="hero"><div className="home-product-stage" data-reveal data-reveal-delay="100"><ProductPreview /></div></div>
     </section>
+    <SessionDirectory />
     <DemoReels />
     <HomeFeatureTour />
     <HomeOfferBand />

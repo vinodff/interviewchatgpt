@@ -6,11 +6,11 @@ test('landing adapts to screen sizes and opens the workspace', async ({ page }) 
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
-    await expect(page.locator('.hhi-eyebrow')).toContainText('#1 AI for Interviews');
+    await expect(page.locator('.hhi-eyebrow')).toContainText('Live AI Interview Assistant');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Crack every interview.');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.getByText('Can I use it on my phone?', { exact: true }).click();
-    await expect(page.getByText('Yes. The interview screen adapts', { exact: false })).toBeVisible();
+    await expect(page.getByText('choose Interview, Meeting or Group Discussion', { exact: false })).toBeVisible();
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
     await page.screenshot({ path: `../artifacts/ui/landing-${width}.png`, fullPage: true, animations: 'disabled' });
   }

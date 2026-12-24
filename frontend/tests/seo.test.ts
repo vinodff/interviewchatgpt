@@ -6,6 +6,8 @@ import { homeFaq } from "@/lib/home-faq";
 import { PAID_PLANS } from "@/lib/plans";
 import { absoluteUrl, articleJsonLd, breadcrumbJsonLd, CRAWL_DISALLOW, DEFAULT_DESCRIPTION, DEFAULT_OG_IMAGE, DEFAULT_TITLE, faqJsonLd, pageMetadata, postOgImage, serializeJsonLd, SITE_URL, softwareJsonLd } from "@/lib/seo";
 import { sitePages } from "@/lib/site-content";
+import { isSessionSlug, sessionGuides, sessionSlugs } from "@/lib/session-guides";
+import { GET as readAssistantMap } from "@/app/llms.txt/route";
 
 describe("absoluteUrl", () => {
   it("joins site paths onto the one public origin", () => {
@@ -162,6 +164,26 @@ describe("sitemap.xml", () => {
   });
   it("leaves out the app and the API", () => {
     expect(urls.some(url => /\/(interview|workspace|desktop|api)(\/|$|\?)/.test(url))).toBe(false);
+  });
+});
+
+describe("session guides", () => {
+  it("gives each mode a distinct page with working related links and a matching app feature", async () => {
+    const urls = sitemap().map(entry => entry.url);
+    const map = await readAssistantMap().text();
+    expect(sessionSlugs).toHaveLength(4);
+    expect(new Set(sessionSlugs.map(slug => sessionGuides[slug].title)).size).toBe(sessionSlugs.length);
+    expect(isSessionSlug("constructor")).toBe(false);
+    for (const slug of sessionSlugs) {
+      const guide = sessionGuides[slug];
+      const url = absoluteUrl(`/${slug}`);
+      expect(urls).toContain(url);
+      expect(map).toContain(url);
+      expect(softwareJsonLd().featureList).toContain(guide.label);
+      expect(`${guide.title} | InterviewWin`.length).toBeLessThanOrEqual(62);
+      expect(guide.description.length).toBeLessThanOrEqual(170);
+      for (const [, path] of guide.reading) expect(urls).toContain(absoluteUrl(path));
+    }
   });
 });
 

@@ -1,0 +1,46 @@
+.mode-directory, .mode-guide { color: #143e33; }
+.mode-directory { padding-block: clamp(42px, 6vw, 84px); }
+.mode-directory h2, .mode-guide h2 { font-size: clamp(26px, 3vw, 38px); line-height: 1.15; letter-spacing: -.035em; margin: 12px 0 18px; }
+.mode-directory > p:not(.eyebrow), .mode-guide p:not(.eyebrow) { color: #425e53; line-height: 1.7; }
+.mode-directory > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 28px; }
+.mode-directory a { display: flex; flex-direction: column; gap: 14px; padding: clamp(16px, 2vw, 26px); border: 1px solid #d2ded2; border-radius: 16px; background: #fff; color: #15483e; text-decoration: none; }
+.mode-directory a:hover, .mode-directory a:focus-visible { background: #e8f4ea; border-color: #19745c; }
+.mode-directory strong { font-size: 19px; line-height: 1.35; letter-spacing: -.025em; }
+.mode-directory a span, .mode-details nav a { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #166550; }
+.mode-directory a span { margin-top: auto; font-size: 14px; line-height: 1.5; }
+.mode-directory svg, .mode-guide svg { flex-shrink: 0; }
+.mode-guide { padding-block: 32px 84px; overflow-wrap: anywhere; }
+.mode-guide > nav { color: #4b6557; font-size: 14px; line-height: 1.7; }
+.mode-guide a:not(.button) { color: #10624e; text-decoration: underline; text-underline-offset: 3px; }
+.mode-hero { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: clamp(28px,6vw,88px); padding-block: clamp(36px,6vw,80px); border-bottom: 1px solid #d2ded2; }
+.mode-hero .eyebrow { display: flex; align-items: center; gap: 9px; }
+.mode-guide h1 { font-size: clamp(36px,4.3vw,62px); line-height: 1.09; letter-spacing: -.045em; margin: 22px 0; text-wrap: balance; }
+.mode-hero header > p:not([class]) { font-size: 18px; }
+.mode-hero .button { margin: 26px 0 12px; }
+.mode-credit { font-size: 14px; }
+.mode-example { background: #103c32; border-radius: 20px; padding: clamp(22px,3vw,40px); color: #fff; }
+.mode-example span { color: #9ce0c3; font-size: 12px; letter-spacing: .1em; font-weight: 650; }
+.mode-guide .mode-example p { color: #ddede3; font-size: 15px; }
+.mode-guide .mode-example .mode-question { margin-block: 20px 24px; border-left: 2px solid #80c9ae; padding-left: 16px; color: white; font-size: 17px; }
+.mode-example h2 { font-size: clamp(24px,2.4vw,32px); }
+.mode-example blockquote { margin: 9px 0 0; font-size: 18px; line-height: 1.6; }
+.mode-details { max-width: 760px; margin: auto; font-size: 17px; }
+.mode-details section, .mode-details nav { margin-top: 54px; }
+.mode-details h3 { font-size: 20px; margin: 24px 0 8px; line-height: 1.4; }
+.mode-details ol { list-style: decimal; padding-left: 24px; }
+.mode-details li::marker { color: #166550; font-weight: 600; }
+.mode-details aside { padding: 22px; margin: 24px 0; background: #e9f2e6; border-radius: 12px; }
+.mode-details details, .mode-details nav a { border-bottom: 1px solid #d2ded2; padding-block: 16px; }
+.mode-details summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+.mode-details details p { margin-top: 12px; }
+.mode-quiz ul { display: flex; flex-wrap: wrap; gap: 8px 24px; padding: 0; list-style: none; color: #425e53; }
+@media (max-width: 940px) {
+  .mode-directory > div { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .mode-hero { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .mode-directory > div { grid-template-columns: 1fr; }
+  .mode-directory a { display: grid; grid-template-columns: auto 1fr; gap: 7px 12px; }
+  .mode-directory a span { grid-column: 2; }
+  .mode-details section, .mode-details nav { margin-top: 36px; }
+}

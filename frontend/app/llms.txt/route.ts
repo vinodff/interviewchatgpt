@@ -1,6 +1,7 @@
 import { postPath, posts } from "@/lib/blog";
-import { PAID_PLANS } from "@/lib/plans";
+import { FREE_MONTHLY_MINUTES, PAID_PLANS } from "@/lib/plans";
 import { absoluteUrl } from "@/lib/seo";
+import { sessionGuides, sessionSlugs } from "@/lib/session-guides";
 
 export const dynamic = "force-static";
 
@@ -13,7 +14,13 @@ export function GET() {
     "",
     "> InterviewWin is a real-time AI interview assistant (interview copilot). During a live video interview it hears the question, draws on the candidate's own resume and notes, and shows a short, clear answer on screen within seconds. It runs in the browser and as a free desktop app for Windows 10/11 and macOS 13 or later. It should be used only where the interviewer and the organisation allow AI assistance.",
     "",
-    `Pricing is in Indian rupees. Every account gets free live minutes each month with no card needed. One-time packs: ${packs}. No subscription; paid minutes never expire. Payment by UPI, cards and net banking.`,
+    `Every account gets ${FREE_MONTHLY_MINUTES} free live minutes each month with no card needed. One-time packs cost ${packs}. Paid minutes never expire. Payment by UPI, cards and net banking.`,
+    "",
+    "## Session modes",
+    "",
+    "A mobile browser uses a room microphone for Interview, Meeting and Group Discussion. MCQ test requires the Windows or Mac desktop app. Use assistance only with consent and where the rules allow it.",
+    "",
+    ...sessionSlugs.map(slug => link(sessionGuides[slug].label, `/${slug}`, sessionGuides[slug].description)),
     "",
     "## Product",
     "",

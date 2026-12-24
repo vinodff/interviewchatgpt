@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { ArrowRight, AudioLines } from "lucide-react";
 import { Brand } from "./brand";
 import { SiteHeader } from "./site-header";
+import { sessionGuides, sessionSlugs } from "@/lib/session-guides";
 import { PrizeOfferBar } from "./referral/prize-offer";
 import { SiteMotion } from "./site-motion";
 import { OfferPopup } from "./offer/offer-popup";
@@ -10,7 +11,8 @@ import { businessAddress, supportEmail, supportPhone } from "@/lib/site-content"
 
 const footerGroups = [
   { title: "Product", links: [["Features", "/features"], ["How it works", "/how-it-works"], ["Pricing", "/plans"], ["Desktop app", "/download"], ["Start live interview", "/interview?view=live"]] },
-  { title: "Resources", links: [["Blog", "/blog"], ["About", "/about"], ["Help center", "/help"], ["Contact Us", "/contact"]] },
+  { title: "Resources", links: [["Blog", "/blog"], ["GD topics and answers", "/blog/group-discussion-topics"], ["About", "/about"], ["Help center", "/help"], ["Contact Us", "/contact"]] },
+  { title: "Session guides", links: sessionSlugs.map(slug => [sessionGuides[slug].label, `/${slug}`]) },
   { title: "The essentials", links: [["Privacy Policy", "/privacy"], ["Terms & Conditions", "/terms"], ["Refunds & Cancellations", "/refund-policy"], ["Shipping & Delivery", "/shipping-policy"]] },
 ];
 

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight, ArrowUpRight, AudioLines, BookOpen, ChevronRight, CircleHelp, FileText, Folder, Mail, MapPin, MessageSquare, Monitor, MonitorDown, Phone, ShieldCheck, SlidersHorizontal, Smartphone } from "lucide-react";
 import { ContactForm } from "./contact-form";
 import { HelpCenter } from "./help-center";
+import { SessionDirectory } from "./session-guides";
 import { SiteCta } from "./site-shell";
 import { PricingSection } from "./pricing-section";
 import { isBrowserWorkspace } from "@/lib/workspace-mode";
@@ -22,7 +23,8 @@ const features = [
 ];
 
 function FeaturesPage() {
-  return <><PageIntro eyebrow="THE TOOLS. YOUR WAY." title="Less friction. More presence." description="Everything works toward one thing: making your own experience easier to reach when it matters." />
+  return <><PageIntro eyebrow="INTERVIEWWIN FEATURES" title="Less friction. More presence." description="Prepare for a job interview, practise a placement group discussion, respond on a client call or work through a multiple-choice question." />
+    <SessionDirectory />
     <section className="landing-container feature-showcase" data-reveal><div><p className="eyebrow">CONTEXT MAKES THE DIFFERENCE</p><h2>From scattered notes<br />to a clearer answer.</h2><p>Your sources inform the suggestion. You bring the judgment, the story, and the voice.</p></div><div className="source-diagram" aria-label="Resume and project notes inform your talking points"><div><span><FileText size={18} /> Resume</span><span><Folder size={18} /> Project notes</span></div><ArrowRight size={26} aria-hidden="true" /><div className="source-output"><AudioLines size={26} /><strong>Your talking points</strong><small>Grounded in your context</small></div></div></section>
     <section className="landing-container feature-grid" aria-label="Interview features">{features.map(({ icon: Icon, title, text, tag }, index) => <article key={title} data-reveal data-reveal-delay={(index % 3) * 60}><div className="feature-icon"><Icon size={24} strokeWidth={1.5} aria-hidden="true" /></div><p className="feature-tag">{tag}</p><h2>{title}</h2><p>{text}</p></article>)}</section>
     <section className="landing-container device-note" data-reveal><MonitorDown size={28} aria-hidden="true" /><div><h2>Now on Windows and Mac.</h2><p>The desktop app hears your call through your computer’s audio, answers a question shown on your screen, and keeps answers in a small window on top of your call.</p></div><Link href="/download" className="landing-secondary">Get the desktop app <ArrowRight size={16} /></Link></section>

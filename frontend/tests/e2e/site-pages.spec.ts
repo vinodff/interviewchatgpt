@@ -63,7 +63,7 @@ test("help search, topic filters, empty state, and recovery are usable", async (
   await page.getByRole("searchbox", { name: "Search help articles" }).fill("passwordzzzz");
   await expect(page.getByRole("heading", { name: "No matching articles yet." })).toBeVisible();
   await page.getByRole("button", { name: "Show all topics" }).click();
-  await expect(page.getByRole("status")).toContainText("13 answers");
+  await expect(page.getByRole("status")).toContainText("14 answers");
   await page.getByRole("searchbox", { name: "Search help articles" }).fill("microphone access");
   await page.getByText("Why can’t the website hear me?", { exact: true }).click();
   await expect(page.locator("details[open]")).toContainText("site settings");

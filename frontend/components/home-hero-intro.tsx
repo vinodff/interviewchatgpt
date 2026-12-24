@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
-import { ArrowRight, Check, ShieldCheck, Trophy } from "lucide-react";
+import { ArrowRight, AudioLines, Check, ShieldCheck } from "lucide-react";
 import { FREE_MONTHLY_MINUTES } from "@/lib/feature-tour";
 import type { DesktopPlatform } from "@/lib/desktop-download";
 import { DesktopDownloadButton } from "./desktop-download";
@@ -17,7 +17,7 @@ function Words({ text, start }: { text: string; start: number }) {
 }
 
 /**
- * Home hero: the #1 badge, headline, the free start and the download (or, on phones, the demo) on the
+ * Home hero: the live badge, headline, the free start and the download (or, on phones, the demo) on the
  * left and the demo video on the right, about 40/60 (stacked on smaller screens), with a few app tiles
  * in the far margins on wide screens.
  */
@@ -30,16 +30,16 @@ export function HomeHeroIntro({ platform }: { platform: DesktopPlatform | null }
         <div className="hhi-text">
         <p className="hhi-eyebrow">
           <span className="hhi-eyebrow-rank">
-            <Trophy size={17} strokeWidth={2.2} aria-hidden="true" />
-            #1
+            <AudioLines size={17} strokeWidth={2.2} aria-hidden="true" />
+            Live
           </span>{" "}
-          <span className="hhi-eyebrow-text">AI for <span className="hhi-eyebrow-accent">Interviews</span></span>
+          <span className="hhi-eyebrow-text">AI Interview <span className="hhi-eyebrow-accent">Assistant</span></span>
         </p>
         <h1 className="hhi-title">
           <span className="hhi-line"><Words text="Crack" start={0} /><span className="hhi-highlight"><Words text="every interview." start={1} /></span></span>
           <span className="hhi-line"><Words text="Land the job you want." start={3} /></span>
         </h1>
-        <p className="home-intro hhi-intro">The real-time AI interview assistant: it hears the question, pulls from your resume, and puts a clear, confident answer on your screen in seconds.</p>
+        <p className="home-intro hhi-intro">InterviewWin is a real-time AI interview assistant that listens to questions and suggests answers based on your resume and project notes. Use it on your phone, in a browser or on desktop.</p>
         <div className="landing-actions hhi-actions">
           <Link href="/interview?view=live" className="button button-primary hhi-cta">Try it free <ArrowRight size={18} /></Link>
           <DesktopDownloadButton platform={platform} className="hhi-secondary hhi-pointer-only" iconClassName="hhi-os" />

@@ -11,8 +11,8 @@ import { DEMO_STARTED_EVENT } from "@/lib/demo-video";
 import { hasSession, readStorage } from "@/lib/visitor-session";
 import "./offer.css";
 
-/** Pages where a sign-up offer would only get in the way. */
-const QUIET_PATHS = ["/privacy", "/terms", "/refund-policy", "/shipping-policy", "/contact"];
+/** Leave reading and practice pages clear. A sign-up link is already in the header. */
+const OFFER_PATHS = new Set(["/plans", "/download"]);
 
 
 /**
@@ -23,11 +23,15 @@ const QUIET_PATHS = ["/privacy", "/terms", "/refund-policy", "/shipping-policy",
  */
 export function OfferPopup() {
   const pathname = usePathname();
+  return OFFER_PATHS.has(pathname) ? <PageOffer key={pathname} /> : null;
+}
+
+function PageOffer() {
   const [open, setOpen] = useState(false);
   const cta = useRef<HTMLAnchorElement>(null);
 
   useEffect(() => {
-    if (QUIET_PATHS.some(path => pathname?.startsWith(path))) return;
+    if (window.matchMedia("(max-width: 768px)").matches) return;
     const storage = readStorage();
     if (hasSession(storage) || !offerDue(storage, Date.now())) return;
     const startedAt = Date.now();
@@ -58,7 +62,7 @@ export function OfferPopup() {
       window.removeEventListener(DEMO_STARTED_EVENT, onDemo);
     }
     return cleanup;
-  }, [pathname]);
+  }, []);
 
   useEffect(() => {
     if (!open) return;

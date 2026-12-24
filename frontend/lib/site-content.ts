@@ -13,7 +13,7 @@ export const refundTurnaround = "5 to 7 working days";
 
 /** Page <title> (before the " | InterviewWin" suffix) and meta description. The visible headings live in components/site-pages.tsx. */
 export const sitePages = {
-  features: { title: "AI Interview Copilot Features", description: "Real-time answers built from your resume, key points you can read at a glance, a desktop app that hears Zoom, Teams and Meet, and answers to on-screen questions." },
+  features: { title: "AI Interview, Meeting, GD and MCQ Features", description: "Compare InterviewWin’s live interview, meeting and group discussion modes for browsers and desktop, plus screenshot-based MCQ practice on Windows and Mac." },
   "how-it-works": { title: "How the AI Interview Assistant Works", description: "Add your resume, choose your answer style and start: InterviewWin hears the question and shows a clear answer in seconds. A three-step walkthrough." },
   plans: { title: "Pricing: AI Interview Assistant from ₹199", description: "One-time live interview minute packs from ₹199 for 20 minutes. Pay in INR with UPI or cards. No subscription, minutes never expire, free minutes every month." },
   about: { title: "About", description: "Why we’re building a calmer, more thoughtful way to bring your experience into a conversation." },
@@ -29,6 +29,7 @@ export type SitePage = keyof typeof sitePages;
 export function isSitePage(slug: string): slug is SitePage { return Object.hasOwn(sitePages, slug); }
 
 export const helpItems = [
+  { id: "modes", category: "Getting started", question: "Which session mode should I choose?", answer: "Choose Interview for questions about your work, Meeting for suggestions based on a call goal, or Group Discussion to follow the conversation until someone calls on you. Use MCQ test in the desktop app for permitted screenshot questions. On a phone, keep the browser open and place the microphone near the speaker." },
   { id: "getting-started", category: "Getting started", question: "How do I start my first interview?", answer: "Select Start live interview and sign in. Add your resume in Resume & projects if you want personalized answers. On the Live interview screen, choose your audio source, confirm everyone agrees to AI assistance, and select Start live interview. Your microphone stays off until you start and allow browser access." },
   { id: "sources", category: "Getting started", question: "What resume or project files can I add?", answer: "Start with your resume and notes about projects you have worked on. Text-based PDFs, text files, Markdown, and supported source files are good starting points. The upload screen lists the formats available in your version. Only add files you have permission to share for AI processing." },
   { id: "microphone", category: "Audio & devices", question: "Why can’t the website hear me?", answer: "Allow microphone access in your browser’s site settings and check your selected input device. Use HTTPS or localhost. Check that your device microphone is not muted or occupied by another app. Stop the session, refresh if needed, and try again. Never send your password or API key when asking for help." },

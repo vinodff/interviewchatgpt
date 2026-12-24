@@ -5,6 +5,7 @@ import type { BlogPost } from "../types";
 function Body() {
   return <>
     <h2 id="what-is-star">What the STAR method is</h2>
+    <p>The STAR model stands for Situation, Task, Action and Result. For a fresher, the same project you used in your <Link href="/blog/tell-me-about-yourself-answer#no-experience">self-introduction</Link> can become a behavioural answer when you explain a specific decision.</p>
     <p>STAR is a way to answer behavioural questions, the ones that start with “Tell me about a time when…”. You tell a short, true story in four parts:</p>
     <ul>
       <li><strong>Situation:</strong> where you were and what was going on.</li>
@@ -83,7 +84,7 @@ export const post: BlogPost = {
   category: "Interview answers",
   keywords: ["star method examples", "star method interview", "behavioral interview questions", "tell me about a time you failed", "tell me about a challenge you faced at work"],
   published: "2026-11-29",
-  updated: "2026-11-29",
+  updated: "2026-12-24",
   readingMinutes: 8,
   summary: "The STAR method answers “Tell me about a time when…” questions with a short true story: the Situation, your Task, the Actions you took and the Result. Spend most of the time on what you did, finish with a measurable result, and prepare five real stories that can answer most behavioural questions.",
   faq: [

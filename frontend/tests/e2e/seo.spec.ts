@@ -2,6 +2,34 @@ import { expect, test, type Page } from "@playwright/test";
 
 const SITE = "https://www.interviewwin.live";
 
+test("the four session guides work on a phone with JavaScript disabled", async ({ browser, baseURL, request }) => {
+  const context = await browser.newContext({ baseURL, javaScriptEnabled: false, viewport: { width: 320, height: 820 } });
+  try {
+    const page = await context.newPage();
+    await page.goto("/");
+    const paths = await page.locator(".mode-directory a").evaluateAll(links => links.map(link => link.getAttribute("href") ?? ""));
+    expect(paths).toEqual(["/mobile-interview-assistant", "/ai-meeting-assistant", "/ai-group-discussion-assistant", "/ai-mcq-solver"]);
+    for (const path of paths) {
+      expect((await page.goto(path))?.status()).toBe(200);
+      await expect(page.locator("link[rel=canonical]")).toHaveAttribute("href", SITE + path);
+      await expect(page.locator("h1")).toHaveCount(1);
+      await expect(page.locator(".mode-example blockquote")).toBeVisible();
+      await expect(page.locator(".mode-guide .button")).toHaveAttribute("href", path === "/ai-mcq-solver" ? "/download" : "/interview?view=live");
+      expect(await structuredTypes(page)).toEqual(expect.arrayContaining(["BreadcrumbList", "FAQPage"]));
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      const card = await request.get(`/og/modes${path}`);
+      expect(card.headers()["content-type"]).toContain("image/png");
+    }
+    await page.locator(".mode-quiz summary").first().click();
+    await expect(page.locator(".mode-quiz details[open]")).toContainText("queue");
+    await page.goto("/blog/group-discussion-topics");
+    await expect(page.locator(".blog-prose h3[id^=topic-]")).toHaveCount(8);
+    expect((await page.goto("/ai-unknown-guide"))?.status()).toBe(404);
+  } finally {
+    await context.close();
+  }
+});
+
 async function structuredTypes(page: Page): Promise<string[]> {
   const blocks = await page.locator('script[type="application/ld+json"]').allTextContents();
   return blocks.flatMap(text => {

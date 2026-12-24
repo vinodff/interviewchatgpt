@@ -26,6 +26,7 @@ function Body() {
     </Callout>
 
     <h2 id="browser-or-desktop">Browser or desktop app?</h2>
+    <p>Choose by the input you need. A <Link href="/mobile-interview-assistant">phone beside a laptop</Link> can hear a question through the room microphone. For a panel exercise, <Link href="/ai-group-discussion-assistant">Group Discussion</Link> can wait for your name or candidate number. For a client call, <Link href="/ai-meeting-assistant">Meeting</Link> uses a goal you set before the call. If you need to read a permitted <Link href="/ai-mcq-solver">practice MCQ from a screenshot</Link>, choose the desktop app.</p>
     <p>Browsers are easy to start with: nothing to install, and they work on a phone. Their limit is audio. A browser tab cannot listen to another app, so it only hears the interviewer through your microphone, which is unreliable with headphones on.</p>
     <p>A desktop app can capture system audio directly, keep a small answer window on top of your call, and read a question shown on your screen, such as a coding problem. If you interview on a laptop, a desktop app is usually the more reliable choice.</p>
 
@@ -69,7 +70,7 @@ export const post: BlogPost = {
   category: "AI interview tools",
   keywords: ["ai interview assistant", "interview copilot", "ai interview helper", "real time interview assistant", "best ai interview assistant", "ai interview answer generator"],
   published: "2026-11-29",
-  updated: "2026-11-29",
+  updated: "2026-12-24",
   readingMinutes: 7,
   summary: "An AI interview assistant, often called an interview copilot, listens to the question during a live video interview, turns it into text and shows a short suggested answer on your screen within seconds. The good ones are fast, built on your own resume, easy to read at a glance, and priced for how often you actually interview.",
   faq: [
