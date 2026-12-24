@@ -23,6 +23,7 @@ function once(key: string): boolean {
 // Only a fixed label can accompany an existing conversion event. Never read form values or query strings.
 const GUIDE_KEY = "iw_guide_click";
 const guides = new Map([
+  ["/blog/mock-interview-questions", "Mock interview scorecard"],
   ["/blog/self-introduction-generator", "Introduction builder"],
   ["/blog/cluely-vs-lockedin-ai", "Cluely comparison"],
   ["/blog/parakeet-ai-alternatives", "Parakeet comparison"],

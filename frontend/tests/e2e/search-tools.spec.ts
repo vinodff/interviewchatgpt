@@ -47,6 +47,47 @@ test("a phone visitor can build, edit, time and practise an introduction without
   expect(sent).toEqual([]);
 });
 
+test("mock interview kit keeps scores per question and shares a public link only", async ({ page, request }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "share", { value: async (input: ShareData) => {
+      sessionStorage.setItem("shared", JSON.stringify(input));
+    } });
+  });
+  await page.setViewportSize({ width: 320, height: 860 });
+  await page.goto("/blog/mock-interview-questions?test=private");
+  const panel = page.getByRole("region", { name: "Mock interview scorecard" });
+  const choice = panel.getByRole("combobox");
+  await expect(choice.locator("option")).toHaveCount(10);
+  await choice.selectOption("1");
+  for (const [i, label] of ["Clear", "Partial", "Clear"].entries()) {
+    await panel.getByRole("group").nth(i).getByRole("button", { name: new RegExp(label) }).click();
+  }
+  await expect(panel.getByRole("status")).toContainText("5 / 6");
+  await expect(panel.getByRole("status")).toContainText("one concrete action");
+  await choice.selectOption("0");
+  await expect(panel.getByRole("status")).toContainText("Rate all");
+  await choice.selectOption("1");
+  await expect(panel.getByRole("status")).toContainText("5 / 6");
+  await panel.getByRole("button", { name: "Share question" }).click();
+  const shared = await page.evaluate(() => JSON.parse(sessionStorage.getItem("shared") ?? "{}"));
+  expect(shared).toEqual({
+    title: "InterviewWin mock interview",
+    text: "What did you personally build in your final-year project?",
+    url: new URL("/blog/mock-interview-questions#question-2", page.url()).href,
+  });
+  await expect(page.locator("#question-2")).toContainText(shared.text);
+  await panel.getByRole("button", { name: "Reset this score" }).click();
+  await expect(panel.getByRole("status")).toContainText("Rate all");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  const pdf = await request.get("/interviewwin-mock-interview.pdf");
+  expect(pdf.status()).toBe(200);
+  expect(pdf.headers()["content-type"]).toContain("application/pdf");
+  expect((await pdf.body()).subarray(0, 5).toString()).toBe("%PDF-");
+  await page.getByRole("link", { name: "Practise with InterviewWin", exact: true }).click();
+  await expect(page).toHaveURL(/\/interview\?view=live&signup=1/);
+  expect(await page.evaluate(() => sessionStorage.getItem("iw_guide_click"))).toContain("/blog/mock-interview-questions");
+});
+
 test("comparison pages calculate spend and link to providers at phone and desktop sizes", async ({ page }) => {
   for (const width of [320, 1440]) {
     await page.setViewportSize({ width, height: 860 });
@@ -66,7 +107,7 @@ test("comparison pages calculate spend and link to providers at phone and deskto
 
 test("the free guide and comparison remain readable without JavaScript", async ({ browser, baseURL }) => {
   const page = await browser.newPage({ baseURL, javaScriptEnabled: false, viewport: { width: 320, height: 844 } });
-  for (const [slug, copy] of [["self-introduction-generator", "B.Com graduate"], ["cluely-vs-lockedin-ai", "₹897"]]) {
+  for (const [slug, copy] of [["self-introduction-generator", "B.Com graduate"], ["cluely-vs-lockedin-ai", "₹897"], ["mock-interview-questions", "a teammate change your mind"]]) {
     await page.goto("/blog/" + slug);
     await expect(page.locator(".blog-prose")).toContainText(copy);
     await expect(page.locator(".practice-panel")).toBeHidden();

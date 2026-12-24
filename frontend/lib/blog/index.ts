@@ -11,6 +11,8 @@ import { post as groupDiscussion } from "./posts/group-discussion-topics";
 import { post as introGenerator } from "./posts/self-introduction-generator";
 import { post as copilotComparison } from "./posts/cluely-vs-lockedin-ai";
 
+import { post as mockQuestions } from "./posts/mock-interview-questions";
+
 export type { BlogCategory, BlogPost } from "./types";
 export const BLOG_PATH = "/blog";
 export const BLOG_TITLE = "Interview Tips & AI Interview Guides";
@@ -20,6 +22,7 @@ export const BLOG_DESCRIPTION = "Practise self-introductions, STAR interview ans
 export const posts: readonly BlogPost[] = [
   aiInterviewAssistant,
   introGenerator,
+  mockQuestions,
   copilotComparison,
   tellMeAboutYourself,
   groupDiscussion,

@@ -18,6 +18,7 @@ function Body() {
     </SampleAnswer>
     <h2 id="practice">Rehearse a shorter answer</h2>
     <p>Read your draft aloud once with the timer, then hide it and repeat just the problem, your action and why the role fits. Keep the version that sounds more like you. For a longer interview, expand the story using the <Link href="/blog/star-method-examples">STAR examples</Link>.</p>
+    <p>Ask a partner to <Link href="/blog/mock-interview-questions">score a mock interview</Link> using your introduction and two follow-up questions.</p>
     <p>Pick another starting point from <Link href="/blog/tell-me-about-yourself-answer">five answers to “Tell me about yourself”</Link> or <Link href="/mobile-interview-assistant">set up a practice call on your phone</Link>.</p>
   </>;
 }
