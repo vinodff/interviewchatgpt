@@ -125,6 +125,45 @@ describe("desktop capture and background listening", () => {
 });
 
 describe("desktop one-tap follow-ups", () => {
+  it("sends explicit spoken rewrites to the model each time, even for a cached topic", async () => {
+    const { live } = await startDesktop();
+    const questions = ["What is a queue?", "What is a queue again?", "What is a queue again?"];
+    for (const question of questions) {
+      live.askQuestion(question);
+      await vi.advanceTimersByTimeAsync(500);
+    }
+    expect(askedQuestions()).toEqual(questions);
+    await live.stop();
+  });
+
+  it("keeps candidate-only notes out of the cache and subsequent context", async () => {
+    const { live, notify } = await startDesktop();
+    doubles.api.mockImplementation(async (path: string) => path === "/live/answer"
+      ? { requests_answer: true, speaker_role: "interviewer", question: "What is Python?", answer: "[For you] Which project?", evidence: [] }
+      : undefined);
+    for (const question of ["What is Python?", "What is Python?", "Explain that again.", "Explain that again."]) {
+      live.askQuestion(question);
+      await vi.advanceTimersByTimeAsync(500);
+    }
+    expect(askedQuestions()).toHaveLength(4);
+    expect(answers(notify)).toHaveLength(4);
+    const calls = doubles.stream.mock.calls.filter(([path]) => path === "/live/answer");
+    expect(JSON.parse(calls[3][1].body).interview_context.recent_exchanges).toEqual([]);
+    await live.stop();
+  });
+
+  it("sends the selected answer even after its exchange has rolled out of memory", async () => {
+    const { live } = await startDesktop();
+    const selected = { id: "old", question: "What is polymorphism?", answer: "One interface, many forms." };
+    live.askQuestion("What is a queue?");
+    await vi.advanceTimersByTimeAsync(500);
+    live.askQuestion("Follow-up rewrite — shorter: [What is polymorphism?]", false, true, selected);
+    await vi.advanceTimersByTimeAsync(500);
+    const call = doubles.stream.mock.calls.filter(([path]) => path === "/live/answer").at(-1)!;
+    expect(JSON.parse(call[1].body).interview_context.selected_answer).toEqual({ ...selected, complete: true });
+    await live.stop();
+  });
+
   it("generates a new answer for Shorter instead of replaying the cached original", async () => {
     doubles.api.mockImplementation(async (path: string, options?: RequestInit) => {
       if (path !== "/live/answer") return undefined;

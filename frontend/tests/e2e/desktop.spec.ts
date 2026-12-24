@@ -77,6 +77,7 @@ test("desktop window: setup flow, live answer, Glance and ending a session", asy
 
   // Everything else waits under More options, on the same screen.
   await page.getByText("More options", { exact: true }).click();
+  await expect(page.getByRole("radio", { name: "Natural", exact: true })).toHaveAttribute("aria-checked", "true");
   await expect(page.getByText("Start in Glance mode")).toBeVisible();
   await expect(page.locator(".iwd-more").getByText("Keyboard shortcuts", { exact: true })).toBeVisible();
   await page.getByLabel("Custom instructions (optional)", { exact: true }).fill("Write in points and be concise.");
@@ -100,7 +101,13 @@ test("desktop window: setup flow, live answer, Glance and ending a session", asy
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("readable syntax");
   await page.getByRole("button", { name: "Larger text" }).click();
   await expect(page.locator(".iwd-answer")).toHaveAttribute("style", /--iwd-text-scale: 1\.1/);
+  const followUp = page.waitForRequest(request => request.url().endsWith("/api/live/answer"));
   await page.getByRole("button", { name: "Shorter" }).click();
+  expect((await followUp).postDataJSON()).toMatchObject({
+    question: expect.stringContaining("one or two sentences"),
+    preferences: { response_delivery: "natural" },
+    interview_context: { selected_answer: { question: "What is Python?", answer, complete: true } },
+  });
   await expect(page.locator(".iwd-pager")).toHaveText("2 / 2");
 
   // The transcript drawer lists what was heard, and any line can be answered.
@@ -121,6 +128,21 @@ test("desktop window: setup flow, live answer, Glance and ending a session", asy
   await expect(page.locator(".iwd-mode-chip")).toHaveText("GLANCE");
   await expect(page.locator(".iwd-glance-points li")).toHaveCount(3);
   await shot(page, "7-live-glance");
+
+  // A private clarification must never appear as a speakable or copyable answer, even in Glance mode.
+  const note = "[For you] What part of that project did you personally build?";
+  await page.route("**/api/live/answer", route => route.fulfill({ contentType: "application/x-ndjson", body: [
+    { type: "preview", question: "What was your role?", answer: note.slice(0, 12) },
+    { type: "complete", requests_answer: true, speaker_role: "interviewer", question: "What was your role?", answer: note, evidence: [] },
+  ].map(event => JSON.stringify(event)).join("\n") + "\n" }));
+  await page.getByRole("button", { name: "Chat", exact: true }).click();
+  const chat = page.locator(".iwd-chat input");
+  await chat.fill("What was your role?");
+  await chat.press("Enter");
+  await expect(page.getByLabel("Candidate clarification")).toContainText("personally build");
+  await expect(page.locator(".iwd-mode-chip")).toHaveText("FOR YOU ONLY");
+  await expect(page.getByRole("button", { name: "Copy", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Shorter", exact: true })).toHaveCount(0);
 
   await page.getByRole("button", { name: "End session" }).click();
   await page.getByRole("button", { name: "Click again to end the session" }).click();

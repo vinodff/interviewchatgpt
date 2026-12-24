@@ -7,8 +7,9 @@ import { prepareKnowledge, selectEvidence, type KnowledgeBase } from "./knowledg
 import { loadKnowledgeChunks } from "./knowledge-cache";
 import { isBrowserWorkspace } from "./workspace-mode";
 import { embeddedRequest, sameRequestKey, trailingTopicRequest, speechRequestFocus } from "./speech-request";
-import { InterviewMemory } from "./interview-memory";
-import { endsSentence, isContextFollowUp, isIncompleteSpeech, speechTiming } from "./speech-timing";
+import { isPrivateNote } from "./desktop-answers";
+import { InterviewMemory, type Exchange } from "./interview-memory";
+import { endsSentence, isContextFollowUp, requestsRewrite, isIncompleteSpeech, speechTiming } from "./speech-timing";
 import { EnhancedRecognition, type MicrophoneLevel } from "./enhanced-recognition";
 import { StreamingRecognition } from "./streaming-recognition";
 import { audioTaskKey, type AudioAnswerContext, type PreparedAudioReply } from "./audio-answer";
@@ -57,7 +58,7 @@ export type ScreenImage = { image: string; mime: "image/jpeg" | "image/png" };
  * `note`: the user's message typed in Chat with the screenshots. `think`: go straight to Think mode as this
  * kind of screen (a follow-up on screens already analyzed), shown with `title` while it thinks.
  */
-export type AnalyzeImageOptions = { note?: string; think?: ThinkKind; title?: string };
+export type AnalyzeImageOptions = { selected?: Exchange; note?: string; think?: ThinkKind; title?: string };
 /** Analyze either solves the task on screen or explains the code there. */
 export type AnalyzeFocus = "solve" | "explain";
 /** Earlier screen code sent with a first look; Think mode gets the full allowance. */
@@ -164,6 +165,7 @@ export class LiveController {
   private seenCode = new SeenCode();
   /** The screens of the last Analyze, for follow-ups that look at them again (hidden test cases). */
   private lastScreens: ScreenImage[] = [];
+  private lastScreenId = "";
   private speechLanguages: string[] = ["en"];
   // With auto-answer off: the latest question heard, answered when the user asks.
   private lastHeardQuestion = "";
@@ -263,6 +265,7 @@ export class LiveController {
     this.latestAnsweredSequence = sequence;
     this.answerRequests.set(sequence, request);
     const genId = `gen_${sequence}`;
+    this.lastScreenId = genId;
     const startedAt = Date.now();
     let timeout = setTimeout(() => request.abort(), ANALYZE_TIMEOUT_MS);
     const superseded = () => this.stopped || sequence < this.latestAnsweredSequence;
@@ -282,7 +285,7 @@ export class LiveController {
     const pictures = screens.length === 1 ? { image: screens[0].image, mime: screens[0].mime } : { images: screens.map(part => ({ image: part.image, mime: part.mime })) };
     const debugging = preferences?.session_type !== "mcq";
     const body = (extra: Record<string, unknown>, seen: RepoCodePiece[]) => ({
-      ...pictures, preferences, interview_context: this.interviewMemory.context(),
+      ...pictures, preferences, interview_context: this.interviewMemory.context(options.selected),
       ...(note ? { note } : {}),
       ...(this.projectNotes ? { project_notes: this.projectNotes } : {}),
       ...(this.screenRepo?.map ? { repo_map: this.screenRepo.map } : {}),
@@ -370,9 +373,13 @@ export class LiveController {
    * Look again at the last Analyze's screens with a follow-up note, straight in Think mode: "hidden test
    * cases fail" for a coding problem. Says so when nothing has been analyzed yet.
    */
-  async reanalyze(note: string, think: ThinkKind, title: string): Promise<void> {
+  async reanalyze(note: string, think: ThinkKind, title: string, selected?: Exchange): Promise<void> {
+    if (selected && selected.id !== this.lastScreenId) {
+      this.notify({ type: "local", error: "Only the latest screenshots are available. Capture that problem again before checking hidden tests." });
+      return;
+    }
     if (!this.lastScreens.length) { this.notify({ type: "local", error: "Analyze the problem on your screen first, then use this." }); return; }
-    await this.analyzeImage(this.lastScreens, "solve", { note, think, title });
+    await this.analyzeImage(this.lastScreens, "solve", { note, think, title, selected });
   }
 
   /** Whether answers go to the server's copy of this session: signed in, and the user chose to keep it. */
@@ -395,7 +402,7 @@ export class LiveController {
    * `forceGenerate` skips the "already answered" cache — required for Shorter / More detail / Example,
    * because those prompts still name the original question and would otherwise replay the same answer.
    */
-  askQuestion(questionText: string, echoTranscript = true, forceGenerate = false): void {
+  askQuestion(questionText: string, echoTranscript = true, forceGenerate = false, selected?: Exchange): void {
     const trimmed = questionText.trim();
     if (!trimmed || this.stopped || !this.started || !this.browserMode) return;
     this.manualSpeechCutoff = Date.now();
@@ -405,7 +412,7 @@ export class LiveController {
     for (const request of this.answerRequests.values()) request.abort();
     this.answerRequests.clear(); this.queuedSpeech = [];
     if (echoTranscript) this.notify({ type: "transcript", id: `tr_manual_${Date.now()}`, role: "interviewer", text: trimmed, final: true });
-    if (!forceGenerate) {
+    if (!forceGenerate && !requestsRewrite(trimmed)) {
       const cached = this.answeredQuestions.cached(trimmed);
       if (cached) {
         const genId = `gen_${++this.generationSequence}`;
@@ -416,7 +423,7 @@ export class LiveController {
         return;
       }
     }
-    void this.handleBrowserQuestion(trimmed, undefined, true, true, forceGenerate);
+    void this.handleBrowserQuestion(trimmed, undefined, true, true, forceGenerate, selected);
   }
 
   /**
@@ -522,7 +529,7 @@ export class LiveController {
     this.resumeSourceIds = Array.isArray(options.resumeSourceIds) ? options.resumeSourceIds.filter(id => typeof id === "string") : [];
     this.extraEvidence = typeof options.extraEvidence === "function" ? options.extraEvidence : null;
     this.screenRepo = options.screenRepo && typeof options.screenRepo.code === "function" ? options.screenRepo : null;
-    this.projectNotes = ""; this.seenCode = new SeenCode(); this.lastScreens = [];
+    this.projectNotes = ""; this.seenCode = new SeenCode(); this.lastScreens = []; this.lastScreenId = "";
     this.speechLanguages = Array.isArray(options.speechLanguages) && options.speechLanguages.length ? [...options.speechLanguages] : ["en"];
     // Mixed-language sessions expect non-English words, so they get no "another language" warning.
     this.nonEnglishWarned = this.speechLanguages.length > 1;
@@ -825,6 +832,7 @@ export class LiveController {
       this.questionDebounceTimer = null;
     }
     this.currentAnswerText = "";
+    this.lastScreens = []; this.lastScreenId = "";
     this.answeringQuestion = false;
     if (this.wakeLock && typeof (this.wakeLock as { release?: () => Promise<void> }).release === "function") {
       (this.wakeLock as { release: () => Promise<void> }).release().catch(() => undefined);
@@ -1269,7 +1277,7 @@ export class LiveController {
     }
   }
 
-  private async handleBrowserQuestion(questionText: string, transcriptId?: string, transcriptFinal = true, manual = false, forceGenerate = false): Promise<void> {
+  private async handleBrowserQuestion(questionText: string, transcriptId?: string, transcriptFinal = true, manual = false, forceGenerate = false, selected?: Exchange): Promise<void> {
     if (this.stopped || !this.session) return;
     if (!manual && !this.autoAnswer) {
       // Hold it for the Answer button; nothing is generated (or billed to the AI) until then.
@@ -1277,6 +1285,7 @@ export class LiveController {
       this.notify({ type: "local", pendingQuestion: questionText });
       return;
     }
+    forceGenerate ||= requestsRewrite(questionText);
     if (!manual && !forceGenerate && this.answeredQuestions.isRepeat(questionText)) {
       this.notify({ type: "local", detail: "Same question as before, so the current answer stays on screen.", error: "" });
       return;
@@ -1302,7 +1311,7 @@ export class LiveController {
     const prepared = cachedAudio?.text === questionText && liveContext && cachedAudio.prepared.preferences_key === JSON.stringify(liveContext.preferences) && cachedAudio.prepared.task_key === audioTaskKey(liveContext.interview_context)
       && !requestNeedsTextCheck && !wrongAudioTopic ? cachedAudio.prepared : undefined;
     const startedAt = prepared?.started_at || Date.now();
-    const focusText = speechRequestFocus(questionText).slice(-4000);
+    const focusText = (selected?.question || speechRequestFocus(questionText)).slice(-4000);
     const words = focusText.toLowerCase().split(/\s+/).filter(w => w.length > 2);
     this.notify({ type: "local", detail: "Understanding the latest speech and conversation context…", error: "" });
     const speechId = transcriptId || genId;
@@ -1366,7 +1375,7 @@ export class LiveController {
         } else if (reply.requests_answer) acceptEvent({ type: "preview", ...reply });
         acceptEvent({ type: "complete", ...reply, evidence: [], keywords: [] });
       } else await streamApi("/live/answer", {
-        ...post({ question: questionText.length <= 4000 ? questionText : `${questionText.slice(0, 900)} … ${questionText.slice(-3000)}`, request_focus: focusText, preferences, evidence, interview_context: this.interviewMemory.context(), already_answered: this.answeredQuestions.recent(), stream: true }), signal: request.signal,
+        ...post({ question: questionText.length <= 4000 ? questionText : `${questionText.slice(0, 900)} … ${questionText.slice(-3000)}`, request_focus: focusText, preferences, evidence, interview_context: this.interviewMemory.context(selected), already_answered: this.answeredQuestions.recent(), stream: true }), signal: request.signal,
       }, acceptEvent);
       const result = completed as Reply | null;
       if (!result) throw new Error("The answer stream ended before it completed. Please repeat the question.");
@@ -1383,6 +1392,11 @@ export class LiveController {
       if (!claimQuestion(resolvedQuestion)) return;
       if (typeof result.answer !== "string" || !result.answer.trim()) throw new Error("The AI service returned no answer. Try the question again.");
       const answer = result.answer.trim();
+      // Clarifications are for the candidate only. Never cache, save or reuse one as a spoken answer.
+      if (isPrivateNote(answer)) {
+        this.deliver({ type: "answer_complete", generation_id: genId, answer, evidence: [], keywords: [], latency_ms: Date.now() - startedAt });
+        return;
+      }
       const usedEvidence = Array.isArray(result.evidence) ? result.evidence : evidence;
       this.currentAnswerText = answer;
       this.deliver({ type: "answer_complete", generation_id: genId, answer,

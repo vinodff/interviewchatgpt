@@ -10,13 +10,13 @@ type Props = { setup: DesktopSetup; onChange: (setup: DesktopSetup) => void };
 export function AnswerOptions({ setup, onChange }: Props) {
   const set = (patch: Partial<DesktopSetup>) => onChange({ ...setup, ...patch });
   return <>
-    <FieldLabel tip="Talking points are easiest to glance at while you speak. Natural reads like spoken sentences. Steps numbers each part.">Answer format</FieldLabel>
+    <FieldLabel tip="Natural uses conversational sentences. Talking points gives you short cues. Steps numbers actions in order.">Answer format</FieldLabel>
     <Segmented label="Answer format" value={setup.delivery} onChange={delivery => set({ delivery })} options={DELIVERY_OPTIONS.map(option => ({ ...option }))} />
-    <FieldLabel tip="Short is about 50 words, Medium about 120, Detailed about 220. Code answers are as long as the code needs.">Answer length</FieldLabel>
+    <FieldLabel tip="Short aims for one or two sentences. Medium adds useful context. Detailed explains how and why. Simple answers can be shorter.">Answer length</FieldLabel>
     <Segmented label="Answer length" value={setup.length} onChange={length => set({ length })} options={LENGTH_OPTIONS.map(option => ({ ...option }))} />
     <div className="iwd-grid">
       <div className="iwd-field">
-        <FieldLabel htmlFor="iwd-coding-help" tip="Full code writes the solution. Approach gives the steps and complexity. Hints give 2–3 nudges so you solve it yourself. Each answer has a button for the next step.">Coding help</FieldLabel>
+        <FieldLabel htmlFor="iwd-coding-help" tip="Full code writes the solution. Approach gives the steps and complexity. Hints give one nudge at a time. Each answer has a button for the next step.">Coding help</FieldLabel>
         <div className="iwd-select"><select id="iwd-coding-help" value={setup.codingHelp} onChange={event => set({ codingHelp: CODING_HELP_OPTIONS.find(option => option.value === event.target.value)?.value ?? "full" })}>
           {CODING_HELP_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select><ChevronDown size={14} aria-hidden="true" /></div>

@@ -2,7 +2,7 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { ImagePlus, Layers, Loader2, MessageSquare, Mic, MicOff, Minus, Monitor, MonitorOff, MoreVertical, MousePointerClick, Move, ScanSearch, ScrollText, Send, Sparkles, X } from "lucide-react";
 import { desktopBridge, isDesktopApp, type DesktopShortcut, type ShortcutName, type ShortcutStatus } from "@/lib/desktop-bridge";
-import { HIDDEN_TESTS_NOTE, STILL_BROKEN_NOTE, stepEntry, type RefineKind } from "@/lib/desktop-answers";
+import { HIDDEN_TESTS_NOTE, STILL_BROKEN_NOTE, stepEntry, type AnswerEntry, type RefineKind } from "@/lib/desktop-answers";
 import { shortcutAvailability, shortcutFromKey, shortcutLabel } from "@/lib/desktop-shortcuts";
 import { CODING_HELP_OPTIONS, DELIVERY_OPTIONS, LENGTH_OPTIONS, isScreenOnly, type DesktopSetup } from "@/lib/desktop-setup";
 import type { AnalyzeFocus, ScreenImage } from "@/lib/live-controller";
@@ -219,21 +219,23 @@ export function DesktopLiveOverlay({ live, user, setup, overlayWidth, onOverlayW
     showNextAnswer(); live.ask(text);
   }
   function answerLine(text: string) { showNextAnswer(); live.answerHeard(text); }
-  function refine(kind: RefineKind, question: string) {
+  function refine(kind: RefineKind, entry: AnswerEntry) {
+    const { question } = entry;
     showNextAnswer();
     // Hidden test cases: the same screens again, in Think mode, rather than a text follow-up without them.
-    if (kind === "hidden") { void live.reanalyze(HIDDEN_TESTS_NOTE, "coding_problem", `Hidden tests: ${question}`.slice(0, 200)); return; }
+    if (kind === "hidden") { void live.reanalyze(HIDDEN_TESTS_NOTE, "coding_problem", `Hidden tests: ${question}`.slice(0, 200), entry); return; }
     // A fix that did not work: the screen as it is now (the new error), in Think mode, with all the code seen so far.
-    if (kind === "next" && inApp) { void stillBroken(question); return; }
-    live.refine(kind, question);
+    if (kind === "next" && inApp) { void stillBroken(entry); return; }
+    live.refine(kind, question, entry);
   }
-  async function stillBroken(question: string) {
+  async function stillBroken(entry: AnswerEntry) {
+    const { question } = entry;
     if (analyzing || capturing) return;
     setAnalyzing(true);
     try {
       const screen = await bridge.captureScreen();
-      if (!screen) { live.refine("next", question); return; }
-      await live.analyze({ image: screen.image, mime: screen.mime }, "solve", { note: STILL_BROKEN_NOTE, think: "debug", title: `Still broken: ${question}`.slice(0, 200) });
+      if (!screen) { live.refine("next", question, entry); return; }
+      await live.analyze({ image: screen.image, mime: screen.mime }, "solve", { selected: entry, note: STILL_BROKEN_NOTE, think: "debug", title: `Still broken: ${question}`.slice(0, 200) });
     } finally { setAnalyzing(false); }
   }
   function scrollAnswer(direction: 1 | -1) {

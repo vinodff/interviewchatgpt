@@ -4,7 +4,7 @@ import { LiveController, type AnalyzeFocus, type AnalyzeImageOptions, type Local
 import type { ThinkKind } from "@/lib/screen-debug";
 import { initialLiveState, reduceLiveMessage, type LiveMessage, type LiveState, type Transcript } from "@/lib/protocol";
 import { DesktopAudioCapture, type AudioSource, type DesktopAudioLevels } from "@/lib/desktop-audio";
-import { reduceAnswerEntries, refinePrompt, type AnswerEntry, type RefineKind, type SessionStats } from "@/lib/desktop-answers";
+import { isPrivateNote, reduceAnswerEntries, refinePrompt, type AnswerEntry, type RefineKind, type SessionStats } from "@/lib/desktop-answers";
 import { desktopMessage, knowledgeSourcesOf, sessionTitle, setupPreferences, type DesktopSetup, isScreenOnly } from "@/lib/desktop-setup";
 import { speechLanguageCodes } from "@/lib/streaming-speech-config";
 import { storyEvidence, type Story } from "@/lib/story-bank";
@@ -31,11 +31,11 @@ export type DesktopLiveActions = {
   /** Speech already in the transcript (a line the user picked): answered without echoing it again. */
   answerHeard(text: string): void;
   /** A one-tap follow-up (shorter, more detail, an example) on an answer. */
-  refine(kind: RefineKind, question: string): void;
+  refine(kind: RefineKind, question: string, selected: AnswerEntry): void;
   /** One screenshot, or the parts of a long question in the order they were added, with an optional typed note. */
   analyze(screen: ScreenImage | readonly ScreenImage[], focus?: AnalyzeFocus, options?: AnalyzeImageOptions): Promise<void>;
   /** The last Analyze's screens again, in Think mode, with a follow-up note (hidden test cases). */
-  reanalyze(note: string, think: ThinkKind, title: string): Promise<void>;
+  reanalyze(note: string, think: ThinkKind, title: string, selected: AnswerEntry): Promise<void>;
   setHeld(held: boolean): void;
   setAutoAnswer(on: boolean): void;
   setSource(source: AudioSource, on: boolean): void;
@@ -83,7 +83,7 @@ export function useDesktopLive(callbacks: Callbacks): DesktopLive {
     setRunning(false);
     const { startedAt, answers } = stats.current;
     latest.current.onEnded(reason, { answers, seconds: startedAt ? (Date.now() - startedAt) / 1000 : 0 },
-      { entries: entriesRef.current, transcripts: transcriptsRef.current, session: sessionRef.current });
+      { entries: entriesRef.current.filter(entry => !isPrivateNote(entry.answer)), transcripts: transcriptsRef.current, session: sessionRef.current });
   }, []);
 
   const notify = useCallback((event: LiveMessage | LocalEvent) => {
@@ -103,7 +103,7 @@ export function useDesktopLive(callbacks: Callbacks): DesktopLive {
       return;
     }
     if (event.type === "question") setPendingQuestion("");
-    if (event.type === "answer_complete") stats.current = { ...stats.current, answers: stats.current.answers + 1 };
+    if (event.type === "answer_complete" && !isPrivateNote(event.answer)) stats.current = { ...stats.current, answers: stats.current.answers + 1 };
     setEntries(current => reduceAnswerEntries(current, event));
     setState(current => reduceLiveMessage(current, event));
   }, [reportEnd]);
@@ -152,9 +152,9 @@ export function useDesktopLive(callbacks: Callbacks): DesktopLive {
     answerLatest: fallbackText => controller.current?.answerLatest(fallbackText) ?? false,
     ask: text => controller.current?.askQuestion(text),
     answerHeard: text => controller.current?.askQuestion(text, false),
-    refine: (kind, question) => controller.current?.askQuestion(refinePrompt(kind, question), false, true),
+    refine: (kind, question, selected) => controller.current?.askQuestion(refinePrompt(kind, question), false, true, selected),
     analyze: async (screen, focus, options) => { await controller.current?.analyzeImage(screen, focus, options); },
-    reanalyze: async (note, think, title) => { await controller.current?.reanalyze(note, think, title); },
+    reanalyze: async (note, think, title, selected) => { await controller.current?.reanalyze(note, think, title, selected); },
     updatePreferences: patch => {
       preferences.current = { ...preferences.current, ...patch };
       controller.current?.setPreferences(preferences.current);

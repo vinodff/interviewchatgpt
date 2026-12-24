@@ -36,8 +36,7 @@ check that each button responds while the browser stays active.
      outcome you want, e.g. "Sales call with a US client about my website service, plans from
      $499/month. Goal: close the deal today."), plus who it is with and your role. Suggestions
      answer what the other side says, including concerns and objections, not only questions, and
-     steer toward your goal. Prices or promises you did not give show as placeholders like
-     `[your price]`.
+     steer toward your goal. When a price or commitment is missing, the reply asks for clarification.
    - **MCQ test**: no microphone and no timer. Each screenshot you analyze uses 1 minute, charged
      only when an answer comes back.
 
@@ -92,13 +91,18 @@ check that each button responds while the browser stays active.
 
 ## Answers that fit the question
 
-- **Question types.** Each question is sorted locally (no extra AI call) as coding, system design,
-  behavioral, concept or general. Behavioral answers take a STAR shape, system design answers a
-  Requirements → Components → Data → Scale → Trade-offs outline ending with a question to ask back,
-  and full code ends with an edge-cases line after a self-check.
-- **STAR stories.** Write your real stories once (Situation, Task, Action, Result, tags). A
-  behavioral question uses the best match; with no match, the answer gives the STAR structure with
-  `[placeholders]` instead of inventing anything. Stories stay on this computer.
+- **Natural speech** is the default for new setups. Your saved format stays selected. To switch,
+  choose **More options → Answer format → Natural**. Short, Medium and Detailed adjust how much
+  explanation to give. A complete answer can be a single sentence at any length setting.
+- **Question types.** The app uses the wording of the question to choose an answer style.
+  Introductions focus on relevant work. Comparisons explain what changes the choice. System
+  design answers follow a request through the system and discuss the decisions along the way.
+  Coding questions follow your choice of Hints, Approach or Full code.
+- **STAR stories.** Save situations, tasks, actions and results in your own words. Answers use
+  the relevant facts to tell a story without speaking the labels. If an essential personal detail
+  is missing, a **For you** card asks for it. This card stays out of the saved answers and debrief.
+- **Follow-ups.** Shorter, More detail, Example and the other follow-ups use the answer on
+  the card you selected, even when a newer answer has arrived.
 - **Profiles.** Save the company, role, files and answer settings for a kind of interview and load
   them next time. Kept on this computer; the microphone choice stays per machine.
 - **Repo mode.** *Open folder* reads a project from disk (take-home, your own project) and builds a

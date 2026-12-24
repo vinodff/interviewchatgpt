@@ -85,7 +85,7 @@ export const ANSWER_LANGUAGES = ["English", "Hindi", "Telugu", "Tamil", "Kannada
 export const DEFAULT_SETUP: DesktopSetup = {
   sessionType: "interview", company: "", role: "", language: "English", answerModel: "auto",
   resumeId: null, docIds: [], humanize: true, glance: false, autoAnswer: true, shortcuts: true, customInstructions: "", microphoneId: "",
-  delivery: "talking_points", length: "balanced", codingHelp: "full", codingLanguage: "auto",
+  delivery: "natural", length: "balanced", codingHelp: "full", codingLanguage: "auto",
   companyValues: "", meetingGoal: "", speechLanguage: "en", saveSessions: true,
 };
 

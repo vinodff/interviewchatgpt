@@ -33,15 +33,16 @@ describe("classifyQuestion", () => {
 
   it("treats the code follow-ups as coding and other follow-ups as general", () => {
     expect(classifyQuestion("Follow-up — test cases: Write a function to merge intervals")).toBe("coding");
+    expect(classifyQuestion(refinePrompt("code", "a".repeat(500)))).toBe("coding");
     expect(classifyQuestion("Follow-up rewrite — shorter: Tell me about yourself")).toBe("general");
   });
 
-  it("adds a shape rule only for behavioral and system design", () => {
+  it("keeps spoken rules separate from code instructions", () => {
     expect(questionKindRules("behavioral")).toContain("STAR");
     expect(questionKindRules("behavioral")).toContain("Never invent");
-    expect(questionKindRules("system_design")).toContain("Requirements:");
+    expect(questionKindRules("system_design")).toContain("one request");
     expect(questionKindRules("coding")).toBe("");
-    expect(questionKindRules("general")).toBe("");
+    expect(questionKindRules("general")).toContain("clarification");
   });
 
   it("gives introductions and 'why' questions a pitch, not STAR labels", () => {
@@ -128,19 +129,19 @@ describe("setup profiles", () => {
 });
 
 describe("answer settings in the desktop setup", () => {
-  it("defaults to talking points, medium length and full code", () => {
-    expect(DEFAULT_SETUP).toMatchObject({ delivery: "talking_points", length: "balanced", codingHelp: "full", codingLanguage: "auto" });
+  it("defaults to natural speech, medium length and full code", () => {
+    expect(DEFAULT_SETUP).toMatchObject({ delivery: "natural", length: "balanced", codingHelp: "full", codingLanguage: "auto" });
   });
 
   it("validates stored answer settings", () => {
     const setup = readSetup(JSON.stringify({ delivery: "poem", length: "detailed", codingHelp: "hint", codingLanguage: "Brainfuck" }));
-    expect(setup).toMatchObject({ delivery: "talking_points", length: "detailed", codingHelp: "hint", codingLanguage: "auto" });
+    expect(setup).toMatchObject({ delivery: "natural", length: "detailed", codingHelp: "hint", codingLanguage: "auto" });
   });
 
   it("passes the settings to the answer and keeps grounding on when stories or a repo are open", () => {
     const setup = { ...DEFAULT_SETUP, codingHelp: "approach" as const, codingLanguage: "Python" as const, resumeId: null, docIds: [] };
     const plain = setupPreferences(setup, {});
-    expect(plain).toMatchObject({ response_delivery: "talking_points", answer_style: "balanced", coding_help: "approach", coding_language: "Python", personalization: "technical" });
+    expect(plain).toMatchObject({ response_delivery: "natural", answer_style: "balanced", coding_help: "approach", coding_language: "Python", personalization: "technical" });
     expect(setupPreferences({ ...setup, codingLanguage: "auto" }, {}).coding_language).toBeUndefined();
     expect(setupPreferences(setup, {}, { stories: 1 }).personalization).not.toBe("technical");
     expect(setupPreferences(setup, {}, { repo: true }).personalization).not.toBe("technical");
@@ -153,7 +154,7 @@ describe("coding and analyze rules on the server", () => {
     expect(codingRules({ coding_help: "hint" }, false)).not.toMatch(/hint/i);
     expect(codingRules({ coding_help: "hint" }, true)).toMatch(/hint/i);
     expect(codingRules({ coding_help: "approach" }, true)).toMatch(/approach/i);
-    expect(codingRules({}, true)).toContain("Edge cases:");
+    expect(codingRules({}, true)).toContain("edge case");
   });
 
   it("switches Analyze to explaining the code on screen", () => {
@@ -218,6 +219,9 @@ describe("repo mode", () => {
   it("adds the project map for questions about the whole project", () => {
     const evidence = repoEvidence(buildRepoIndex(REPO), "Walk me through the architecture of this repo");
     expect(evidence[0].source_name).toBe("Repo map: shop-api");
+    for (const question of ["Walk me through this project.", "Walk me through the shop-api project."]) {
+      expect(repoEvidence(buildRepoIndex(REPO), question)[0]).toMatchObject({ source_name: "Repo map: shop-api", verified_contribution: false });
+    }
   });
 
   it("stays out of behavioral and unrelated answers", () => {

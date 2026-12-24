@@ -74,11 +74,11 @@ describe("answer generation settings", () => {
     expect(sent(1).reasoning).toEqual({ effort: "low" });
     expect(sent(1).max_output_tokens).toBeGreaterThan(sent(0).max_output_tokens);
   });
-  it("asks for code first, with a language tag and phone-friendly line length", async () => {
+  it("introduces the key idea before tagged code and keeps lines readable", async () => {
     fetchMock.mockResolvedValueOnce(reply(ok));
-    await generateAnswer("What is Java?");
+    await generateAnswer("Write a function to reverse a list in Python.");
     const system: string = sent().instructions;
-    expect(system).toMatch(/start the answer with the fenced code block/i);
+    expect(system).toMatch(/key idea.*fenced code block/i);
     expect(system).toMatch(/60 characters/);
   });
 });

@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import { AlertTriangle, Brain, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsDown, Copy, Eye, FileText, HelpCircle, Pause, Play, Trash2, Zap } from "lucide-react";
 import { glanceOf } from "@/lib/glance";
-import { latencyLabel, latencyTone, refineOptionsFor, stepEntry, visibleEntryIndex, type AnswerEntry, type RefineKind } from "@/lib/desktop-answers";
+import { PRIVATE_NOTE, isPrivateNote, latencyLabel, latencyTone, refineOptionsFor, stepEntry, visibleEntryIndex, type AnswerEntry, type RefineKind } from "@/lib/desktop-answers";
 import { QUESTION_KIND_LABELS } from "@/lib/question-kind";
 import { AnswerText, CodeBlock } from "./answer-text";
 
@@ -23,7 +23,7 @@ type Props = {
   textScale: number;
   onTextScale: (value: number) => void;
   onClear: () => void;
-  onRefine: (kind: RefineKind, question: string) => void;
+  onRefine: (kind: RefineKind, entry: AnswerEntry) => void;
   collapsed: boolean;
   onCollapse: () => void;
   bodyHeight: number;
@@ -90,7 +90,7 @@ function UnverifiedNote({ lines }: { lines: readonly string[] }) {
 }
 
 /** Copy, and the one-tap follow-ups, under a finished answer. */
-function AnswerActions({ entry, onRefine }: { entry: AnswerEntry; onRefine: (kind: RefineKind, question: string) => void }) {
+function AnswerActions({ entry, onRefine }: { entry: AnswerEntry; onRefine: (kind: RefineKind, entry: AnswerEntry) => void }) {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -101,7 +101,7 @@ function AnswerActions({ entry, onRefine }: { entry: AnswerEntry; onRefine: (kin
     try { await navigator.clipboard.writeText(entry.answer); setCopied(true); } catch { setCopied(false); }
   }
   return <div className="iwd-answer-actions" role="group" aria-label="Answer actions">
-    {entry.done && refineOptionsFor(entry).map(option => <button key={option.kind} type="button" className="iwd-chip" onClick={() => onRefine(option.kind, entry.question)}>{option.label}</button>)}
+    {entry.done && refineOptionsFor(entry).map(option => <button key={option.kind} type="button" className="iwd-chip" onClick={() => onRefine(option.kind, entry)}>{option.label}</button>)}
     <span className="iwd-spacer" />
     <button type="button" className="iwd-chip" onClick={() => { void copy(); }} aria-label="Copy answer">{copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}{copied ? "Copied" : "Copy"}</button>
   </div>;
@@ -114,6 +114,8 @@ export function DesktopAnswerCard(props: Props) {
   const following = selected === null;
   // A new answer starts at its first line.
   useEffect(() => { bodyRef.current?.scrollTo({ top: 0 }); }, [entry?.id, bodyRef]);
+  const clarification = entry && isPrivateNote(entry.answer);
+  const pendingMarker = entry && !entry.done && PRIVATE_NOTE.startsWith(entry.answer.trimStart());
   const condensable = entry ? glanceOf(entry.answer) !== null : false;
   const style = { "--iwd-card-alpha": String(opacity / 100), "--iwd-text-scale": String(textScale / 100) } as CSSProperties;
   const glanceHint = keys.glance ? ` · ${keys.glance}` : "";
@@ -138,16 +140,20 @@ export function DesktopAnswerCard(props: Props) {
       {entry ? <>
         <h2 className="iwd-question"><HelpCircle size={18} aria-hidden="true" /><span>{entry.question}</span></h2>
         <div className="iwd-mode-row">
-          <span className={`iwd-mode-chip ${glance ? "is-glance" : ""}`}><Eye size={13} aria-hidden="true" />{glance ? condensable ? "GLANCE" : "GLANCE · SHORT ANSWER" : "FULL ANSWER"}</span>
+          {clarification ? <span className="iwd-mode-chip is-glance">FOR YOU ONLY</span> : <span className={`iwd-mode-chip ${glance ? "is-glance" : ""}`}><Eye size={13} aria-hidden="true" />{glance ? condensable ? "GLANCE" : "GLANCE · SHORT ANSWER" : "FULL ANSWER"}</span>}
           {entry.screenKind === "debug" ? <span className="iwd-kind is-debug">Debug</span>
             : entry.kind && QUESTION_KIND_LABELS[entry.kind] && <span className={`iwd-kind is-${entry.kind}`}>{QUESTION_KIND_LABELS[entry.kind]}</span>}
           {entry.thinking ? <ThinkChip key={entry.id} entry={entry} />
             : entry.latencyMs !== undefined && <span className={`iwd-latency is-${latencyTone(entry.latencyMs)}`} title="Time from the question to the first words on screen"><Zap size={11} aria-hidden="true" />{latencyLabel(entry.latencyMs)}</span>}
           {!entry.done && !(entry.thinking && !entry.answer) && <span className="iwd-composing"><i aria-hidden="true" />Composing…</span>}
-          <button type="button" className="iwd-mode-toggle" onClick={onToggleGlance}>{glance ? "Full answer" : "Glance"}{glanceHint}</button>
+          {!clarification && <button type="button" className="iwd-mode-toggle" onClick={onToggleGlance}>{glance ? "Full answer" : "Glance"}{glanceHint}</button>}
         </div>
         <div ref={bodyRef} className="iwd-answer-body" style={{ height: bodyHeight }} tabIndex={0} aria-live={following ? "polite" : "off"}>
-          {entry.answer ? glance ? <GlanceView answer={entry.answer} /> : <AnswerText answer={entry.answer} />
+          {clarification ? <aside className="iwd-next-capture" aria-label="Candidate clarification">
+            <strong>Missing personal detail</strong>
+            <p>{entry.answer.trimStart().slice(PRIVATE_NOTE.length).trim()}</p>
+            <span>For you to check before answering.</span>
+          </aside> : entry.answer && !pendingMarker ? glance ? <GlanceView answer={entry.answer} /> : <AnswerText answer={entry.answer} />
             : entry.thinking ? <ThinkingNote debug={entry.screenKind === "debug"} /> : <p className="iwd-dim">Working on it…</p>}
           {entry.done && !glance && entry.unverified?.length ? <UnverifiedNote lines={entry.unverified} /> : null}
           {entry.done && !glance && entry.screenKind === "debug" && /\*\*Need to see:\*\*/.test(entry.answer) &&
@@ -156,7 +162,7 @@ export function DesktopAnswerCard(props: Props) {
         {entry.sources && entry.sources.length > 0 && <div className="iwd-sources" aria-label="Sources this answer used">
           <span>SOURCES</span>{entry.sources.map(source => <span key={source} className="iwd-source" title={source}><FileText size={11} aria-hidden="true" />{source}</span>)}
         </div>}
-        {entry.answer && <AnswerActions key={entry.id} entry={entry} onRefine={onRefine} />}
+        {entry.answer && !clarification && !pendingMarker && <AnswerActions key={entry.id} entry={entry} onRefine={onRefine} />}
       </> : <div className="iwd-answer-empty" style={{ height: bodyHeight + 64 }}>
         <span className={`iwd-pulse ${listening ? "is-live" : ""}`} aria-hidden="true" />
         {screenOnly ? <>

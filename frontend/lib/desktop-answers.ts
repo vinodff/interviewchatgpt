@@ -21,6 +21,12 @@ export type AnswerEntry = {
 };
 const MAX_SOURCES = 3;
 
+/** The model asks the candidate for missing personal facts outside the spoken answer. */
+export const PRIVATE_NOTE = "[For you]";
+export function isPrivateNote(answer: string): boolean {
+  return answer.trimStart().startsWith(PRIVATE_NOTE);
+}
+
 export const MAX_ANSWER_ENTRIES = 40;
 
 /**
@@ -128,10 +134,10 @@ const SCREEN_CODE_REFINES: ReadonlyArray<RefineOption> = [
 ];
 
 /** Sent with the screens again when hidden test cases fail. */
-export const HIDDEN_TESTS_NOTE = "My solution passes the sample tests but fails hidden test cases. Re-read the whole problem on these screenshots: the input format (how many test cases, how values are laid out), the output format, and every constraint. Find what makes it fail: wrong input reading or output format, a time limit (the complexity is too slow for the largest input), integer overflow, recursion depth, or an edge case. Then give the corrected complete code, and one line per thing you fixed.";
+export const HIDDEN_TESTS_NOTE = "My solution passes the sample tests but fails hidden test cases. Recheck the problem and the selected solution against the visible input format, output format and constraints. Look for a small counterexample. If you find one, show the expected and actual behavior, then give the corrected code and its cost. If you can’t establish a failure, label the leading hypothesis and ask for the smallest missing detail. Never claim access to hidden cases.";
 
 /** Sent with a fresh screenshot when the user says a fix did not work. */
-export const STILL_BROKEN_NOTE = "I applied the fix from your last answer, but it is still broken. Look at this screen (the error or code as it is now) with everything you know about this project, find the next most likely cause, and give the exact fix. If you need to see more, say exactly what to capture.";
+export const STILL_BROKEN_NOTE = "I applied the fix but it is still broken. Compare the fresh screenshot with the last proposed fix. State what changed and what is still uncertain. Choose one next check that distinguishes the likely causes. Give an exact patch only if the relevant lines are visible or supplied. Otherwise request the smallest useful capture.";
 
 export function isBasicRefine(kind: RefineKind): kind is BasicRefineKind {
   return kind === "shorter" || kind === "detail" || kind === "example";
@@ -158,7 +164,7 @@ export function refineOptionsFor(entry: Pick<AnswerEntry, "answer" | "kind" | "s
   if (entry.kind === "system_design") return DESIGN_REFINES;
   return REFINE_OPTIONS;
 }
-const QUESTION_LIMIT = 600;
+const QUESTION_LIMIT = 500;
 
 /**
  * The request sent for a follow-up. It names the prior topic so it stands alone if context is thin.
@@ -168,21 +174,21 @@ const QUESTION_LIMIT = 600;
 export function refinePrompt(kind: RefineKind, question: string): string {
   const asked = question.replace(/\s+/g, " ").trim().slice(0, QUESTION_LIMIT) || "the last question";
   switch (kind) {
-    case "shorter": return `Follow-up rewrite — shorter: take your previous answer about [${asked}] and rewrite it in two or three sentences I can say out loud. Do not repeat the long version.`;
-    case "detail": return `Follow-up rewrite — more detail: expand your previous answer about [${asked}] with the key reasoning, trade-offs, and details an interviewer would probe.`;
-    case "example": return `Follow-up rewrite — example: give one concrete, real-world example that illustrates your previous answer about [${asked}].`;
-    case "approach": return `Follow-up — approach: for [${asked}], give the approach as 3–5 numbered steps with the key idea, then time and space complexity. No full code yet.`;
-    case "code": return `Follow-up — full code: for [${asked}], write the complete working solution now in one fenced code block, then one line on time and space complexity and one line on edge cases.`;
-    case "tests": return `Follow-up — test cases: for the code in your previous answer about [${asked}], list 4–6 test cases including edge cases, each with its input and expected output, then dry-run the trickiest one step by step.`;
-    case "explain": return `Follow-up — explain the code: walk through the code in your previous answer about [${asked}] block by block, in short lines I can say out loud, ending with its time and space complexity.`;
-    case "optimize": return `Follow-up — optimize: improve the time or space complexity of the code in your previous answer about [${asked}] if possible. Show the optimized code, say what changed and the new complexity. If it is already optimal, say why.`;
-    case "requirements": return `Follow-up — requirements: for the system design question [${asked}], list the functional and non-functional requirements, then 3–4 clarifying questions to ask the interviewer.`;
-    case "estimates": return `Follow-up — estimates: for the system design question [${asked}], give a quick back-of-envelope estimate of traffic, storage and bandwidth, stating every assumption as a round number.`;
-    case "tradeoffs": return `Follow-up — trade-offs: for the system design question [${asked}], give the three most important design trade-offs, each as the choice, the alternative, and why.`;
-    case "diagram": return `Follow-up — diagram: for the system design question [${asked}], draw the high-level architecture as a plain-text box-and-arrow diagram in one fenced text block, then one short line per component.`;
-    case "cause": return `Follow-up — explain the bug: for [${asked}], explain in simple words why this error happens, how the fix in your previous answer solves it, and how to avoid it next time. Keep the exact file and line names.`;
+    case "shorter": return `Follow-up rewrite — shorter: [${asked}] Rewrite the selected answer in one or two sentences I can say aloud. Keep the main point and only the most useful supporting detail. Skip bullets and new examples.`;
+    case "detail": return `Follow-up rewrite — more detail: [${asked}] Go one level deeper into the selected answer. Pick the least explained step or the trade-off the interviewer is likely to ask about. Explain why it matters, using the same situation. Begin with the new detail and skip the recap.`;
+    case "example": return `Follow-up rewrite — example: [${asked}] Give just one small example of the selected point. Show the starting situation, what happens and what changes. Use a hypothetical unless a real experience is supported. Do not restate the full answer.`;
+    case "approach": return `Follow-up — approach: [${asked}] Move from hints to the approach for the selected problem. Explain the key idea and walk through a tiny input in the order I’d implement it. Include the cost and the edge case most likely to matter. Omit solution code. This replaces hint mode for this turn.`;
+    case "code": return `Follow-up — full code: [${asked}] Move to full code for the selected problem now, replacing hints or approach. Keep the agreed language and constraints. Give one complete, language-tagged code block first. Follow it with a short explanation of the key decision, cost and one useful boundary case, unless I asked for code alone.`;
+    case "tests": return `Follow-up — test cases: [${asked}] For the selected solution, give compact input and expected-output pairs covering typical input, boundaries and the most likely failure. Explain the one test that could expose a subtle bug. Include any important side effect to check. Never imply you ran the tests.`;
+    case "explain": return `Follow-up — explain the code: [${asked}] Walk through the selected code in execution order. For each meaningful line, describe what changes and why. Group trivial syntax. Trace one value through the tricky step and finish with the cost if relevant. Do not generate a replacement solution.`;
+    case "optimize": return `Follow-up — optimize: [${asked}] For the selected code, name the current bottleneck and what must stay the same. Tell me whether the cost can improve under those constraints. Show revised code only for a real improvement. Explain what a faster or smaller alternative would cost, including mutation or behavior changes.`;
+    case "requirements": return `Follow-up — requirements: [${asked}] For this design, separate what users must do from the reliability and performance goals. Ask only the clarifying questions that change a real decision. Explain briefly what depends on each answer. Leave estimates until requested.`;
+    case "estimates": return `Follow-up — estimates: [${asked}] Use round, clearly labeled assumptions for reads, writes and storage. Include bandwidth when it affects the choice. Show the units and one short calculation per estimate. End with the design implication. Never present an assumed number as measured traffic.`;
+    case "tradeoffs": return `Follow-up — trade-offs: [${asked}] Start with the most consequential choice for this design. Say what you’d pick, what it buys, what it costs and which assumption would change the decision. Cover additional trade-offs only if they materially change the system.`;
+    case "diagram": return `Follow-up — diagram: [${asked}] Draw one compact plain-text diagram of the main request path in a fenced text block. Label the branch or fallback that matters most. Then give a short spoken walkthrough of that path without listing every box again.`;
+    case "cause": return `Follow-up — explain the bug: [${asked}] Explain the selected error as a short chain from input to failure. Say how the proposed change addresses that cause and how to confirm it. Keep verified file names and line numbers. If the earlier fix was only a hypothesis, say so.`;
     case "hidden": return `Follow-up — hidden tests: ${HIDDEN_TESTS_NOTE} The problem: [${asked}].`;
-    case "next": return `Follow-up — still broken: the fix in your previous answer for [${asked}] did not solve it. Give the next most likely causes in order; for each, what to check (the file and line, or the command to run) and the fix. End with the exact screenshots to take next if the cause is still unclear.`;
+    case "next": return `Follow-up — still broken: the fix for [${asked}] did not solve it. Give one check that distinguishes the likely causes. Say what to capture next if the evidence is missing. Never repeat the same fix unchanged.`;
   }
 }
 

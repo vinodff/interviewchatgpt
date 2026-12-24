@@ -11,14 +11,14 @@ describe("answer style rules from the user's settings", () => {
     expect(rules).toContain("English: simple");
     expect(rules).toContain("Format: talking points");
     expect(rules).toContain('begin it with "- "');
-    expect(rules).toContain("200–260 words");
+    expect(rules).toContain("explain the mechanism");
   });
 
   it.each([
     ["answer_tone", "professional", "Tone: professional"], ["answer_tone", "friendly", "Tone: friendly"], ["answer_tone", "casual", "Tone: casual"],
     ["english_level", "simple", "English: simple"], ["english_level", "everyday", "English: everyday"], ["english_level", "advanced", "English: advanced"],
     ["response_delivery", "natural", "Format: natural speech"], ["response_delivery", "talking_points", "Format: talking points"], ["response_delivery", "structured", "Format: step by step"],
-    ["answer_style", "concise", "40–65 words"], ["answer_style", "balanced", "100–150 words"], ["answer_style", "detailed", "200–260 words"],
+    ["answer_style", "concise", "one or two short sentences"], ["answer_style", "balanced", "two to five sentences"], ["answer_style", "detailed", "explain the mechanism"],
   ])("gives %s=%s its own rule", (key, value, expected) => {
     expect(answerStyleRules({ [key]: value })).toContain(expected);
   });

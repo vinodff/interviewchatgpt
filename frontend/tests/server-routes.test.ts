@@ -47,13 +47,13 @@ describe("standalone answer boundary", () => {
     await POST(request("live/answer", { question: speech }), params("live/answer"));
     const payload = sent();
     expect(JSON.parse(payload.input)).toMatchObject({ latest_speech: speech, standalone_topic_request: expect.stringContaining("Explain") });
-    expect(payload.instructions).toContain("Include exactly one short, simple, relevant example");
+    expect(payload.instructions).toContain("Use one small example only when it clarifies");
   });
   it("honors the example preference without overriding an explicit spoken request", async () => {
     fetchMock.mockResolvedValueOnce(reply({ requests_answer: true, speaker_role: "unknown", question: "What is SQL?", answer: "SQL is a language for working with relational databases." }));
     await POST(request("live/answer", { question: "SQL means", preferences: { include_simple_example: false } }), params("live/answer"));
     const system = sent().instructions;
-    expect(system).toContain("Do not add an unsolicited example"); expect(system).not.toContain("Include exactly one short, simple, relevant example");
+    expect(system).toContain("Do not add an unsolicited example"); expect(system).not.toContain("Use one small example only when it clarifies");
   });
   it("does not ask the provider to turn a clear candidate offer into an answer", async () => {
     const response = await POST(request("live/answer", { question: "I can describe polymorphism", request_focus: "describe polymorphism" }), params("live/answer"));

@@ -269,7 +269,8 @@ export function repoEvidence(index: RepoIndex | null, question: string, limit = 
   // Opening a repo shows access, not authorship: behavioral answers stay with the resume and the user's own stories.
   if (classifyQuestion(question) === "behavioral") return [];
   const evidence: Evidence[] = [];
-  const aboutProject = PROJECT_QUESTION.test(question);
+  const aboutProject = PROJECT_QUESTION.test(question) ||
+    (/\b(?:project|app|application)\b/i.test(question) && question.toLowerCase().includes(index.name.toLowerCase()));
   if (aboutProject) evidence.push({ id: `repo_overview_${index.name}`, source_id: "repo:overview", project_id: null, source_name: `Repo map: ${index.name}`, text: index.overview, score: 1, locator: "project map", verified_contribution: false });
   const ranked = rankChunks(index, question);
   const best = ranked[0];
@@ -289,7 +290,7 @@ export function repoEvidence(index: RepoIndex | null, question: string, limit = 
 
 /** The request behind the live "Repo walkthrough" button. */
 export function walkthroughPrompt(index: RepoIndex): string {
-  return `Give me a five-minute walkthrough of the ${index.name} repository's architecture and codebase that I can say out loud: what the project does, how it is structured and its main modules, how a request or data flows through it, the key design decisions, known limitations, and three questions a reviewer is likely to ask about it.`;
+  return `Give me a five-minute walkthrough of the ${index.name} repository by following one real user action. Start with what the project does. Name only files, functions and dependencies supported by the repository. Explain the architecture, one design decision and known limitations. Separate observation from inference and never assume I wrote it. Use less time if evidence is limited. Finish with three likely reviewer questions separate from the spoken walkthrough.`;
 }
 
 export function repoSummaryLine(index: RepoIndex): string {

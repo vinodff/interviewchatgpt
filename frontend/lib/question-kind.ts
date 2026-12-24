@@ -23,38 +23,53 @@ const CONCEPT = /^(?:so |and |okay |ok |now )*(?:what (?:is|are|does|do)|what's|
 
 /** Classify the latest request. System design and behavioral cues win over coding words inside them. */
 export function classifyQuestion(text: string): QuestionKind {
-  const question = text.replace(/\s+/g, " ").trim().slice(-600);
+  const request = text.replace(/\s+/g, " ").trim();
+  const question = request.slice(-600);
   if (!question) return "general";
   // One-tap follow-ups ("Follow-up rewrite — shorter: …") quote the earlier question and carry their own
   // shape. The code ones still count as code, so they get the code length and rules.
-  if (/^follow-up\b/i.test(question)) return /^follow-up\s*[—–-]\s*(?:full code|test cases|optimi[sz]e|explain the code)\b/i.test(question) ? "coding" : "general";
+  if (/^follow-up\b/i.test(request)) return /^follow-up\s*[—–-]\s*(?:full code|test cases|optimi[sz]e|explain the code)\b/i.test(request) ? "coding" : "general";
   if (SYSTEM_DESIGN.test(question)) return "system_design";
-  if (BEHAVIORAL.test(question)) return "behavioral";
+  if (isPitchQuestion(question) || BEHAVIORAL.test(question) || EXPERIENCE.test(question)) return "behavioral";
   if (CODING.test(question)) return "coding";
   if (CONCEPT.test(question)) return "concept";
   return "general";
 }
 
-const BEHAVIORAL_RULE = "QUESTION TYPE: behavioral. Shape the answer as a STAR story: Situation, Task, Action, Result, ending with a concrete outcome. With talking-points or step format, give each part its own line starting with its label (\"Situation:\", \"Task:\", \"Action:\", \"Result:\"); with natural format, tell it as four short spoken parts in that order without labels. Take every fact from supplied evidence only: the resume, project notes, or the user's own STAR stories (their source_name starts with \"Story:\"). Never invent employers, projects, numbers or events. When no evidence fits, give the same structure with short bracketed placeholders the candidate fills in, such as [the project you led].";
+const DESIGN_RULE = "State the assumption that matters most. Walk through one request from start to finish. Explain the data choice where it comes up, the first likely bottleneck and one trade-off. Cover reliability and scale where relevant. Mark estimates as assumptions. Ask a question only if the answer would change your design. Keep section names out of the spoken explanation.";
+const STORY_RULE = "Tell a STAR story using Situation, Task, Action and Result as a silent outline. Begin with the problem and your responsibility in one sentence. Spend most of the answer on what you did and why, then say what changed. Use I for your actions and we for team outcomes. Never announce the STAR labels.";
+const PROJECT = /\b(?:walk (?:me|us) through|explain|describe|tell (?:me|us) about|talk (?:me|us) through)\s+(?:your|this|the|a|an)\s+(?:[\w-]+ ){0,4}(?:project|app|application|codebase)\b|\byour (?:project|contribution|role in)\b/i;
+const EXPERIENCE = /\b(?:have you (?:ever )?(?:used|worked (?:with|on)|built|deployed|implemented)|are you (?:familiar|experienced|comfortable) with|do you have experience|your experience (?:with|using|in))\b/i;
+const SCENARIO = /\b(?:(?:how|what) (?:would|could) you|suppose|imagine|what if)\b/i;
+const STORY_CUE = /\b(?:a time|an? (?:situation|occasion|example)|when (?:you|did you)|a conflict|a challenge|a failure|a mistake)\b/i;
+const PITCH = /\b(?:tell (?:me|us) (?:a (?:bit|little) )?(?:more )?about yourself|introduce yourself|walk (?:me|us) through (?:your|a) (?:background|resume|cv|career|profile|journey)|why should (?:we|i) hire you|why (?:do you want (?:this|to (?:work|join|apply))|are you interested in (?:this|our|the role|the position|working|joining|us)|are you a good fit|this (?:role|company|job)|us\b)|where do you see yourself|(?:your|greatest|biggest|key) (?:strengths?|weakness(?:es)?)|strengths? and weaknesses|why are you (?:leaving|looking)|why did you leave)\b/i;
 
-/**
- * Introductions and "why" questions are behavioral but not stories: STAR labels make them sound scripted
- * ("Situation: I'm a final-year student"). They get a short pitch built from the resume instead.
- */
-const PITCH = /\b(?:tell (?:me|us) (?:a (?:bit|little) )?(?:more )?about yourself|introduce yourself|walk (?:me|us) through (?:your|a) (?:background|resume|cv|career|profile|journey)|why should (?:we|i) hire you|why do you want (?:to work|this job|to join)|why (?:are you|you are) (?:interested|a good fit|the right)|where do you see yourself|(?:greatest|biggest) (?:strength|weakness)|strengths? and weaknesses|what are your (?:strengths|weaknesses)|why are you (?:leaving|looking)|why did you leave)\b/i;
-
-const PITCH_RULE = "QUESTION TYPE: introduction or motivation, not a story. Do not use STAR or the labels \"Situation:\", \"Task:\", \"Action:\" or \"Result:\". Speak as the candidate, in the first person. For \"tell me about yourself\" or \"walk me through your resume\": who you are now (degree or role), then two or three highlights with their specifics (project names, what you built, technologies, awards, numbers), then one line on why this role or company. For \"why should we hire you\": two or three reasons, each backed by one specific fact. For strengths, weaknesses, goals or reasons for leaving: a direct answer, then one concrete example. Take every fact from supplied evidence only (resume, project notes, the user's stories). Never invent employers, projects, numbers or events. When no evidence fits, keep the same shape with short bracketed placeholders the candidate fills in, such as [your strongest project].";
-
-/** A behavioral question that asks for an introduction or a reason, not a story about a time. */
 export function isPitchQuestion(text: string): boolean {
-  return PITCH.test(text.replace(/\s+/g, " ").slice(-600)) && !/\b(?:a time|an? (?:situation|occasion|example))\b/i.test(text);
+  return PITCH.test(text) && !STORY_CUE.test(text);
 }
 
-const DESIGN_RULE = "QUESTION TYPE: system design. Give a spoken outline the candidate can follow, not an essay. This shape replaces the format line of ANSWER STYLE; keep its tone, English level and length. Start with one line stating the scope and one assumption. Then short labelled lines: \"Requirements:\" (functional and non-functional), \"Components:\" (the main services and how a request flows), \"Data:\" (storage choice and why), \"Scale:\" (caching, partitioning, queues where they matter), \"Trade-offs:\" (one or two). End with \"Ask:\" and one clarifying question for the interviewer. Use numbers only when stated, or clearly marked as assumptions.";
+function pitchRule(question: string): string {
+  if (/\bstrengths?\b/i.test(question) && /\bweakness(?:es)?\b/i.test(question)) return "Give one strength through a specific habit and one real weakness with what you do differently today.";
+  if (/\bweakness(?:es)?\b/i.test(question)) return "Name a real behavior you are working on, its effect if known and one concrete habit you use now. Do not disguise a strength as a weakness or claim the issue is solved.";
+  if (/\bstrengths?\b/i.test(question)) return "Show one strength through a specific choice or habit and its effect. Let the example carry the claim. Skip self-ratings.";
+  if (/\b(?:hire you|good fit)\b/i.test(question)) return "Connect one requirement of the role to a specific contribution and explain how it prepared you for this work. Skip numbered selling points and comparisons with other applicants.";
+  if (/\b(?:why are you (?:leaving|looking)|why did you leave|where do you see yourself)\b/i.test(question)) return "Give the supported reason or goal directly. Explain the next step you want without speculating about employers or making promises.";
+  if (/\bwhy\b/i.test(question)) return "Connect one real responsibility or supplied company fact to a genuine interest or next step supported by the candidate's materials. Skip generic praise.";
+  return "Start with what you do now. Pick one relevant project, describe something you personally built or changed, and connect it to this role if supported. Aim for a few spoken sentences without listing every technology.";
+}
 
-/** Extra answer-shape rules for a question type (and, for behavioral, story or pitch). Same shape, same text, so provider prompt caching still works. */
+/** Select one shape. Explicit experience and story cues take priority over incidental topic words. */
 export function questionKindRules(kind: QuestionKind, question = ""): string {
-  if (kind === "behavioral") return `\n${isPitchQuestion(question) ? PITCH_RULE : BEHAVIORAL_RULE}`;
-  if (kind === "system_design") return `\n${DESIGN_RULE}`;
-  return "";
+  if (kind === "coding") return "";
+  if (kind === "system_design") return DESIGN_RULE;
+  if (isPitchQuestion(question)) return "QUESTION TYPE: introduction or motivation. Do not use STAR. Never invent personal facts. " + pitchRule(question);
+  if (!STORY_CUE.test(question)) {
+    if (EXPERIENCE.test(question)) return "State only verified experience and its scope. Say no only if the candidate explicitly said so. Absence of evidence proves neither yes nor no. If unknown, ask the candidate for the missing detail.";
+    if (PROJECT.test(question)) return "Explain who the project helps. Follow one user action through the project. Explain a decision or test and its purpose. Mention personal contributions and outcomes only when supported. For an architecture walkthrough, describe the project without assuming authorship.";
+    if (SCENARIO.test(question)) return "Speak conditionally. Say what you would check first, what that observation would tell you and which action you would take for the likely outcomes. Avoid listing tools or claiming a past incident.";
+  }
+  if (kind === "behavioral") return STORY_RULE + " Never invent an event, motive or result.";
+  if (/\b(?:difference|compare|versus|vs\.?|distinguish)\b/i.test(question)) return "Lead with the difference that changes the choice. Put both options in the same situation and explain which you would pick and why.";
+  if (kind === "concept") return "Explain the problem this solves in the first sentence. Describe how it works in the relevant language. Mention the main cost or limitation when useful. Skip textbook openings.";
+  return "Answer the decision or question first. Resolve missing references from the current task. If missing context changes the answer, ask one narrow clarification and stop.";
 }

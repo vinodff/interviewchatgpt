@@ -4,13 +4,15 @@ import { isContextFollowUp } from "./speech-timing";
 type Speaker = "interviewer" | "user" | "unknown";
 type TaskKind = "implementation" | "explanation" | "comparison" | "general";
 type SpokenTurn = { id: string; text: string; role: Speaker; final: boolean };
-type Exchange = { id: string; question: string; answer: string };
+export type Exchange = { id: string; question: string; answer: string };
 type CodeArtifact = { id: string; language: string; code: string; complete: boolean; source_question: string };
 export type InterviewContext = {
   version: 1;
   active_task: { question: string; kind: TaskKind; language: string; constraints: string[]; code_reference: string | null } | null;
   code_artifacts: CodeArtifact[];
   recent_exchanges: Exchange[];
+  /** Scoped to a single follow-up. A previous suggestion never establishes a candidate fact. */
+  selected_answer?: Exchange & { complete: boolean };
   earlier_topics: Array<{ question: string; answer_summary: string }>;
   reported_candidate_speech: Array<{ id: string; text: string; attribution: "estimated" }>;
   recent_speech: SpokenTurn[];
@@ -42,8 +44,19 @@ export function sanitizeInterviewContext(value: unknown): InterviewContext | nul
     recent_speech: records(source.recent_speech, 8).map(item => ({ id: text(item.id, 100), text: text(item.text, 800), role: role(item.role), final: item.final === true })),
     answered_count: typeof source.answered_count === "number" && Number.isFinite(source.answered_count) ? Math.max(0, Math.floor(source.answered_count)) : 0,
   };
-  let codeBudget = 10000;
+  const selected = record(source.selected_answer);
+  if (selected && typeof selected.answer === "string" && selected.answer.trim()) {
+    const answer = text(selected.answer, 10000);
+    context.selected_answer = {
+      id: text(selected.id, 100), question: text(selected.question, 1000), answer,
+      complete: selected.complete !== false && answer.length === selected.answer.length,
+    };
+    // A selected answer replaces unrelated recent code, within the existing context budget.
+    context.recent_exchanges = context.recent_exchanges.filter(item => item.id !== context.selected_answer?.id);
+  }
+  let codeBudget = context.selected_answer ? 0 : 10000;
   for (const item of records(source.code_artifacts, 2)) {
+    if (!codeBudget) break;
     const code = text(item.code, codeBudget);
     context.code_artifacts.push({ id: text(item.id, 100), language: text(item.language, 40), code, complete: item.complete === true && typeof item.code === "string" && code.length === item.code.length, source_question: text(item.source_question, 600) });
     codeBudget -= code.length;
@@ -85,7 +98,9 @@ export class InterviewMemory {
   private speechSnapshots = new Map<string, string>();
   get hasContext(): boolean { return this.state.active_task !== null; }
   reset(): void { this.state = empty(); this.speechSnapshots.clear(); }
-  context(): InterviewContext { return sanitizeInterviewContext(this.state)!; }
+  context(selected?: Exchange): InterviewContext {
+    return sanitizeInterviewContext(selected ? { ...this.state, active_task: null, selected_answer: selected } : this.state)!;
+  }
 
   recordSpeech(turn: SpokenTurn): void {
     const id = turn.id.slice(0, 100);

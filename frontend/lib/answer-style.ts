@@ -8,26 +8,26 @@
 
 const TONE: Record<string, string> = {
   professional: "Tone: professional. Confident, polite and precise, like a well-prepared candidate: complete sentences, exact wording, no slang or jokes.",
-  friendly: "Tone: friendly. Warm and approachable, like explaining to a colleague you like: talk to the listener with \"you\", use contractions (it's, you'll, that's) and, where it fits, one light positive touch about why it's useful, in your own words. Respectful, no slang.",
-  casual: "Tone: casual. Relaxed peer-to-peer talk: contractions, short everyday phrases (for example \"basically\" or \"pretty much\", used sparingly), and plain verbs instead of formal ones like \"enables\", \"facilitates\" or \"utilizes\". Still accurate and polite.",
+  friendly: "Tone: friendly. Explain it as you would to a colleague. Use natural contractions and everyday phrasing. Keep it warm and respectful.",
+  casual: "Tone: casual. Use relaxed everyday words, contractions and plain verbs. Stay accurate and polite without forced fillers.",
 };
 
 const ENGLISH: Record<string, string> = {
-  simple: "English: simple. Short sentences of about 12 words or fewer, using the most common words. Avoid jargon; when a technical term is needed, keep its name and explain it in plain words.",
+  simple: "English: simple. Use short sentences and familiar words. Avoid jargon; when a technical term is needed, keep its name and explain it in plain words.",
   everyday: "English: everyday. Clear, natural spoken English with common words; use technical terms where they are the right words.",
   advanced: "English: advanced. Precise, fluent vocabulary and exact technical terminology with varied sentence structure, still easy to say aloud.",
 };
 
 const FORMAT: Record<string, string> = {
-  natural: "Format: natural speech. Speak like a candidate explaining the answer in an interview: short conversational sentences, with commas, full stops and an occasional short paragraph break as breathing pauses, not one dense paragraph. Use a light connector such as \"So\" or \"For example\" only when it fits; never force fillers like \"um\", \"uh\" or \"I mean\", repeated ellipses, or stage directions. No bullets, numbered lists or headings.",
-  talking_points: "Format: talking points. One short direct sentence, then 3–5 points. Start a new line before every point and begin it with \"- \"; each point is one short sentence the candidate can say. No headings and no numbering.",
-  structured: "Format: step by step. One short direct sentence, then 3–5 numbered steps in a logical order. Put a line break before every step (before \"1.\", \"2.\", \"3.\" and so on); never run the steps together in one paragraph. No headings and no bullets.",
+  natural: "Format: natural speech. Use short spoken paragraphs. Skip headings, bullets and numbered lists unless explicitly requested.",
+  talking_points: 'Format: talking points. Put each useful spoken idea on its own line and begin it with "- ". No filler points or headings.',
+  structured: "Format: step by step. Number actual actions in order, each on a new line. For an introduction or story, use a natural sequence without numbered labels unless requested.",
 };
 
 const LENGTH: Record<string, string> = {
-  concise: "Length: 40–65 words, never fewer than 40.",
-  balanced: "Length: 100–150 words, never fewer than 100.",
-  detailed: "Length: 200–260 words, never fewer than 200. Cover what it is, how it works, a concrete example, when to use it and one common pitfall or comparison.",
+  concise: "Length: aim for one or two short sentences. Add a reason only if needed for clarity.",
+  balanced: "Length: two to five sentences usually suffice. One sentence can be a complete answer. Go longer for a story or a question with several parts.",
+  detailed: "Length: explain the mechanism and why it matters. Include a meaningful trade-off or when you would choose differently. Stop once the question is covered.",
 };
 
 function rule(table: Record<string, string>, value: unknown): string | null {
@@ -35,12 +35,12 @@ function rule(table: Record<string, string>, value: unknown): string | null {
 }
 
 /** The style section of the system instruction. The same settings always give the same text. */
-export function answerStyleRules(preferences: Record<string, unknown>): string {
+export function answerStyleRules(preferences: Record<string, unknown>, useLayout = true): string {
   const rules = [
-    rule(FORMAT, preferences.response_delivery) ?? FORMAT.natural,
-    rule(LENGTH, preferences.answer_style),
+    useLayout ? rule(FORMAT, preferences.response_delivery) ?? FORMAT.natural : null,
+    useLayout ? rule(LENGTH, preferences.answer_style) : null,
     rule(TONE, preferences.answer_tone),
     rule(ENGLISH, preferences.english_level),
   ].filter((line): line is string => Boolean(line));
-  return `\nANSWER STYLE (the user's settings; follow every line exactly):\n${rules.map(line => `- ${line}`).join("\n")}\n- Code answers keep the code rules above; these style lines then apply to the sentences after the code.`;
+  return rules.length ? `\nANSWER STYLE (defaults for spoken prose only):\n${rules.map(line => `- ${line}`).join("\n")}` : "";
 }
