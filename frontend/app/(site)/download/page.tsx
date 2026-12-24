@@ -1,15 +1,19 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { DesktopDownloadPage } from "@/components/desktop-download-page";
+import { JsonLd } from "@/components/json-ld";
 import { desktopPlatformFrom } from "@/lib/desktop-download";
-import { pageMetadata } from "@/lib/seo";
+import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 
 const title = "AI Interview Assistant App for Windows & Mac";
-const description = "Get the free InterviewWin desktop app for Windows 10 or 11 and macOS 13 or later. It hears your call’s audio, answers the question on your screen, and uses the same account and minutes.";
+const description = "Download InterviewWin for Windows 10 or 11 and macOS 13 or later. Get live interview and meeting replies, group discussion cues and MCQ screenshot explanations.";
 
 export const metadata: Metadata = pageMetadata({ title, description, path: "/download" });
 
 export default async function Page() {
   const requestHeaders = await headers();
-  return <DesktopDownloadPage platform={desktopPlatformFrom(requestHeaders.get("user-agent"), requestHeaders.get("sec-ch-ua-platform"))} />;
+  return <>
+    <JsonLd data={breadcrumbJsonLd([{ name: "Home", path: "/" }, { name: "Desktop app", path: "/download" }])} />
+    <DesktopDownloadPage platform={desktopPlatformFrom(requestHeaders.get("user-agent"), requestHeaders.get("sec-ch-ua-platform"))} />
+  </>;
 }

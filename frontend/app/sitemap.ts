@@ -19,7 +19,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   }));
   return [
     { url: absoluteUrl("/"), lastModified: MODES_UPDATED, changeFrequency: "weekly", priority: 1 },
-    { url: absoluteUrl("/download"), lastModified: SITE_UPDATED, changeFrequency: "monthly", priority: 0.8 },
+    { url: absoluteUrl("/download"), lastModified: MODES_UPDATED, changeFrequency: "monthly", priority: 0.8 },
     ...pages,
     ...sessionSlugs.map(slug => ({ url: absoluteUrl(`/${slug}`), lastModified: MODES_UPDATED })),
     { url: absoluteUrl(BLOG_PATH), lastModified: newestPost, changeFrequency: "weekly", priority: 0.7 },

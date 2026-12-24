@@ -30,7 +30,7 @@ const installSteps: Record<DesktopPlatform, string[]> = {
 /** /download: both installers (this computer's first), what the app adds, and how to install it. */
 export function DesktopDownloadPage({ platform }: { platform: DesktopPlatform | null }) {
   return <>
-    <PageIntro eyebrow="THE DESKTOP APP" title="Your answers, right beside the call." description="InterviewWin for Windows and Mac keeps a small answer window on top of your call. It hears the interviewer through your computer’s audio and uses the same account and minutes as the website." />
+    <PageIntro eyebrow="THE DESKTOP APP" title="Your answers, right beside the call." description="Download InterviewWin for Windows or Mac. Choose Interview, Meeting, Group Discussion or MCQ test. The app uses the same account and minutes as the website." />
     <section className="landing-container download-section" aria-label="Downloads" data-reveal><DesktopDownloadOptions platform={platform} /></section>
     <TutorialVideo />
     <section className="landing-container download-benefits" aria-labelledby="download-benefits-title">
