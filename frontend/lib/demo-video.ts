@@ -6,7 +6,7 @@ export const DEMO_VIDEO = {
   caption: "Watch the full demo: live answers, coding rounds and MCQ tests",
   duration: "1:41",
   isoDuration: "PT1M41S",
-  uploadDate: "2026-12-13",
+  uploadDate: "2026-12-13T07:44:49Z",
   poster: "/demo-video-poster.webp",
 } as const;
 
