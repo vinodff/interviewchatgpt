@@ -5,6 +5,7 @@ import { DesktopDownloadOptions } from "./desktop-download";
 import { PlatformIcon } from "./platform-icons";
 import { PageIntro } from "./site-pages";
 import { SiteCta } from "./site-shell";
+import { TutorialVideo } from "./tutorial-video";
 
 const benefits = [
   { icon: AudioLines, title: "Hears the call itself", text: "Picks up the interviewer from Zoom, Meet, Teams or any call app through your computer’s audio, along with your microphone." },
@@ -31,6 +32,7 @@ export function DesktopDownloadPage({ platform }: { platform: DesktopPlatform | 
   return <>
     <PageIntro eyebrow="THE DESKTOP APP" title="Your answers, right beside the call." description="InterviewWin for Windows and Mac keeps a small answer window on top of your call. It hears the interviewer through your computer’s audio and uses the same account and minutes as the website." />
     <section className="landing-container download-section" aria-label="Downloads" data-reveal><DesktopDownloadOptions platform={platform} /></section>
+    <TutorialVideo />
     <section className="landing-container download-benefits" aria-labelledby="download-benefits-title">
       <div className="download-heading" data-reveal><p className="eyebrow">WHAT THE APP ADDS</p><h2 id="download-benefits-title">More than a browser tab can hear.</h2></div>
       <div className="download-benefit-grid">{benefits.map(({ icon: Icon, title, text }, index) => <article key={title} data-reveal data-reveal-delay={index * 60}><div className="feature-icon"><Icon size={24} strokeWidth={1.5} aria-hidden="true" /></div><h3>{title}</h3><p>{text}</p></article>)}</div>

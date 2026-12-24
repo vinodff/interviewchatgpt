@@ -16,3 +16,22 @@ export const DEMO_STARTED_EVENT = "iw:demo-started";
 
 export const demoVideoWatchUrl = () => `https://www.youtube.com/watch?v=${DEMO_VIDEO.id}`;
 export const demoVideoEmbedUrl = () => `https://www.youtube.com/embed/${DEMO_VIDEO.id}`;
+
+/** The complete tutorial on YouTube, shown on /download. Chapters start at the video's own timestamps. */
+export const TUTORIAL_VIDEO = {
+  id: "LzhGBtW1-Jo",
+  title: "InterviewWin Live: Complete Tutorial (Website + Desktop App)",
+  duration: "9:44",
+  poster: "/tutorial-video-poster.webp",
+  chapters: [
+    { at: "2:19", title: "Install on your laptop" },
+    { at: "3:18", title: "Set up a session" },
+    { at: "4:51", title: "Live answers" },
+    { at: "5:53", title: "Screen questions and coding" },
+    { at: "7:17", title: "Debug a code repository" },
+    { at: "8:22", title: "Keyboard shortcuts" },
+  ],
+} as const;
+
+/** "2:19" as seconds, for YouTube's start parameter. */
+export const videoSeconds = (at: string) => at.split(":").reduce((total, part) => total * 60 + Number(part), 0);
