@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowRight, Pause, Play } from "lucide-react";
 import { usePageVisible, useReducedMotion } from "@/components/desktop-demo/use-media";
 import { loopOffset, reelIndex, reelProgress, reelProgressFor, ringCopies, ringItems, ringPlacement, type RingGeometry, type RingItem } from "@/lib/demo-reels";
@@ -49,6 +50,7 @@ export function DemoReels() {
   /** The card in focus, by its first appearance in the loop (repeats never take focus). */
   const [active, setActive] = useState(0);
   const [inView, setInView] = useState(false);
+  const [loadPosters, setLoadPosters] = useState(false);
   /** The visitor's play or pause; null leaves it to the gallery (play in focus, unless reduced motion). */
   const [wantsPlay, setWantsPlay] = useState<boolean | null>(null);
   const reducedMotion = useReducedMotion();
@@ -62,8 +64,18 @@ export function DemoReels() {
     const element = section.current;
     if (!element) return;
     const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting));
+    // Video preload="none" still fetches every poster. Warm them once, shortly before the gallery arrives.
+    const preview = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      setLoadPosters(true);
+      preview.disconnect();
+    }, { rootMargin: "600px 0px" });
+    preview.observe(element);
     observer.observe(element);
-    return () => observer.disconnect();
+    return () => {
+      preview.disconnect();
+      observer.disconnect();
+    };
   }, []);
 
   // Pinned: the page's scroll through the section turns the gallery and picks the card in focus.
@@ -154,7 +166,7 @@ export function DemoReels() {
 
   return <section ref={section} className={`dr ${pinned ? "is-pinned" : "is-static"} ${inView ? "" : "is-idle"}`} style={{ "--stops": UNIQUE } as CSSProperties} aria-labelledby="dr-title">
     <div className="dr-stage">
-      <ReelsBackdrop />
+      {loadPosters && <ReelsBackdrop />}
       <div className="landing-container dr-head">
         <p className="dr-kicker"><span className="dr-live" aria-hidden="true" /> In the interview room</p>
         <h2 id="dr-title">Watch it answer, <em>right on cue.</em></h2>
@@ -166,8 +178,9 @@ export function DemoReels() {
             className={`dr-card dr-card-${item.kind} ${index === active ? "is-active" : ""}`}
             aria-hidden={repeat || undefined} inert={repeat} onFocus={repeat ? undefined : () => followFocus(index)}>
             {item.kind === "reel" ? <div className="dr-frame">
-              <video ref={element => { videos.current[index] = element; }} src={`/reels/${item.reel.slug}.mp4`} poster={`/reels/${item.reel.slug}.webp`}
+              <video ref={element => { videos.current[index] = element; }} src={`/reels/${item.reel.slug}.mp4`} poster={loadPosters ? `/reels/${item.reel.slug}.webp` : undefined}
                 muted loop playsInline preload="none" disablePictureInPicture aria-label={`Clip: ${item.reel.question}`} />
+              <noscript><Image src={`/reels/${item.reel.slug}.webp`} alt="" unoptimized fill /></noscript>
               {item.reel.review && <ReviewOverlay review={item.reel.review} />}
               {index === active && <div className="dr-controls">
                 <button type="button" onClick={() => setWantsPlay(!playing)} aria-label={playing ? "Pause clip" : "Play clip"}>{playing ? <Pause size={16} /> : <Play size={16} />}</button>

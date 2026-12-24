@@ -52,6 +52,36 @@ test("robots.txt, sitemap.xml and llms.txt are served for crawlers", async ({ re
   expect(await llms.text()).toContain("real-time AI interview assistant");
 });
 
+test("search engines and phone bookmarks can fetch the InterviewWin icons", async ({ page, request }) => {
+  await page.goto("/");
+  await expect(page.locator('link[rel="icon"][href^="/favicon.ico"]')).toHaveCount(1);
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute("href", "/desktop-app-icon.png");
+  const favicon = await request.get("/favicon.ico");
+  expect(favicon.status()).toBe(200);
+  expect([...(await favicon.body()).subarray(0, 4)]).toEqual([0, 0, 1, 0]);
+  for (const path of ["/desktop-app-icon.png", "/icon.svg"]) {
+    const image = await request.get(path);
+    expect(image.status()).toBe(200);
+    expect(image.headers()["content-type"]).toMatch(/^image\//);
+  }
+});
+
+test("phone visitors load the gallery posters only when approaching the clips", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const posters = new Set<string>();
+  page.on("request", req => {
+    const path = new URL(req.url()).pathname;
+    if (/^\/reels\/.+\.webp$/.test(path)) posters.add(path);
+  });
+  await page.goto("/");
+  const gallery = page.locator("section.dr");
+  await expect(gallery.locator("video").first()).toBeAttached();
+  expect(posters.size).toBe(0);
+  await gallery.scrollIntoViewIfNeeded();
+  await expect.poll(() => posters.size).toBe(6);
+  await expect(gallery.locator("video").first()).toHaveAttribute("poster", "/reels/python.webp");
+});
+
 test("the home page targets its keyword and describes the product to search engines", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveTitle(/AI Interview Assistant/);

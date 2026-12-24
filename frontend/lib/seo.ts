@@ -63,7 +63,7 @@ export function organizationJsonLd(): JsonLd {
     name: businessName,
     alternateName: SITE_NAME,
     url: absoluteUrl("/"),
-    logo: absoluteUrl("/icon.svg"),
+    logo: absoluteUrl("/desktop-app-icon.png"),
     email: supportEmail,
     sameAs: [WHATSAPP_CHANNEL],
     contactPoint: { "@type": "ContactPoint", contactType: "customer support", email: supportEmail, telephone: supportPhone.replace(/\s+/g, ""), areaServed: "IN", availableLanguage: ["English"] },
