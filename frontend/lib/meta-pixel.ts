@@ -20,6 +20,36 @@ function once(key: string): boolean {
   return true;
 }
 
+// Only a fixed label can accompany an existing conversion event. Never read form values or query strings.
+const GUIDE_KEY = "iw_guide_click";
+const guides = new Map([
+  ["/blog/self-introduction-generator", "Introduction builder"],
+  ["/blog/cluely-vs-lockedin-ai", "Cluely comparison"],
+  ["/blog/parakeet-ai-alternatives", "Parakeet comparison"],
+  ["/blog/final-round-ai-alternatives", "Final Round comparison"],
+]);
+
+export function rememberGuideClick() {
+  if (typeof window === "undefined" || !guides.has(window.location.pathname)) return;
+  try {
+    window.sessionStorage.setItem(GUIDE_KEY, JSON.stringify([window.location.pathname, Date.now()]));
+  } catch {
+    // Navigation also works in browsers with disabled storage.
+  }
+}
+
+function guideAttribution() {
+  if (typeof window === "undefined") return {};
+  try {
+    const [path, when] = JSON.parse(window.sessionStorage.getItem(GUIDE_KEY) ?? "[]");
+    const category = guides.get(path);
+    const age = Date.now() - when;
+    return category && age >= 0 && age < 30 * 60 * 1000 ? { content_category: category } : {};
+  } catch {
+    return {};
+  }
+}
+
 /** Fire once per new account (account created in the last 10 minutes). */
 export function trackSignup(userId: string, createdAt?: string) {
   const f = fbq();
@@ -27,19 +57,19 @@ export function trackSignup(userId: string, createdAt?: string) {
   const ageMs = Date.now() - new Date(createdAt).getTime();
   if (!(ageMs >= 0 && ageMs < 10 * 60 * 1000)) return;
   if (!once(`signup_${userId}`)) return;
-  f("track", "CompleteRegistration", { content_name: "InterviewWin signup" });
+  f("track", "CompleteRegistration", { content_name: "InterviewWin signup", ...guideAttribution() });
 }
 
 /** Fire once per paid order. */
 export function trackPurchase(orderId: string, valueInr: number, plan: string) {
   const f = fbq();
   if (!f || !once(`purchase_${orderId}`)) return;
-  f("track", "Purchase", { value: valueInr, currency: "INR", content_name: plan }, { eventID: orderId });
+  f("track", "Purchase", { value: valueInr, currency: "INR", content_name: plan, ...guideAttribution() }, { eventID: orderId });
 }
 
 /** Fire when checkout starts. */
 export function trackInitiateCheckout(plan: string, valueInr?: number) {
   const f = fbq();
   if (!f) return;
-  f("track", "InitiateCheckout", { content_name: plan, ...(valueInr ? { value: valueInr, currency: "INR" } : {}) });
+  f("track", "InitiateCheckout", { content_name: plan, ...guideAttribution(), ...(valueInr ? { value: valueInr, currency: "INR" } : {}) });
 }

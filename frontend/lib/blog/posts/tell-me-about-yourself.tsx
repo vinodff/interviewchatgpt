@@ -9,6 +9,7 @@ function Body() {
     <SampleAnswer label="Sample answer for a student with no internship">
       <p>“I’m in my final year of B.Sc. Computer Science. I got interested in testing when our project team built an attendance app. We kept seeing duplicate entries when the connection was slow. I worked out how to reproduce it by tapping Submit twice, wrote down the steps and checked the fix with my teammates. I liked finding the exact conditions that caused the problem. That’s why I’m applying for this junior QA role.”</p>
     </SampleAnswer>
+    <p><Link href="/blog/self-introduction-generator">Build and time your own introduction for free</Link> using a project you can explain. You can edit the draft before practising it aloud.</p>
     <p><strong>Likely follow-up.</strong> “How did you check the fix?” A useful answer would walk through the double tap, what you expected and what you saw in the saved records. Replace the example with something you actually tested.</p>
     <p>Already have some experience? Jump to the <a href="#samples">engineering, B.Com and career change examples</a> or the <a href="#structure">answer structure</a>.</p>
 

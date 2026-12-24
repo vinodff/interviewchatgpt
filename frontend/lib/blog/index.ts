@@ -8,6 +8,8 @@ import { post as starExamples } from "./posts/star-method-examples";
 import { post as salaryExpectations } from "./posts/salary-expectations";
 import { post as onlineTips } from "./posts/online-interview-tips";
 import { post as groupDiscussion } from "./posts/group-discussion-topics";
+import { post as introGenerator } from "./posts/self-introduction-generator";
+import { post as copilotComparison } from "./posts/cluely-vs-lockedin-ai";
 
 export type { BlogCategory, BlogPost } from "./types";
 export const BLOG_PATH = "/blog";
@@ -17,6 +19,8 @@ export const BLOG_DESCRIPTION = "Practise self-introductions, STAR interview ans
 /** Every published post, in reading order for the index: tools first, then answers, then tips. */
 export const posts: readonly BlogPost[] = [
   aiInterviewAssistant,
+  introGenerator,
+  copilotComparison,
   tellMeAboutYourself,
   groupDiscussion,
   starExamples,

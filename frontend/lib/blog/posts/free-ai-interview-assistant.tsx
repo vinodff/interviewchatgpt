@@ -14,6 +14,7 @@ function Body() {
     <p>A free plan that covers a full 45-minute live interview, every time, is rare. When you see one, check what it does with your audio and data, because something has to pay for it.</p>
 
     <h2 id="free-prep">What you can genuinely do for free</h2>
+    <p>Start with the <Link href="/blog/self-introduction-generator">free self-introduction generator</Link>. Write a draft and time it before opening a live session. This takes no interview minutes.</p>
     <ul>
       <li><strong>Prepare with a chatbot.</strong> Paste the job description and your resume, and ask for the ten questions you are most likely to get. Then write your own answers. Do not memorise the bot’s.</li>
       <li><strong>Build five stories.</strong> Most behavioural questions can be answered with five good examples. Use the <Link href="/blog/star-method-examples">STAR method</Link> to shape them.</li>
@@ -44,12 +45,12 @@ export const post: BlogPost = {
   category: "AI interview tools",
   keywords: ["free ai interview assistant", "ai interview assistant free", "interview copilot free", "interview ai tool free", "ai interview helper free"],
   published: "2026-11-29",
-  updated: "2026-11-29",
+  updated: "2026-12-24",
   readingMinutes: 4,
   summary: "Most free AI interview assistants give you a short trial: a few minutes or a handful of short sessions. That is enough to test speed and answer quality, but not to cover a full interview. Free practice tools and chatbots are genuinely free and worth using first; pay for live minutes only when a real interview is booked.",
   faq: [
     { question: "Is there a completely free AI interview assistant?", answer: "Live interview assistants almost always limit free use to a trial, because every live minute costs money to run. Practice tools and general chatbots are free for preparation." },
-    { question: "Can I use ChatGPT as an interview assistant?", answer: "ChatGPT is useful for preparing: predicting questions, shaping your stories and researching the company. It does not listen to a live call, so it cannot help during the interview itself." },
+    { question: "Can I use ChatGPT for interview practice?", answer: "Yes. Give it a public job description and ask it to play the interviewer, one question at a time. Use your own examples and check any factual claims before relying on a response." },
     { question: "Does InterviewWin have a free plan?", answer: "Yes. Every account gets free live minutes each month with every feature included and no card needed. Paid packs start at ₹199 for 20 minutes." },
   ],
   Body,

@@ -1,0 +1,46 @@
+.practice-panel {
+  border: 1px solid #c2d9ce; border-radius: 18px; padding: clamp(15px,3vw,28px);
+  background: #fff; color: var(--blog-ink); display: grid; gap: 16px; min-width:0;
+  box-shadow: 0 7px 25px #193d3310; font-size: 15px; line-height: 1.55;
+}
+.practice-label { text-transform: uppercase; font-weight: 700; letter-spacing: .11em; color: var(--blog-accent); font-size: 12px }
+.practice-panel form, .practice-draft { display:grid; gap:15px; min-width:0 }
+.practice-panel label { display:grid; gap:5px; font-weight:600; min-width:0 }
+.practice-panel :is(input,select,textarea) {
+  color: #153e36; background:#fbfcfa; border:1px solid #afc6ba; border-radius:9px;
+  padding:10px 12px; min-width:0; width:100%; max-width:100%;
+  font-family:inherit; font-weight:400; font-size:16px; line-height:1.5;
+}
+.practice-panel textarea { resize:vertical; min-height:48px; field-sizing:content }
+.practice-draft textarea { min-height:170px }
+.practice-panel textarea::placeholder { color:#63756f; opacity:1 }
+.practice-panel :is(button,a,input,select,textarea):focus-visible { outline:3px solid #19796c; outline-offset:3px }
+.practice-panel select { width:auto }
+.practice-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center }
+.practice-actions button {
+  min-height:44px; padding:9px 14px; border:1px solid #bfd5cb; border-radius:10px; color:#174e42;
+  background:#f3f8f4; display:inline-flex; align-items:center; justify-content:center; gap:7px; cursor:pointer;
+  font-size:14px; font-weight:600;
+}
+.practice-actions button svg { width:17px; height:17px }
+.practice-actions button:hover { border-color:#176357 }
+.practice-actions button:is([aria-pressed="true"],.practice-build){ background:#0e6558; color:#fff; border-color:#0e6558 }
+.practice-actions button:disabled { opacity:.55; cursor:default }
+.practice-actions span { font-variant-numeric:tabular-nums }
+.practice-draft { padding-top:18px; border-top:1px solid #dbe6de }
+.practice-draft [role=status]:empty {display:none}
+.practice-hint { font-size:14px; color:#455f55 }
+.practice-result { background:#edf6ee; border-radius:12px; padding:16px; display:grid; gap:5px }
+.practice-result strong { font-size:18px }
+.practice-result a { font-weight:600 }
+.practice-fields { display:grid; gap:12px; grid-template-columns: .65fr 1fr 1fr }
+.blog-post:has(.intro-tool) .blog-summary { margin-bottom:18px }
+@media (max-width:580px) {
+  .practice-fields {grid-template-columns:1fr}
+  .practice-fields label {grid-template-columns:1fr 80px; align-items:center}
+  .blog-post:has(.intro-tool) .blog-post-header {padding-block:12px}
+  .blog-post:has(.intro-tool) .blog-summary {padding:12px 16px}
+  .blog-post:has(.intro-tool) .blog-summary p:last-child {font-size:15px;line-height:1.5}
+  .practice-actions button {padding:8px 10px}
+}
+@media (scripting:none) { .practice-panel { display:none } }

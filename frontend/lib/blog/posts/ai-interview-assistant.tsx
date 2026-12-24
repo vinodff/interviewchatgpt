@@ -56,6 +56,7 @@ function Body() {
       <li><strong>Look at the interviewer, not the screen.</strong> Glance, then talk. Reading an answer aloud word for word is easy to spot and sounds unnatural.</li>
     </ul>
 
+    <p>Deciding between tools? <Link href="/blog/cluely-vs-lockedin-ai">Compare Cluely and LockedIn AI</Link> with the same practice question, then estimate how many minutes your interviews would use.</p>
     <ProductNote>
       <p><strong>Where InterviewWin fits.</strong> InterviewWin works in the browser and as a free desktop app for Windows and Mac. It hears the question, draws on your resume and shows key points first. You pay once in rupees for a minute pack, starting at ₹199 for 20 minutes. There is no subscription, and paid minutes never expire. Every account gets free live minutes each month to test it. <Link href="/plans">See pricing</Link>.</p>
     </ProductNote>

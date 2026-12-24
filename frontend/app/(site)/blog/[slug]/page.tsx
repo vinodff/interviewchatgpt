@@ -7,6 +7,7 @@ import { ShareLinks } from "@/components/blog/share-links";
 import { BLOG_PATH, formatPostDate, getPost, postPath, posts, relatedPosts } from "@/lib/blog";
 import { absoluteUrl, articleJsonLd, breadcrumbJsonLd, faqJsonLd, pageMetadata, postOgImage } from "@/lib/seo";
 import "../blog.css";
+import "@/components/blog/practice-tools.css";
 
 type Props = { params: Promise<{ slug: string }> };
 export const dynamicParams = false;

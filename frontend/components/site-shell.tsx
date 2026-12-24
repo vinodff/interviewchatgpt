@@ -11,7 +11,7 @@ import { businessAddress, supportEmail, supportPhone } from "@/lib/site-content"
 
 const footerGroups = [
   { title: "Product", links: [["Features", "/features"], ["How it works", "/how-it-works"], ["Pricing", "/plans"], ["Desktop app", "/download"], ["Start live interview", "/interview?view=live"]] },
-  { title: "Resources", links: [["Blog", "/blog"], ["GD topics and answers", "/blog/group-discussion-topics"], ["About", "/about"], ["Help center", "/help"], ["Contact Us", "/contact"]] },
+  { title: "Resources", links: [["Blog", "/blog"], ["Introduction builder", "/blog/self-introduction-generator"], ["GD topics and answers", "/blog/group-discussion-topics"], ["Compare assistants", "/blog/cluely-vs-lockedin-ai"], ["About", "/about"], ["Help center", "/help"], ["Contact Us", "/contact"]] },
   { title: "Session guides", links: sessionSlugs.map(slug => [sessionGuides[slug].label, `/${slug}`]) },
   { title: "The essentials", links: [["Privacy Policy", "/privacy"], ["Terms & Conditions", "/terms"], ["Refunds & Cancellations", "/refund-policy"], ["Shipping & Delivery", "/shipping-policy"]] },
 ];

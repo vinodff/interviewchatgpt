@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { GuideLink } from "./guide-link";
 import type { ReactNode } from "react";
 import { ArrowRight, Lightbulb, MessageSquareQuote } from "lucide-react";
 
@@ -14,7 +14,7 @@ export function SampleAnswer({ label, children }: { label: string; children: Rea
 
 /** The one product mention a post makes, placed where it is relevant. */
 export function ProductNote({ children, href = "/interview?view=live", cta = "Try it with free minutes" }: { children: ReactNode; href?: string; cta?: string }) {
-  return <aside className="blog-product"><div>{children}</div><Link href={href} className="button button-primary">{cta} <ArrowRight size={16} aria-hidden="true" /></Link></aside>;
+  return <aside className="blog-product"><div>{children}</div><GuideLink href={href} className="button button-primary">{cta} <ArrowRight size={16} aria-hidden="true" /></GuideLink></aside>;
 }
 
 /** A simple comparison table that scrolls sideways on a phone instead of squeezing. */

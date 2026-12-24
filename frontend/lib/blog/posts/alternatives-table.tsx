@@ -1,15 +1,18 @@
+import Link from "next/link";
+import { PackCalculator } from "@/components/blog/pack-calculator";
 import { CompareTable } from "@/components/blog/prose";
+import { FREE_MONTHLY_MINUTES, PAID_PLANS } from "@/lib/plans";
 
-/**
- * Pricing models only, as published by each company in November 2026. Exact prices change often,
- * so the table names the model and currency, and the posts tell readers to confirm on each site.
- */
 export function CopilotAlternativesTable() {
-  return <CompareTable caption="Real-time interview copilots compared (checked November 2026)" head={["Tool", "How you pay", "Currency", "Worth knowing"]} rows={[
-    ["InterviewWin", "One-time minute packs (₹199 for 20 min, ₹499 for 60, ₹999 for 150); free minutes every month", "INR, UPI and cards", "Browser and Windows/Mac desktop app; paid minutes never expire; no subscription"],
-    ["Parakeet AI", "Credit packs", "USD", "Live copilot focus; short free trial"],
-    ["Final Round AI", "Subscription (monthly, quarterly or annual)", "USD", "Also bundles mock interviews and resume tools"],
-    ["LockedIn AI", "Subscription or credits", "USD", "Copilot plus practice features"],
-    ["Cluely", "Free tier plus paid monthly plans", "USD", "A general meeting assistant, not built only for interviews"],
-  ]} />;
+  return <>
+    <CompareTable caption="Public plans checked 24 December 2026. Each provider name opens its published terms." head={["Provider", "Payment options", "What to check"]} rows={[
+      [<Link key="iw" href="/plans">InterviewWin</Link>, "One-time packs in INR from ₹" + PAID_PLANS.starter.amountInr, FREE_MONTHLY_MINUTES + " free minutes each month. Paid minutes carry over. No subscription."],
+      [<a key="pk" href="https://www.parakeet-ai.com/interview-assistant">Parakeet AI</a>, "Credits or a plan", "Ten free calls of up to ten minutes each. Paid credit calls use half a credit per 30-minute block."],
+      [<a key="fr" href="https://docs.frai.pro/docs/getting-started/subscribe-and-plans">Final Round AI</a>, "Pro subscription for live calls", "You can set up the app for free. Check the full amount due at checkout for the selected billing cycle."],
+      [<a key="li" href="https://www.lockedinai.com/pricing">LockedIn AI</a>, "Credits, Unlimited or Lifetime", "The Credits plan includes 400 minutes a month. Compare that with the time you expect to use."],
+      [<a key="cl" href="https://cluely.com/pricing">Cluely</a>, "Free Starter and paid plans", "Starter limits both AI responses and meeting notes. Check the billing period when comparing prices."],
+    ]} />
+    <p>InterviewWin publishes this comparison. Offers can change. Confirm the current limits and renewal terms with each provider.</p>
+    <PackCalculator />
+  </>;
 }
