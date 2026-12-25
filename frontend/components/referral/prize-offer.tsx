@@ -22,7 +22,7 @@ export function PrizeOfferBar() {
 /** Offer card for the pricing section. */
 export function PrizeOfferCard() {
   return (
-    <Link href={INVITE_HREF} className="rf-milestone rf-milestone--link" aria-label={`Invite 5 friends and spin to win up to ${TOP_PRIZE_MINUTES} free minutes`}>
+    <Link href={INVITE_HREF} className="rf-milestone rf-milestone--link">
       <span className="rf-milestone-icon"><Trophy size={20} aria-hidden="true" /></span>
       <span className="rf-milestone-body">
         <span className="rf-milestone-title">Spin to win up to <strong>{TOP_PRIZE_MINUTES} free minutes</strong></span>

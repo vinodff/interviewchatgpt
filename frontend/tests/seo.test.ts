@@ -3,7 +3,7 @@ import robots from "@/app/robots";
 import sitemap from "@/app/sitemap";
 import { formatPostDate, getPost, postPath, posts, postsByCategory, relatedPosts } from "@/lib/blog";
 import { homeFaq } from "@/lib/home-faq";
-import { PAID_PLANS } from "@/lib/plans";
+import { FREE_MONTHLY_MINUTES, PAID_PLANS } from "@/lib/plans";
 import { absoluteUrl, articleJsonLd, breadcrumbJsonLd, CRAWL_DISALLOW, DEFAULT_DESCRIPTION, DEFAULT_OG_IMAGE, DEFAULT_TITLE, faqJsonLd, pageMetadata, postOgImage, serializeJsonLd, SITE_URL, softwareJsonLd } from "@/lib/seo";
 import { sitePages } from "@/lib/site-content";
 import { isSessionSlug, sessionGuides, sessionSlugs } from "@/lib/session-guides";
@@ -76,6 +76,7 @@ describe("structured data", () => {
   });
   it("points an article at its own URL and share image", () => {
     const article = articleJsonLd({ path: "/blog/x", title: "T", description: "D", published: "2026-11-29", updated: "2026-11-30", keywords: ["a", "b"], image: postOgImage("x") });
+    expect(article.publisher).toMatchObject({ "@type": "Organization", "@id": `${SITE_URL}/#organization`, url: `${SITE_URL}/`, alternateName: "InterviewWin" });
     expect(article).toMatchObject({ url: `${SITE_URL}/blog/x`, image: `${SITE_URL}/og/blog/x`, dateModified: "2026-11-30", keywords: "a, b" });
   });
   it("gives every page a share image, the post's own card when it has one", () => {
@@ -108,6 +109,12 @@ describe("blog posts", () => {
       expect(post.seoTitle.length, post.slug).toBeLessThanOrEqual(60);
       expect(post.description.length, post.slug).toBeGreaterThanOrEqual(110);
       expect(post.description.length, post.slug).toBeLessThanOrEqual(170);
+    }
+  });
+  it("states the current free allowance in the guide and pricing snippet", () => {
+    const guide = getPost("free-ai-interview-assistant");
+    for (const copy of [guide?.description, guide?.summary, guide?.faq.at(-1)?.answer, sitePages.plans.description]) {
+      expect(copy).toContain(`${FREE_MONTHLY_MINUTES} free live minutes`);
     }
   });
   it("put their primary keyword in the title", () => {
@@ -200,7 +207,7 @@ describe("the home demo video", () => {
     const { renderToStaticMarkup } = await import("react-dom/server");
     const { HomeHeroVideo } = await import("@/components/home-hero-video");
     const markup = renderToStaticMarkup(createElement(HomeHeroVideo));
-    expect(markup).toContain('aria-label="Play the InterviewWin demo video (1:41)"');
+    expect(markup).toContain('aria-label="Play Meet InterviewWin Full demo · 1:41"');
     expect(markup).toContain("demo-video-poster.webp");
     expect(markup).not.toContain("<iframe");
     expect(markup).not.toContain("youtube");

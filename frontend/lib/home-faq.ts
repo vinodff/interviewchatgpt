@@ -1,4 +1,4 @@
-import { PAID_PLANS } from "./plans";
+import { FREE_MONTHLY_MINUTES, PAID_PLANS } from "./plans";
 import type { FaqEntry } from "./seo";
 
 export type HomeFaqEntry = FaqEntry & { link?: { href: string; label: string } };
@@ -16,7 +16,7 @@ export function homeFaq(browser: boolean): HomeFaqEntry[] {
   return [
     { question: "What is InterviewWin?", answer: "InterviewWin is a real-time AI interview assistant. During a video interview it hears the question, draws on your resume and shows a short, clear answer on your screen in seconds, in the browser or in the desktop app for Windows and Mac." },
     { question: "When can I use live assistance?", answer: "Use it only in interviews and meetings where all participants have agreed to AI assistance and the organizer’s rules allow it. You confirm consent before capture starts." },
-    { question: "How much does it cost?", answer: `Every account gets free live minutes each month, with no card needed. After that, one-time packs cost ${packList()}. There is no subscription, and paid minutes never expire.` },
+    { question: "How much does it cost?", answer: `Every account gets ${FREE_MONTHLY_MINUTES} free live minutes each month, with no card needed. After that, one-time packs cost ${packList()}. There is no subscription, and paid minutes never expire.` },
     {
       question: "Where is my information stored?",
       answer: browser

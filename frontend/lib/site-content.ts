@@ -1,3 +1,5 @@
+import { FREE_MONTHLY_MINUTES, PAID_PLANS } from "./plans";
+
 export const supportEmail = "vcontenthelper@gmail.com";
 export const supportPhone = "+91 80192 38515";
 export const businessName = "InterviewWin Live";
@@ -15,7 +17,7 @@ export const refundTurnaround = "5 to 7 working days";
 export const sitePages = {
   features: { title: "AI Interview, Meeting, GD and MCQ Features", description: "Compare InterviewWin’s live interview, meeting and group discussion modes for browsers and desktop, plus screenshot-based MCQ practice on Windows and Mac." },
   "how-it-works": { title: "How the AI Interview Assistant Works", description: "Add your resume, choose your answer style and start: InterviewWin hears the question and shows a clear answer in seconds. A three-step walkthrough." },
-  plans: { title: "Pricing: AI Interview Assistant from ₹199", description: "One-time live interview minute packs from ₹199 for 20 minutes. Pay in INR with UPI or cards. No subscription, minutes never expire, free minutes every month." },
+  plans: { title: `Pricing: AI Interview Assistant from ₹${PAID_PLANS.starter.amountInr}`, description: `Get ${FREE_MONTHLY_MINUTES} free live minutes every month without a card. One-time interview packs start at ₹${PAID_PLANS.starter.amountInr} for ${PAID_PLANS.starter.minutes} minutes. Pay by UPI or card. Paid minutes never expire.` },
   about: { title: "About", description: "Why we’re building a calmer, more thoughtful way to bring your experience into a conversation." },
   help: { title: "Help Center & FAQ", description: "Answers about getting started, microphone permissions, the desktop app for Windows and Mac, resume sources, billing and your data." },
   contact: { title: "Contact Us", description: "Get help with InterviewWin, locate our registered office, or speak with our team." },

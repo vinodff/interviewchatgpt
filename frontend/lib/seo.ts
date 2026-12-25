@@ -141,6 +141,6 @@ export function articleJsonLd(article: ArticleInput): JsonLd {
     keywords: article.keywords.join(", "),
     inLanguage: "en",
     author: { "@type": "Organization", name: `${SITE_NAME} Team`, url: absoluteUrl("/about") },
-    publisher: { "@id": `${SITE_URL}/#organization` },
+    publisher: organizationJsonLd(),
   };
 }

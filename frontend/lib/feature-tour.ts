@@ -5,7 +5,7 @@
 export type TourFeature = { id: string; kicker: string; title: string; text: string };
 
 export const TOUR_FEATURES: readonly TourFeature[] = [
-  { id: "live", kicker: "Live answers", title: "Answers the moment the question ends.", text: "It listens to the interviewer and puts a clear, confident answer on your screen in about a second. No typing, no switching tabs." },
+  { id: "live", kicker: "Live answers", title: "See suggestions as you listen.", text: "InterviewWin transcribes the question and shows suggested answers alongside your call. No typing, no switching tabs." },
   { id: "resume", kicker: "Your resume", title: "Every answer sounds like you.", text: "Add your resume, the job description and your project notes, then pick the company and role. Answers draw on your real experience, not a generic script." },
   { id: "coding", kicker: "Coding rounds", title: "One shortcut. Problem solved.", text: "Press Ctrl+Alt+A and it reads the problem on your screen: the approach, clean code, and time and space complexity, in seconds." },
   { id: "mcq", kicker: "Online tests & MCQs", title: "Every question, with the reason.", text: "MCQ mode answers every question on your screen with a one-line reason. Long question? Add up to 8 screenshots and it reads them all together." },

@@ -62,7 +62,7 @@ export function HomePlatforms() {
         <Marquee seconds={38} reverse label="Coding interview platforms">{CODING_PLATFORMS.map(item => <PlatformChip key={item.name} {...item} />)}</Marquee>
       </div>
       <ul className="landing-container hp-stats hp-reveal">
-        <li><Timer size={18} aria-hidden="true" /><strong>~2 seconds</strong><span>for answers to start appearing</span></li>
+        <li><Timer size={18} aria-hidden="true" /><strong>Live transcript</strong><span>follow questions as they’re asked</span></li>
         <li><Laptop size={18} aria-hidden="true" /><strong>0 installs</strong><span>runs in your browser</span></li>
         <li><Smartphone size={18} aria-hidden="true" /><strong>Laptop or phone</strong><span>built for both screens</span></li>
       </ul>

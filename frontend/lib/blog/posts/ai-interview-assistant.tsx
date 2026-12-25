@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Callout, CompareTable, ProductNote } from "@/components/blog/prose";
+import { FREE_MONTHLY_MINUTES, PAID_PLANS } from "@/lib/plans";
 import type { BlogPost } from "../types";
 
 function Body() {
@@ -58,7 +59,7 @@ function Body() {
 
     <p>Deciding between tools? <Link href="/blog/cluely-vs-lockedin-ai">Compare Cluely and LockedIn AI</Link> with the same practice question, then estimate how many minutes your interviews would use.</p>
     <ProductNote>
-      <p><strong>Where InterviewWin fits.</strong> InterviewWin works in the browser and as a free desktop app for Windows and Mac. It hears the question, draws on your resume and shows key points first. You pay once in rupees for a minute pack, starting at ₹199 for 20 minutes. There is no subscription, and paid minutes never expire. Every account gets free live minutes each month to test it. <Link href="/plans">See pricing</Link>.</p>
+      <p><strong>Where InterviewWin fits.</strong> InterviewWin works in the browser and as a free desktop app for Windows and Mac. It hears the question, draws on your resume and shows key points first. Try <Link href="/blog/free-ai-interview-assistant">{FREE_MONTHLY_MINUTES} free live minutes each month</Link> without a card. One-time packs start at ₹{PAID_PLANS.starter.amountInr} for {PAID_PLANS.starter.minutes} minutes. Paid minutes never expire. <Link href="/plans">See pricing</Link>.</p>
     </ProductNote>
   </>;
 }
@@ -71,7 +72,7 @@ export const post: BlogPost = {
   category: "AI interview tools",
   keywords: ["ai interview assistant", "interview copilot", "ai interview helper", "real time interview assistant", "best ai interview assistant", "ai interview answer generator"],
   published: "2026-11-29",
-  updated: "2026-12-24",
+  updated: "2026-12-25",
   readingMinutes: 7,
   summary: "An AI interview assistant, often called an interview copilot, listens to the question during a live video interview, turns it into text and shows a short suggested answer on your screen within seconds. The good ones are fast, built on your own resume, easy to read at a glance, and priced for how often you actually interview.",
   faq: [
@@ -79,7 +80,7 @@ export const post: BlogPost = {
     { question: "Does an AI interview assistant work with Zoom, Teams and Google Meet?", answer: "Desktop apps that capture system audio work with any call app, including Zoom, Microsoft Teams and Google Meet. Browser-based assistants usually hear the interviewer only through your microphone." },
     { question: "Is it allowed to use an AI interview assistant?", answer: "It depends on the interview. Use live assistance only where the interviewer and the organisation allow it. Many companies forbid outside help in coding tests and proctored assessments." },
     { question: "How fast should an AI interview assistant be?", answer: "Aim for the first useful line of an answer within two or three seconds of the question ending. Longer than that and the pause starts to feel awkward." },
-    { question: "Is there a free AI interview assistant?", answer: "Most offer a short free trial rather than a free plan you can rely on for a full interview. InterviewWin gives every account free live minutes each month to test it, with no card needed." },
+    { question: "Is there a free AI interview assistant?", answer: `Yes. InterviewWin includes ${FREE_MONTHLY_MINUTES} free live minutes every month with no card required. You can also practise with the mock interview scorecard without using live minutes.` },
   ],
   Body,
 };

@@ -33,11 +33,11 @@ export function HomeHeroIntro({ platform }: { platform: DesktopPlatform | null }
             <AudioLines size={17} strokeWidth={2.2} aria-hidden="true" />
             Live
           </span>{" "}
-          <span className="hhi-eyebrow-text">AI Interview <span className="hhi-eyebrow-accent">Assistant</span></span>
+          <span className="hhi-eyebrow-text">Interview <span className="hhi-eyebrow-accent">Practice</span></span>
         </p>
         <h1 className="hhi-title">
-          <span className="hhi-line"><Words text="Crack" start={0} /><span className="hhi-highlight"><Words text="every interview." start={1} /></span></span>
-          <span className="hhi-line"><Words text="Land the job you want." start={3} /></span>
+          <span className="hhi-line"><Words text="AI" start={0} /><span className="hhi-highlight"><Words text="interview assistant" start={1} /></span></span>
+          <span className="hhi-line"><Words text="built around your CV." start={3} /></span>
         </h1>
         <p className="home-intro hhi-intro">InterviewWin is a real-time AI interview assistant that listens to questions and suggests answers based on your resume and project notes. Use it on your phone, in a browser or on desktop.</p>
         <div className="landing-actions hhi-actions">

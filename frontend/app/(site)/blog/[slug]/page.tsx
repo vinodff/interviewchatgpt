@@ -35,7 +35,7 @@ export default async function BlogPostPage({ params }: Props) {
   return <>
     <JsonLd data={[articleJsonLd({ path, title: post.title, description: post.description, published: post.published, updated: post.updated, keywords: post.keywords, image: postOgImage(post.slug) }), breadcrumbJsonLd(crumbs), faqJsonLd(post.faq)]} />
     <article className="landing-container blog-post">
-      <nav className="blog-crumbs" aria-label="Breadcrumb"><Link href="/">Home</Link><ChevronRight size={13} aria-hidden="true" /><Link href={BLOG_PATH}>Blog</Link><ChevronRight size={13} aria-hidden="true" /><span>{post.category}</span></nav>
+      <nav className="blog-crumbs" aria-label="Breadcrumb"><Link href="/">Home</Link><ChevronRight size={13} aria-hidden="true" /><Link href={BLOG_PATH}>Blog</Link><ChevronRight size={13} aria-hidden="true" /><span aria-current="page">{post.title}</span></nav>
       <header className="blog-post-header">
         <p className="eyebrow">{post.category.toUpperCase()}</p>
         <h1>{post.title}</h1>

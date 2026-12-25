@@ -134,9 +134,10 @@
 .dr-progress { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px 18px; font-size: 12px; color: #9fb8ab; }
 .dr-cta-button { min-height: 40px; padding: 8px 16px; font-size: 13px; box-shadow: 0 10px 24px -12px rgb(111 218 168 / .6); }
 .dr-count { font: 600 12px/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: .08em; color: #dfeee6; }
-.dr-dots { display: inline-flex; gap: 10px; }
-.dr-dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 50%; background: rgb(255 255 255 / .3); cursor: pointer; transition: transform .3s var(--dr-ease), background .3s ease; }
-.dr-dots button.is-active { background: var(--dr-mint); transform: scale(1.6); }
+.dr-dots { display: inline-flex; gap: 2px; }
+.dr-dots button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
+.dr-dots button::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: rgb(255 255 255 / .3); transition: transform .3s var(--dr-ease), background .3s ease; }
+.dr-dots button.is-active::before { background: var(--dr-mint); transform: scale(1.6); }
 .dr-dots button:focus-visible { outline: 2px solid var(--dr-mint); outline-offset: 3px; }
 .dr-hint { display: inline-flex; align-items: center; gap: 6px; }
 .dr-hint::after { content: "↓"; animation: dr-nudge 1.6s ease-in-out infinite; }
@@ -171,7 +172,7 @@
   .dr-head > p:last-child { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .dr-frame, .dr-dots button { transition: none; }
+  .dr-frame, .dr-dots button::before { transition: none; }
   .dr-live, .dr-hint::after, .dr-backdrop-track { animation: none; }
   .dr-backdrop { transform: none; }
 }

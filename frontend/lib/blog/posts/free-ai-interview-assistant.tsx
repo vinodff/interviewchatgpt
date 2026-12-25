@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { Callout, CompareTable, ProductNote } from "@/components/blog/prose";
+import { FREE_MONTHLY_MINUTES, PAID_PLANS } from "@/lib/plans";
 import type { BlogPost } from "../types";
+
+const starter = PAID_PLANS.starter;
 
 function Body() {
   return <>
@@ -23,16 +26,19 @@ function Body() {
       <li><strong>Rehearse the setup.</strong> Test your audio, camera and internet with our <Link href="/blog/online-interview-tips">online interview checklist</Link>.</li>
     </ul>
 
-    <h2 id="free-trial">How to make a free trial count</h2>
-    <Callout title="A two-minute test plan">
-      <p>Add your resume first. Then play a mock interview question from YouTube through your speakers or system audio and check: did the first line appear within a few seconds, was the transcript right, and did the answer mention something from your resume? If all three are yes, the tool is worth paying for when a real interview is booked.</p>
+    <h2 id="free-trial">How to test an assistant with one project story</h2>
+    <p>Before starting the clock, choose one project you can discuss and add your resume. Ask a friend to run a practice call with you. Agree on using AI before turning on the microphone.</p>
+    <Callout title="Try these two questions">
+      <p>“Tell me about something that went wrong on that project.” Check that the suggestion uses the right project and distinguishes your work from the team’s.</p>
+      <p>Next, ask “How did you know the fix worked?” Look for a specific test or observation. If an answer invents a percentage, leave it out and explain what you actually checked.</p>
     </Callout>
+    <p>End the live session before reviewing your answers. Use the <Link href="/blog/mock-interview-questions#rubric">free mock interview scorecard</Link> to rate focus, detail and reasoning without spending more live minutes.</p>
 
     <h2 id="when-to-pay">When it is worth paying</h2>
     <p>Pay when a real interview is on your calendar and the tool passed your test. Choose a pricing model that matches your schedule: a one-time pack for a few interviews, or a subscription only if you have many over several weeks. Avoid anything that renews automatically if you only need it once.</p>
 
     <ProductNote href="/interview?view=live&signup=1" cta="Start free">
-      <p><strong>InterviewWin gives every account free live minutes each month</strong>, with every feature included and no card needed. When you need more, packs start at ₹199 for 20 minutes, paid once in rupees. Paid minutes never expire.</p>
+      <p><strong>InterviewWin includes {FREE_MONTHLY_MINUTES} free live minutes each month.</strong> No card is required. Unused free minutes reset at the start of each calendar month. <Link href="/plans">One-time packs</Link> start at ₹{starter.amountInr} for {starter.minutes} minutes. Purchased minutes never expire.</p>
     </ProductNote>
   </>;
 }
@@ -40,18 +46,18 @@ function Body() {
 export const post: BlogPost = {
   slug: "free-ai-interview-assistant",
   title: "Free AI interview assistants: what you really get for free",
-  seoTitle: "Free AI Interview Assistant: What You Really Get",
-  description: "“Free” AI interview assistants usually mean a short trial, not a free interview. Here is what free plans include, what to watch for, and how to test one fast.",
+  seoTitle: `Free AI Interview Assistant | ${FREE_MONTHLY_MINUTES} Live Minutes a Month`,
+  description: `Try InterviewWin with ${FREE_MONTHLY_MINUTES} free live minutes each month, no card required. Test it with two practice questions and score your answers without using extra minutes.`,
   category: "AI interview tools",
   keywords: ["free ai interview assistant", "ai interview assistant free", "interview copilot free", "interview ai tool free", "ai interview helper free"],
   published: "2026-11-29",
-  updated: "2026-12-24",
+  updated: "2026-12-25",
   readingMinutes: 4,
-  summary: "Most free AI interview assistants give you a short trial: a few minutes or a handful of short sessions. That is enough to test speed and answer quality, but not to cover a full interview. Free practice tools and chatbots are genuinely free and worth using first; pay for live minutes only when a real interview is booked.",
+  summary: `InterviewWin gives you ${FREE_MONTHLY_MINUTES} free live minutes every month without a card. That’s enough for a short practice round. For longer practice, use the free self-introduction generator and mock interview scorecard. Neither uses live minutes.`,
   faq: [
     { question: "Is there a completely free AI interview assistant?", answer: "Live interview assistants almost always limit free use to a trial, because every live minute costs money to run. Practice tools and general chatbots are free for preparation." },
     { question: "Can I use ChatGPT for interview practice?", answer: "Yes. Give it a public job description and ask it to play the interviewer, one question at a time. Use your own examples and check any factual claims before relying on a response." },
-    { question: "Does InterviewWin have a free plan?", answer: "Yes. Every account gets free live minutes each month with every feature included and no card needed. Paid packs start at ₹199 for 20 minutes." },
+    { question: "Does InterviewWin have a free plan?", answer: `Yes. You get ${FREE_MONTHLY_MINUTES} free live minutes every month with no card required. Free minutes reset monthly. A one-time pack costs ₹${starter.amountInr} for ${starter.minutes} minutes.` },
   ],
   Body,
 };
