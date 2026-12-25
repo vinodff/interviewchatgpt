@@ -24,7 +24,7 @@ export default function BlogIndex() {
         <div className="blog-cards">
           {group.posts.map(post => <article key={post.slug} className="blog-card">
             <p className="blog-card-meta"><time dateTime={post.updated}>{formatPostDate(post.updated)}</time><span aria-hidden="true">·</span><span><Clock3 size={13} aria-hidden="true" /> {post.readingMinutes} min read</span></p>
-            <h3><Link href={postPath(post.slug)}>{post.title}</Link></h3>
+            <h3><Link prefetch={false} href={postPath(post.slug)}>{post.title}</Link></h3>
             <p>{post.description}</p>
             <span className="blog-card-more" aria-hidden="true">Read the guide <ArrowRight size={15} /></span>
           </article>)}

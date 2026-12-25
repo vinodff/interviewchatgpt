@@ -21,7 +21,7 @@ export default function PracticeIndex() {
     <p className="pt-lead">Start with a job description or practise a question right away. No sign-up, microphone or live minutes required.</p>
     <div className="pt-grid">{practiceTools.map((tool,i)=>{
       const Icon=icons[i];
-      return <Link className="pt-card" key={tool.slug} href={toolPath(tool)}><Icon size={26}/><h2>{tool.name}</h2><p>{tool.intro}</p><span>Open tool <ArrowUpRight size={18}/></span></Link>;
+      return <Link prefetch={false} className="pt-card" key={tool.slug} href={toolPath(tool)}><Icon size={26}/><h2>{tool.name}</h2><p>{tool.intro}</p><span>Open tool <ArrowUpRight size={18}/></span></Link>;
     })}
       <Link className="pt-card pt-more" href="/blog/self-introduction-generator"><PenLine size={26}/><h2>Self-introduction builder</h2><p>Draft a short introduction, edit it and time yourself before a call.</p><span>Build an introduction <ArrowUpRight size={18}/></span></Link>
     </div>

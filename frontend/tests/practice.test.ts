@@ -26,6 +26,7 @@ describe("public practice tools", () => {
     expect(projectQuestions("Built a SQL report to find errors")[0]).toContain("duplicate data");
   });
   it("preserves facts and adjusts feedback to the words used",()=>{
+    expect(feedback(buildStory(starSample).story)).toEqual([]);
     expect(buildStory(starSample).story).toBe(starSample.join(" "));
     expect(buildStory(["I fixed it","It worked!"]).story).toBe("I fixed it. It worked!");
     expect(followUp("I built this with React")).toContain("React");

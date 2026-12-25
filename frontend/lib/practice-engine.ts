@@ -90,7 +90,7 @@ export function feedback(answer: string) {
   const tips = [];
   if (!/\b(i|my|mine)\b/i.test(answer)) tips.push("Name one decision you personally owned.");
   if (!/\b(because|so that|instead|since|to avoid|to prevent|rather|chose|reason)\b/i.test(answer)) tips.push("Explain why you chose that step.");
-  if (!evidence.test(answer) && !/\b(verified|checked|confirmed|observed|result|tested|passed|stopped|resolved|measured)\b/i.test(answer)) tips.push("Give an observable result or explain how you checked your work.");
+  if (!evidence.test(answer) && !/\b(verified|checked|confirmed|observed|result|tested|repeat tests|passed|stopped|resolved|measured)\b/i.test(answer)) tips.push("Give an observable result or explain how you checked your work.");
   if (words(answer).length > 165) tips.push("Try trimming the background and keeping the decision and result.");
   return tips;
 }

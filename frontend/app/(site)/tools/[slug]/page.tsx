@@ -41,6 +41,6 @@ export default async function ToolPage({params}: Props) {
         <GuideLink href="/interview?view=live&signup=1" className="pt-tag">Start a live practice session <ArrowRight size={16}/></GuideLink>
       </div>
     </div>
-    <nav className="pt-note" aria-label="More free tools">{practiceTools.filter(x=>x!==tool).map(item=><Link key={item.slug} href={toolPath(item)}>{item.name}</Link>)}</nav>
+    <nav className="pt-note" aria-label="More free tools">{practiceTools.filter(x=>x!==tool).map(item=><Link prefetch={false} key={item.slug} href={toolPath(item)}>{item.name}</Link>)}</nav>
   </div>;
 }
