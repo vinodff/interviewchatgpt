@@ -38,6 +38,9 @@ function PageOffer() {
     let done = false;
     const show = () => {
       if (done) return;
+      // Keep resource links usable when a visitor jumps directly to the footer.
+      const footer = document.querySelector(".site-footer");
+      if (footer && footer.getBoundingClientRect().top < window.innerHeight) return;
       done = true;
       recordOfferShown(storage, Date.now());
       setOpen(true);

@@ -7,6 +7,7 @@ import type { BlogPost } from "../types";
 function Body() {
   return <>
     <p><a href="/interviewwin-mock-interview.pdf" download>Download the questions and scorecard (2-page PDF)</a> or <a href="#questions">read all 10 questions</a>. Students, mentors and placement teams can print and share the worksheet for free.</p>
+    <p>On your own? <Link href="/tools/mock-interview">Start a three-question mock interview</Link> with a follow-up based on your first answer. Mentors can use the <Link href="/blog/peer-interview-workshop">peer interview workshop</Link> to set up groups, rotate roles and collect feedback.</p>
     <MockScorecard />
     <h2 id="workshop">Run a 15-minute mock interview in pairs</h2>
     <p>Spend one minute choosing a job and three questions. For six minutes, one partner interviews the other. Allow a minute for each answer and a minute for its follow-up. Switch roles for another six minutes. In the last two minutes, each person gives one specific suggestion and the other retries their opening sentence.</p>
@@ -36,7 +37,7 @@ export const post: BlogPost = {
   description: "Practise 10 mock interview questions for freshers with follow-ups, a scored sample answer and a printable PDF for campus placements. No sign-in required.",
   category: "Interview tips",
   keywords: ["mock interview questions for freshers", "mock interview scorecard", "campus placement practice"],
-  published: "2026-12-24", updated: "2026-12-24", readingMinutes: 5,
+  published: "2026-12-24", updated: "2026-12-25", readingMinutes: 5,
   summary: "Pick a question, answer it aloud and ask a friend to score your response. Each question includes a follow-up you can use in a campus placement practice round.",
   faq: [
     { question: "Can I practise without work experience?", answer: "Yes. Pick examples from a class project, a club, volunteer work or a college event. Explain the part you actually did." },

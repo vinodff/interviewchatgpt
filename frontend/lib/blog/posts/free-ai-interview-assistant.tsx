@@ -16,6 +16,7 @@ function Body() {
     ]} />
     <p>A free plan that covers a full 45-minute live interview, every time, is rare. When you see one, check what it does with your audio and data, because something has to pay for it.</p>
 
+    <p>Before using live minutes, <Link href="/tools/ats-match">compare your resume with the job description</Link> and pick one skill to defend. Then <Link href="/tools/mock-interview">practise a three-question interview</Link> without signing up.</p>
     <h2 id="free-prep">What you can genuinely do for free</h2>
     <p>Start with the <Link href="/blog/self-introduction-generator">free self-introduction generator</Link>. Write a draft and time it before opening a live session. This takes no interview minutes.</p>
     <ul>

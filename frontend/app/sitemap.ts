@@ -1,3 +1,4 @@
+import { practiceTools, practiceDate, toolPath } from "@/lib/practice";
 import type { MetadataRoute } from "next";
 import { BLOG_PATH, postPath, posts } from "@/lib/blog";
 import { absoluteUrl } from "@/lib/seo";
@@ -22,6 +23,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: absoluteUrl("/"), lastModified: PRICING_UPDATED, changeFrequency: "weekly", priority: 1 },
     { url: absoluteUrl("/download"), lastModified: MODES_UPDATED, changeFrequency: "monthly", priority: 0.8 },
     ...pages,
+    ...["/tools", ...practiceTools.map(toolPath)].map(path => ({url:absoluteUrl(path),lastModified:practiceDate})),
     ...sessionSlugs.map(slug => ({ url: absoluteUrl(`/${slug}`), lastModified: MODES_UPDATED })),
     { url: absoluteUrl(BLOG_PATH), lastModified: newestPost, changeFrequency: "weekly", priority: 0.7 },
     ...posts.map(post => ({ url: absoluteUrl(postPath(post.slug)), lastModified: post.updated, changeFrequency: "monthly" as const, priority: 0.7 })),

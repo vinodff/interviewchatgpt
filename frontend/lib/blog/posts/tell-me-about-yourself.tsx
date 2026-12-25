@@ -13,6 +13,12 @@ function Body() {
     <p><strong>Likely follow-up.</strong> “How did you check the fix?” A useful answer would walk through the double tap, what you expected and what you saw in the saved records. Replace the example with something you actually tested.</p>
     <p>Already have some experience? Jump to the <a href="#samples">engineering, B.Com and career change examples</a> or the <a href="#structure">answer structure</a>.</p>
 
+    <h2 id="fresher-samples">Three ways to make a fresher introduction specific</h2>
+    <p>Replace the adjective in your first draft with a moment someone could ask you about. Here are three short openings you can expand in your own words.</p>
+    <SampleAnswer label="Developer · instead of saying “I’m a problem solver”"><p>“I study computer science. When my college library project let two students reserve the last copy, I traced both requests and moved the check into one transaction. That’s what got me interested in backend work.”</p></SampleAnswer>
+    <SampleAnswer label="Analyst · instead of saying “I know Excel”"><p>“I’m a commerce graduate. I helped reconcile our college festival receipts. The totals looked fine until I grouped refunds by date and found two entries recorded twice. I’d like to bring that habit of checking the numbers to an analyst role.”</p></SampleAnswer>
+    <SampleAnswer label="Customer support · instead of saying “I communicate well”"><p>“I volunteered at our admissions desk. Parents kept asking where to submit the forms, so I marked the route on a campus map and tried it with the next family. I enjoyed seeing a small change make the visit easier.”</p></SampleAnswer>
+    <p>Pick one opening and record it on your phone. Listen for the first claim you can back up, then <Link href="/tools/resume-questions">generate follow-up questions from your project</Link>. For bilingual practice, try <Link href="/blog/telugu-to-english-interview-practice">rehearsing the story in Telugu and English</Link>.</p>
     <h2 id="why-they-ask">Why interviewers ask it</h2>
     <p>“Tell me about yourself” is not a request for your life story. It is the interviewer asking three things at once: who are you professionally, why are you here, and what should I ask you next? A good answer takes 60 to 90 seconds and ends somewhere that invites a follow-up question you are happy to answer.</p>
 
@@ -62,12 +68,12 @@ export const post: BlogPost = {
   slug: "tell-me-about-yourself-answer",
   title: "“Tell me about yourself”: a simple structure and sample answers for freshers",
   seoTitle: "Tell Me About Yourself: Sample Answers for Freshers",
-  description: "Five “Tell me about yourself” sample answers for freshers and experienced candidates, including a student with no work experience and a follow-up question.",
+  description: "“Tell me about yourself” sample answers for freshers and experienced candidates, including a student with no work experience and a follow-up question.",
   category: "Interview answers",
   keywords: ["tell me about yourself answer", "tell me about yourself for freshers", "self introduction in interview", "how to answer tell me about yourself"],
   published: "2026-11-29",
-  updated: "2026-12-24",
-  readingMinutes: 7,
+  updated: "2026-12-25",
+  readingMinutes: 8,
   summary: "Answer “Tell me about yourself” in 60 to 90 seconds using present, past, future: what you do now, one or two experiences that prove you can do the job, and why this role is your next step. Leave out your family background and your full resume, and end on something you are happy to be asked about.",
   faq: [
     { question: "How long should “Tell me about yourself” be?", answer: "Between 60 and 90 seconds. Under a minute can feel thin, and over two minutes usually means you are reciting your resume." },

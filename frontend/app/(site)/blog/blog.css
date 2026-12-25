@@ -118,3 +118,5 @@
   .blog-card, .blog-card-more svg, .blog-faq summary::after { transition: none; }
   .blog-card:hover, .blog-card:focus-within { transform: none; }
 }
+
+.practice-topics{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:30px}.practice-topics a{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;background:white;color:#174939;border:1px solid #b3cdbd;border-radius:14px;font-size:14px;font-weight:600}.practice-topics a:first-child,.practice-topics a:hover{color:white;background:#165542}.blog-index-heading{scroll-margin-top:125px}

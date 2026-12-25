@@ -1,7 +1,7 @@
 import type { ComponentType } from "react";
 import type { FaqEntry } from "@/lib/seo";
 
-export type BlogCategory = "AI interview tools" | "Interview answers" | "Interview tips";
+export type BlogCategory = "AI interview tools" | "Interview answers" | "Interview tips" | "Behavioural interviews" | "Campus placements" | "Technical interviews";
 
 export type BlogPost = {
   slug: string;

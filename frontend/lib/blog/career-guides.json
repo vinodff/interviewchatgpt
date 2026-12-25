@@ -1,0 +1,574 @@
+[
+  {
+    "slug": "why-should-we-hire-you",
+    "title": "Why should we hire you? Two answers built from the job description",
+    "seoTitle": "Why Should We Hire You? Fresher and Experienced Answers",
+    "description": "Turn one job requirement into a convincing answer to “Why should we hire you?” Practise with examples for a fresher and a career switcher.",
+    "keyword": "why should we hire you",
+    "summary": "Pick a task the employer needs someone to handle, describe a time you did something similar and explain how you would apply that experience here. One well-chosen example can carry the whole answer.",
+    "sections": [
+      {
+        "heading": "Find the work hidden in the vacancy",
+        "paragraphs": [
+          "Imagine a posting for a customer support associate. It asks for excellent communication, attention to detail and experience handling returns. Underline the word “returns”. Now you have a situation in which you can demonstrate both of the other qualities.",
+          "Write the first question a customer might ask. “I sent this back last week. Where is my refund?” Think of someone who once needed you to trace a missing item, explain a delay or organise conflicting information. What did you check first?"
+        ]
+      },
+      {
+        "heading": "A fresher applying for a support role",
+        "paragraphs": [
+          "If your example comes from college, say so. Explain how the person waiting for help experienced your work. A simple handover or a clear update can be a useful result."
+        ],
+        "example": "I’m good at finding out where a request got stuck. During our college fest, students kept asking about missing entry passes. I checked the payment list against the registration form and found that some people had used different email addresses. I helped the organiser match those entries and sent each student a collection time. I’d bring that same patience to your returns desk, especially when a customer has already explained the problem once."
+      },
+      {
+        "heading": "A career switcher moving into operations",
+        "paragraphs": [
+          "Choose a skill that travels between industries. Be precise about any part of the new job you would need to learn."
+        ],
+        "example": "You need someone who can keep orders moving when a supplier changes the delivery date. I handled that kind of disruption at a catering company. When a delivery slipped, I checked which bookings depended on it, agreed on substitutions with the kitchen and called the organisers before they arrived. I’d need to learn your inventory system, but I’m comfortable making those calls and documenting the decisions."
+      },
+      {
+        "heading": "Try the job swap test",
+        "paragraphs": [
+          "Read your answer beside a second vacancy. If every sentence still works, make the connection to the first role more specific."
+        ],
+        "steps": [
+          "Circle a task you would be expected to do in your first month.",
+          "Underline the sentence that proves you could do it.",
+          "Ask a friend to interrupt with “What did you personally handle?” Answer without repeating your opening."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "question": "Should I explain why I am better than other candidates?",
+        "answer": "You rarely know their experience. Give the interviewer a concrete reason to trust you with one piece of the job."
+      },
+      {
+        "question": "What if I have already discussed the example?",
+        "answer": "Refer back to it briefly and add a new detail, such as what you would do differently for this team."
+      },
+      {
+        "question": "Can I mention that I learn quickly?",
+        "answer": "Yes. Name a tool you picked up, how you checked your work and the first task you could complete independently."
+      }
+    ],
+    "tool": "/tools/ats-match"
+  },
+  {
+    "slug": "greatest-strength-interview-answer",
+    "title": "What is your greatest strength? Find a skill other people rely on",
+    "seoTitle": "Greatest Strength Interview Answer With Specific Examples",
+    "description": "Choose a professional strength you can prove. See how a junior developer and a retail supervisor describe a skill through everyday work.",
+    "keyword": "greatest strength interview answer",
+    "summary": "Start with a recurring request from a teammate. The work people keep bringing to you often reveals a strength you can describe more convincingly than a list of personality traits.",
+    "sections": [
+      {
+        "heading": "Look at the last three times someone asked for help",
+        "paragraphs": [
+          "Maybe your classmates ask you to review their slides. They might value your design sense, or they might rely on you to spot the one question the audience will ask. Those are different strengths. Look for the action that actually helps.",
+          "List the request, what you did and what the other person could do afterwards. Repeat this for three occasions. If the same action appears twice, you have a candidate for your answer."
+        ]
+      },
+      {
+        "heading": "Show the habit behind a technical strength",
+        "paragraphs": [
+          "A junior developer could simply say “I’m analytical”. A more revealing answer lets the interviewer observe the investigation and hear what the developer shared with the team."
+        ],
+        "example": "I’m good at turning vague bug reports into something the team can reproduce. In my internship, a customer said our order history sometimes showed the wrong date. I tried the same order on two devices and noticed their time zones differed. I sent the developer the exact settings, the order time and screenshots from both devices. We used that example to check the fix before releasing it."
+      },
+      {
+        "heading": "Use a different kind of evidence for people skills",
+        "paragraphs": [
+          "Think about what another person did after you coached them. Did they run a meeting, handle the next customer or teach someone else? That gives a listener something observable."
+        ],
+        "example": "My strength is teaching someone a task without taking it over. When a new cashier struggled with exchanges, I demonstrated one return, then played the customer while she ran the next one. We wrote down the two points where she needed a manager. By the weekend she was handling regular exchanges herself and calling me only for exceptions."
+      },
+      {
+        "heading": "Prepare for the downside question",
+        "paragraphs": [
+          "A strength can become costly when you use it at the wrong time. A careful investigator might keep trying to reproduce a fault while a customer is still waiting for an update. Explain the signal that tells you to change course."
+        ],
+        "steps": [
+          "Write your strength as a verb phrase, such as “turn confusion into a test case”.",
+          "Prepare a second example from another setting.",
+          "Finish with a boundary. For urgent reports, you might alert the duty lead before starting a detailed investigation."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "question": "How many strengths should I name?",
+        "answer": "If asked for your greatest strength, develop one. If asked for three, name all three briefly and offer an example of the one most relevant to the vacancy."
+      },
+      {
+        "question": "Can I use feedback from a teacher?",
+        "answer": "Yes. Explain the assignment and the behaviour the teacher noticed. Paraphrase the feedback unless you remember the exact wording."
+      },
+      {
+        "question": "Do I need a number to prove a strength?",
+        "answer": "An observable change can be enough. A teammate independently completing a task is useful evidence even if no one tracked a percentage."
+      }
+    ],
+    "tool": "/tools/resume-questions"
+  },
+  {
+    "slug": "weakness-interview-answer",
+    "title": "How to talk about a weakness you are still working on",
+    "seoTitle": "Weakness Interview Answer With Honest Sample Responses",
+    "description": "Describe a real weakness, its impact and a change you are testing. Practise follow-up questions about feedback, progress and setbacks.",
+    "keyword": "weakness interview answer",
+    "summary": "Choose a specific habit you have observed in your work. Describe what it cost, the change you made and a recent occasion when you still needed to pay attention to it.",
+    "sections": [
+      {
+        "heading": "Choose a behaviour you can recognise in the moment",
+        "paragraphs": [
+          "“I lack confidence” is hard to discuss because it could mean many things. “I sometimes wait until after a meeting to raise a concern” gives you a moment you can replay. It also gives you an action you can change.",
+          "Write down a recent piece of constructive feedback. Remove labels such as lazy, shy or difficult. Describe what another person would have seen or heard and how it affected their work. Keep the discussion relevant to the job."
+        ]
+      },
+      {
+        "heading": "An example about raising concerns late",
+        "paragraphs": [
+          "Notice where the speaker takes responsibility and gives the listener a way to judge progress. The situation is ordinary enough to discuss in detail if the interviewer asks what happened next."
+        ],
+        "example": "I sometimes wait too long to raise a concern in a group. In our project review, I noticed that the testing dates overlapped with exams. I messaged the lead afterwards, and she had to reopen a plan everyone had just agreed on. Now I write down one risk before each review and ask about it while the plan is still open. I did that in our last sprint. I still find it harder when I’m the most junior person in the room."
+      },
+      {
+        "heading": "An example about estimating work",
+        "paragraphs": [
+          "A useful improvement has a trigger. This speaker uses the moment someone asks for a deadline to remember a new habit."
+        ],
+        "example": "I used to estimate a report by thinking only about the analysis. I missed a handover because I hadn’t allowed time for a colleague to check the figures. Now, before I promise a date, I ask who needs to review it and when they’re available. If that person is away, I give a provisional date and say when I can confirm it."
+      },
+      {
+        "heading": "Test your answer with a sceptical listener",
+        "paragraphs": [
+          "Ask a practice partner to pick one detail and question it. You should be able to explain both the earlier problem and the current routine from memory."
+        ],
+        "steps": [
+          "Answer “Who noticed the problem first?”",
+          "Describe the last time the new routine slipped.",
+          "Explain what a teammate would see you doing differently today."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "question": "Is perfectionism a good weakness?",
+        "answer": "Only if you can explain the actual cost. For example, describe spending too long polishing a draft that a colleague needed for an early decision."
+      },
+      {
+        "question": "What if I lack a required skill?",
+        "answer": "Be accurate about your current level. Explain what you can do independently, what needs supervision and how you are practising."
+      },
+      {
+        "question": "Should I say I have overcome the weakness?",
+        "answer": "Say that only if it is true. A recent example of managing an ongoing difficulty makes your progress easier to understand."
+      }
+    ],
+    "tool": "/tools/mock-interview"
+  },
+  {
+    "slug": "tell-me-about-a-time-you-failed",
+    "title": "Tell me about a time you failed and what changed afterwards",
+    "seoTitle": "Tell Me About a Time You Failed With a Sample Answer",
+    "description": "Build a failure story around a missed goal, the decision you owned and the repair. Follow a worked example from a student event.",
+    "keyword": "tell me about a time you failed",
+    "summary": "State the goal and what fell short early in the story. Spend most of the answer on the decision you controlled, how you handled the immediate consequences and what you changed the next time.",
+    "sections": [
+      {
+        "heading": "Pick a story with a clear finish line",
+        "paragraphs": [
+          "Start by writing a sentence that someone else could verify. “We promised a certificate to every participant by Friday and missed the deadline” gives a listener a clear standard. “Our event could have gone better” leaves them guessing.",
+          "Choose an example you can discuss without disclosing confidential details. A delayed college event, a rejected design proposal or a report that had to be redone can work. Ask yourself which decision was actually yours."
+        ]
+      },
+      {
+        "heading": "Separate the cause from the excuse",
+        "paragraphs": [
+          "A supplier can be late and you can still have something to own. Draw a line down a page. Put the events outside your control on the left. On the right, write the choices available to you before and after each event. Build your answer around the right side."
+        ],
+        "steps": [
+          "Name the warning you missed.",
+          "Describe what you told the people affected.",
+          "Identify a change you tested on the next attempt."
+        ]
+      },
+      {
+        "heading": "A student coordinator explains a missed deadline",
+        "paragraphs": [
+          "This example includes an uncomfortable outcome. A few people still had to wait. Keeping that detail helps the interviewer understand why the process changed."
+        ],
+        "example": "I promised everyone at our workshop a certificate by Friday. I assumed the registration sheet had the names people wanted printed, so I sent it straight to the designer. On Thursday several students spotted mistakes in the preview. I stopped the print run and emailed everyone a form to confirm their names. Most certificates went out on Monday. Two students needed theirs earlier, so I arranged signed confirmation letters for them. For our next event I added a certificate-name field at registration and sent a preview a week before printing. We met that deadline."
+      },
+      {
+        "heading": "Rehearse the question that follows",
+        "paragraphs": [
+          "A practice partner can ask “Why didn’t you check the names earlier?” Explain what assumption you made at the time. Then describe the smallest early check that would have exposed it.",
+          "If you never got a second attempt, describe the corrective step you actually took and distinguish it from what you plan to try. Avoid assigning results to a process you have yet to use."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "question": "Can the story end badly?",
+        "answer": "Yes. Explain how you limited the harm and what you learned even if the original goal remained out of reach."
+      },
+      {
+        "question": "Can a fresher talk about an exam?",
+        "answer": "Yes, especially if you can explain how your study method changed and show how you tested that method later."
+      },
+      {
+        "question": "How much detail should I give about teammates?",
+        "answer": "Give enough context to explain who relied on you. Use roles instead of names and focus on the choices you owned."
+      }
+    ],
+    "tool": "/tools/star-answer-builder"
+  },
+  {
+    "slug": "conflict-with-a-coworker",
+    "title": "How to explain a conflict with a coworker in an interview",
+    "seoTitle": "Conflict With a Coworker Interview Question and Answer",
+    "description": "Practise a conflict interview answer with a disagreement over a deadline. Explain both sides, the decision and how you worked together afterwards.",
+    "keyword": "conflict with a coworker",
+    "summary": "Explain what each person wanted to protect. Recreate the question that helped you understand the disagreement, then describe the decision, any remaining cost and how you worked together afterwards.",
+    "sections": [
+      {
+        "heading": "Give both sides a reasonable goal",
+        "paragraphs": [
+          "Suppose a salesperson promises a customer a new report by Friday. The analyst wants another week to verify a change in the figures. You could describe either person as difficult. A clearer account gives the customer’s meeting date and the risk of sending inconsistent numbers.",
+          "Choose a disagreement where you can explain the other person’s reasoning fairly. Before rehearsing your own version, try telling the story from their side in two sentences. What did they know that you missed?"
+        ]
+      },
+      {
+        "heading": "Reconstruct the turning point",
+        "paragraphs": [
+          "“We communicated and sorted it out” skips the hardest part. Identify the question, document or test that changed what the two of you understood. In the report example, the key question might be “Which figures does the customer need for Friday’s meeting?”",
+          "Explain how you decided which part of the work could move ahead and who needed to approve a change. If you had to escalate, describe the options you took to the decision maker."
+        ]
+      },
+      {
+        "heading": "A worked answer from a reporting analyst",
+        "paragraphs": [
+          "Listen for the distinction between what the analyst agreed to deliver and what the customer still had to wait for."
+        ],
+        "example": "Our account lead wanted a full monthly report by Friday. I was concerned because we’d changed how we counted returns and the totals disagreed. I asked her to walk me through the customer’s agenda. They needed the order volumes for a staffing decision, and those figures had already passed our checks. We agreed to send the verified volumes on Thursday and explain when the returns breakdown would follow. She checked the plan with the customer. I sent the remaining figures on Tuesday, and we added a readiness check before promising the next report."
+      },
+      {
+        "heading": "Practise disagreeing without a tidy ending",
+        "paragraphs": [
+          "Sometimes the decision goes against you. Prepare to explain what you did once the person responsible made the call."
+        ],
+        "steps": [
+          "State one concern you documented and where you recorded it.",
+          "Identify the action you took to support the final decision.",
+          "Explain what evidence would have justified reopening the issue."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "question": "Can I use a disagreement with a manager?",
+        "answer": "Yes. Describe the information you shared, how the manager decided and how you followed through."
+      },
+      {
+        "question": "What if my only example is a group assignment?",
+        "answer": "Explain who owned each part and what the disagreement meant for the shared deadline. Include the actual conversation that moved the work forward."
+      },
+      {
+        "question": "Should I mention an apology?",
+        "answer": "If one was needed, say what you apologised for and what you changed. A specific repair carries more information than a general statement about teamwork."
+      }
+    ],
+    "tool": "/tools/star-answer-builder"
+  },
+  {
+    "slug": "explain-employment-gap",
+    "title": "How to explain an employment gap without oversharing",
+    "seoTitle": "How to Explain an Employment Gap in an Interview",
+    "description": "Prepare a short, accurate career break explanation. See examples for caregiving and a long job search, plus ways to discuss your return to work.",
+    "keyword": "explain an employment gap",
+    "summary": "Give a brief account of the dates, share the reason at a level you are comfortable with and explain your readiness for this specific role. You can keep private details out of the conversation.",
+    "sections": [
+      {
+        "heading": "Check the timeline before writing the answer",
+        "paragraphs": [
+          "Put the month you finished your last role beside the month you started looking again. If those dates differ, you can explain the break and the search separately. This is especially helpful if you spent time caring for family and then several months applying for work.",
+          "Read the dates on your CV and application together. If a short course or occasional freelance assignment overlaps the gap, describe its actual duration and scope. A few weekends of project work can be useful evidence without being described as full-time employment."
+        ]
+      },
+      {
+        "heading": "Returning after a caregiving break",
+        "paragraphs": [
+          "You can describe your reason in one broad phrase. A hiring manager may need to understand your availability for this role. You can answer that directly while keeping family circumstances private."
+        ],
+        "example": "I took a career break last year to care for a family member. I’m available for the weekday schedule we discussed and can start in July. Before my break I handled purchase orders for a distributor. To refresh my spreadsheet skills, I recently rebuilt a sample order tracker and added checks for duplicate invoice numbers. I’d be happy to walk you through it."
+      },
+      {
+        "heading": "Explaining a longer job search",
+        "paragraphs": [
+          "If a search took longer than expected, name a choice that helped you refine your direction. You can be candid about a slow period. Describe a course or project only if you actually completed it."
+        ],
+        "example": "My contract ended in November. I spent the first few months applying to a wide range of operations positions. After a couple of interviews I realised the work I wanted most was coordinating dispatches. I’ve narrowed my search to roles like this one, where I can use my experience with packing lists and courier handovers."
+      },
+      {
+        "heading": "Prepare a boundary and a return to the role",
+        "paragraphs": [
+          "Try a short reply such as “I’d prefer to keep the family details private. I can confirm I’m available for the shifts you listed.” Adjust it to your circumstances."
+        ],
+        "steps": [
+          "Read your timeline aloud and remove details unrelated to the job.",
+          "Prepare one recent example or a previous work sample you have permission to share.",
+          "Check your earliest start date before the call."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "question": "Do I need to justify every month of a career break?",
+        "answer": "A concise timeline is usually easier to follow. Give specific dates when requested and keep them consistent across your application."
+      },
+      {
+        "question": "What if I did no professional training during the gap?",
+        "answer": "Use an example from your last role. You can also demonstrate current skills by completing a small practice task before the interview."
+      },
+      {
+        "question": "Can I say I took personal time?",
+        "answer": "Yes, if that accurately describes the break. Decide in advance how much more detail you are willing to share."
+      }
+    ],
+    "tool": "/tools/resume-checker"
+  },
+  {
+    "slug": "why-are-you-leaving-your-job",
+    "title": "Why are you leaving your current job? Explain the move in plain language",
+    "seoTitle": "Why Are You Leaving Your Current Job? Sample Answers",
+    "description": "Explain a job change without criticising your employer. Find sample answers for limited growth, an unexpected role change and a short tenure.",
+    "keyword": "why are you leaving your current job",
+    "summary": "Describe what changed in your role or what you want to learn next. Connect that reason to a responsibility you have checked in the vacancy, and prepare to explain why the timing makes sense.",
+    "sections": [
+      {
+        "heading": "Turn a private frustration into a work requirement",
+        "paragraphs": [
+          "Write the answer you would give a friend. Then underline the part an interviewer could help you evaluate. If you are tired of late requests, you might want a role with a defined on-call rota. If you are bored with routine reporting, you might want responsibility for investigating the numbers.",
+          "Check whether the new role actually offers that condition. If the vacancy is vague, use the interview to ask about it instead of assuming the new team has solved the problem."
+        ]
+      },
+      {
+        "heading": "When you have reached the limit of your current role",
+        "paragraphs": [
+          "“I want growth” becomes clearer when you can name the work you want to own and explain what you have already tried."
+        ],
+        "example": "I’ve spent two years preparing the weekly sales report. The part I enjoy most is investigating a change and working out what the team should try next. I’ve joined a few review meetings, but the analysis sits with a separate team and there isn’t a transfer opening right now. Your vacancy mentions owning a region’s performance review. That’s the responsibility I’d like to take on."
+      },
+      {
+        "heading": "When the job changed soon after you joined",
+        "paragraphs": [
+          "A short tenure can raise a reasonable question about whether the same mismatch might happen again. Describe what changed and how you are checking the fit this time."
+        ],
+        "example": "I joined to support customer onboarding. A month later our team was reorganised, and most of my week now goes into outbound sales. I’ve learned a lot about starting conversations, but I want to work with customers through setup and training. Could you tell me how much of this position involves onboarding compared with prospecting?"
+      },
+      {
+        "heading": "Prepare for a counteroffer question",
+        "paragraphs": [
+          "Imagine your current employer offered a higher salary tomorrow. Which reason for moving would remain? If pay is the main reason, be straightforward about the level of responsibility and compensation you are seeking."
+        ],
+        "steps": [
+          "Write one thing you appreciate about your present role.",
+          "Name one change you want in the next position.",
+          "Prepare a question that reveals whether the new team can offer it."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "question": "Should I mention a difficult manager?",
+        "answer": "Discuss a specific working condition, such as how priorities were set or feedback was delivered. Leave personal judgements out."
+      },
+      {
+        "question": "What if my position was eliminated?",
+        "answer": "Say that the position was eliminated if that is what happened. Give a short description of your previous responsibilities and what you want to do next."
+      },
+      {
+        "question": "Can I mention a shorter commute?",
+        "answer": "Yes. Explain the practical difference and confirm the expected office schedule so both sides understand whether the role fits."
+      }
+    ],
+    "tool": "/tools/mock-interview"
+  },
+  {
+    "slug": "questions-to-ask-interviewer",
+    "title": "Questions to ask an interviewer when you have five minutes left",
+    "seoTitle": "Questions to Ask an Interviewer by Interview Stage",
+    "description": "Choose useful questions for a recruiter, manager or future teammate. Practise follow-ups that reveal expectations, support and day-to-day work.",
+    "keyword": "questions to ask an interviewer",
+    "summary": "Use the last few minutes to resolve the biggest uncertainty you still have about the role. Choose a question the person in front of you can answer and listen for a concrete example before moving on.",
+    "sections": [
+      {
+        "heading": "Ask the recruiter about boundaries and timing",
+        "paragraphs": [
+          "A recruiter can often clarify how the role is structured, which location the team works from and what happens next. If a detail would change your decision to continue, raise it early enough for both sides to use the answer.",
+          "For example, a vacancy might mention rotational shifts without explaining the pattern. Ask how often the schedule changes and how far in advance the team receives it. If the recruiter needs to check, ask who can confirm it at the next stage."
+        ],
+        "example": "You mentioned that the team supports customers in two regions. How are evening shifts divided, and how much notice do people get before the rota changes?"
+      },
+      {
+        "heading": "Ask the manager how they judge good work",
+        "paragraphs": [
+          "A question about success is more useful if it includes a time frame. Listen for the first task, the standard of work and who will review it. If the manager describes a broad goal, follow up with a request for a recent example."
+        ],
+        "example": "What would you like the person you hire to handle independently by the end of the first month? Could you walk me through a piece of work that met that standard recently?"
+      },
+      {
+        "heading": "Ask a future teammate about a real handover",
+        "paragraphs": [
+          "Day-to-day collaboration becomes easier to picture when someone describes a recent decision. Pick a point where your work would depend on theirs. A designer might ask what happens when a developer spots a problem with a screen during implementation. A support associate might ask how a case passes between shifts."
+        ],
+        "example": "Could you tell me about the last time an urgent customer issue came in near the end of a shift? How did you decide who would keep the customer updated?"
+      },
+      {
+        "heading": "Build a two-question shortlist",
+        "paragraphs": [
+          "Before the call, write down three things you would need to know before accepting the job. Cross out anything the interviewer explains during the conversation."
+        ],
+        "steps": [
+          "Choose the unanswered question most likely to change your decision.",
+          "Prepare one follow-up that asks for a recent example.",
+          "Leave time to check the next step and when to expect an update."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "question": "What if the interviewer has covered everything?",
+        "answer": "Mention one useful detail you learned. You can ask whether there is anything about your experience they would like you to clarify before closing."
+      },
+      {
+        "question": "Can I ask about salary in the first conversation?",
+        "answer": "Yes. A recruiter is a reasonable person to ask about the budgeted range and which parts of compensation are fixed or variable."
+      },
+      {
+        "question": "Should I ask each panel member a question?",
+        "answer": "Only if time allows. Address the person closest to the topic and invite others to add a different perspective."
+      }
+    ],
+    "tool": "/tools/mock-interview"
+  },
+  {
+    "slug": "prioritise-competing-deadlines",
+    "title": "How do you prioritise competing deadlines? Work through a busy morning",
+    "seoTitle": "How Do You Prioritise Competing Deadlines? Sample Answer",
+    "description": "Practise ranking three urgent requests, explaining the trade-off and renegotiating a deadline. See how to respond when new information arrives.",
+    "keyword": "prioritise competing deadlines",
+    "summary": "Identify the consequence of waiting, check which commitments are genuinely fixed and say who needs an update. A good answer also explains what new information would make you change the order.",
+    "sections": [
+      {
+        "heading": "Try this three-request exercise",
+        "paragraphs": [
+          "You arrive at work with a supplier order due before the morning collection, a manager asking for a slide for an afternoon meeting and a teammate unable to open a shared file. All three messages say “urgent”. What would you do first?",
+          "Before choosing an order, ask when the courier closes the collection list, what the teammate needs the file for and whether the manager requires a finished slide or just a figure. Each answer can change the plan."
+        ]
+      },
+      {
+        "heading": "Explain your order out loud",
+        "paragraphs": [
+          "Suppose the courier closes the list in twenty minutes, the file is needed for a routine check later today and the manager needs one confirmed figure by lunch. The courier deadline is the hardest to recover if missed."
+        ],
+        "steps": [
+          "Confirm the order details and submit it before the cutoff.",
+          "Acknowledge both other requests with realistic update times.",
+          "Check the file issue with its owner and confirm the teammate can continue.",
+          "Send the verified figure by lunch and ask whether any further presentation work is needed."
+        ]
+      },
+      {
+        "heading": "A sample answer with an actual trade-off",
+        "paragraphs": [
+          "For a question about past behaviour, use your own example. This illustration shows how a candidate can explain what they postponed and who agreed."
+        ],
+        "example": "On our busiest dispatch day, I had an order cutoff coming up and my manager wanted a presentation updated. I checked which part she needed for the meeting. It turned out she needed the final shipment count, which I could only confirm after the order went through. I submitted the order, checked the receipt and sent her the count. We agreed I’d tidy the remaining slides after lunch. That gave her time to check the number before the meeting."
+      },
+      {
+        "heading": "Change one fact and run the exercise again",
+        "paragraphs": [
+          "Now imagine the locked file contains the delivery address for that same order. The file issue has become a dependency. You might ask an authorised colleague to resolve access while you prepare the remaining order details.",
+          "If two commitments truly cannot both be met, explain the conflict to the person responsible for the decision. Offer a choice, give the consequence of each option and communicate the agreed change to everyone affected."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "question": "Should I always start with the quickest task?",
+        "answer": "A quick task can be a good first move if it unblocks someone and leaves enough time for a fixed deadline. Check the consequences before deciding."
+      },
+      {
+        "question": "What if two managers give conflicting instructions?",
+        "answer": "Show both requests, the capacity available and what would slip. Ask the relevant decision maker to confirm the order and share that decision with both managers."
+      },
+      {
+        "question": "Should I name a planning tool?",
+        "answer": "Mention it if it helps explain how you track commitments. The interviewer still needs to hear why you put one request ahead of another."
+      }
+    ],
+    "tool": "/tools/star-answer-builder"
+  },
+  {
+    "slug": "first-90-days-interview-answer",
+    "title": "What would you do in your first 90 days? Build a realistic plan",
+    "seoTitle": "First 90 Days Interview Answer and 30-60-90 Day Plan",
+    "description": "Turn a job description into a first 90 days interview answer with a learning plan, a small project and a practical way to review progress.",
+    "keyword": "first 90 days interview answer",
+    "summary": "Choose a responsibility from the vacancy. Describe what you need to learn in the first month, what you could own in the second and how you would review a small improvement with the team by day 90.",
+    "sections": [
+      {
+        "heading": "Days 1 to 30 — learn how work reaches the customer",
+        "paragraphs": [
+          "Imagine you are joining a customer onboarding team. Before suggesting changes, follow one customer from their first welcome email to their first successful setup. Ask who owns each handover and where the team records a stalled account.",
+          "Give the interviewer something they could inspect at the end of the month. For example, offer to draw a one-page map of the onboarding steps, check it with a teammate and use it to handle a supervised setup."
+        ]
+      },
+      {
+        "heading": "Days 31 to 60 — take responsibility for a defined task",
+        "paragraphs": [
+          "Choose work that a new hire could reasonably own after the expected training. A support associate might take a small set of standard cases. A developer might maintain one report or fix a recurring issue with a colleague reviewing the change.",
+          "Describe the boundary of that ownership. In onboarding, you could run a routine setup independently while referring unusual account permissions to the team lead. Say when you would ask for feedback and how you would use it."
+        ]
+      },
+      {
+        "heading": "Days 61 to 90 — test one improvement",
+        "paragraphs": [
+          "A small experiment makes your plan easier to discuss. If customers repeatedly miss a setup step, try a clearer reminder with approval. Check whether fewer people need help with that step and whether the reminder creates confusion elsewhere."
+        ],
+        "example": "In my first month I’d shadow two onboarding calls and map the steps with the team. By the second month I’d aim to handle routine setups and review a few cases with my manager each week. If we keep seeing the same setup question, I’d test a shorter instruction with a small group in month three. I’d compare the follow-up questions with earlier cases and share the results before suggesting a wider change."
+      },
+      {
+        "heading": "Adapt the plan during the interview",
+        "paragraphs": [
+          "Treat the timeline as a proposal. If the interviewer explains that training lasts eight weeks, move independent ownership later and describe what progress during training would look like."
+        ],
+        "steps": [
+          "Write one deliverable for each month.",
+          "Mark the assumptions that need confirmation, such as access, approvals or training time.",
+          "Ask “Which of these would be most valuable to your team by the end of the first quarter?”"
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "question": "Can I promise a percentage improvement?",
+        "answer": "Only if you have enough information to justify it. Otherwise explain which baseline you would measure and how you would agree on a target."
+      },
+      {
+        "question": "How should a fresher answer?",
+        "answer": "Include a supervised task, the feedback you would request and a similar task you hope to handle independently later."
+      },
+      {
+        "question": "Do I need to bring a presentation?",
+        "answer": "Follow the instructions for your interview. For a verbal question, a short outline with one example per month is usually enough."
+      }
+    ],
+    "tool": "/tools/resume-questions"
+  }
+]

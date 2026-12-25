@@ -1,3 +1,4 @@
+import { trackLiveCompletion } from "./meta-pixel";
 import { api, ApiError, messageOf, post, streamApi } from "./api";
 import { AudioCapture, type AudioMode } from "./capture";
 import { parseLiveMessage, websocketUrl, type LiveMessage } from "./protocol";
@@ -814,7 +815,10 @@ export class LiveController {
         let ended: Session | null = null;
         if (this.browserMode && this.browserRecord === "device") ended = stopStoredSession(id);
         else ended = await api<Session>(`/sessions/${encodeURIComponent(id)}/stop`, { ...post(), keepalive: true });
-        if (ended) this.onSession(ended);
+        if (ended) {
+          this.onSession(ended);
+          if (!this.browserMode && ended.status === "ended") trackLiveCompletion();
+        }
       } catch (error) {
         this.notify({ type: "local", error: `Capture is stopped. Session status could not be saved: ${messageOf(error)}` });
       }

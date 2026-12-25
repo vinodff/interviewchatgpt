@@ -14,3 +14,4 @@
   content-visibility: auto;
   contain-intrinsic-size: auto 720px;
 }
+.home-page .practice-entry{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;padding-block:35px;border-block:1px solid #c8dccd}.practice-entry h2{font-size:clamp(23px,3vw,32px);letter-spacing:-.03em;font-weight:620}.practice-entry p{font-size:16px;line-height:1.6;color:#486257;margin-top:6px;max-width:640px}

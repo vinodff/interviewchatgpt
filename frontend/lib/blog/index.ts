@@ -1,3 +1,4 @@
+import { practiceGuides } from "./practice-guides";
 import type { BlogCategory, BlogPost } from "./types";
 import { post as aiInterviewAssistant } from "./posts/ai-interview-assistant";
 import { post as parakeetAlternatives } from "./posts/parakeet-ai-alternatives";
@@ -32,6 +33,7 @@ export const posts: readonly BlogPost[] = [
   freeAssistant,
   salaryExpectations,
   onlineTips,
+  ...practiceGuides,
 ];
 
 export function postPath(slug: string): string {
@@ -48,12 +50,13 @@ export function relatedPosts(slug: string, count = 3): BlogPost[] {
   if (!current) return [];
   const others = posts.filter(post => post.slug !== slug);
   const sameCategory = others.filter(post => post.category === current.category);
+  const offset = posts.filter(post => post.category === current.category).indexOf(current);
   const rest = others.filter(post => post.category !== current.category);
-  return [...sameCategory, ...rest].slice(0, count);
+  return [...sameCategory.slice(offset), ...sameCategory.slice(0,offset), ...rest].slice(0, count);
 }
 
 export function postsByCategory(): { category: BlogCategory; posts: BlogPost[] }[] {
-  const order: BlogCategory[] = ["AI interview tools", "Interview answers", "Interview tips"];
+  const order: BlogCategory[] = ["AI interview tools", "Interview answers", "Interview tips", "Campus placements", "Behavioural interviews", "Technical interviews"];
   return order.map(category => ({ category, posts: posts.filter(post => post.category === category) })).filter(group => group.posts.length > 0);
 }
 

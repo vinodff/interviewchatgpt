@@ -4,6 +4,9 @@ import type { BlogPost } from "../types";
 
 function Body() {
   return <>
+    <h2 id="clarify">What if the recruiter quotes one total?</h2>
+    <SampleAnswer label="Clarifying a salary range"><p>“Could you break the package down into fixed salary, variable pay and any joining bonus? I’d like to compare the recurring part with the range we discussed.”</p></SampleAnswer>
+    <p>Write each component on its own line. A joining payment changes the first year, while a target bonus depends on its conditions. Use the <Link href="/blog/questions-to-ask-interviewer">questions to ask your interviewer</Link> to clarify the responsibilities before settling on a range.</p>
     <h2 id="why-they-ask">Why interviewers ask</h2>
     <p>Usually for one practical reason: to check that you and the company are in the same range before anyone spends more time. It is not a trick question, but the first number said out loud tends to anchor the rest of the conversation. That is why it pays to prepare.</p>
 
@@ -57,7 +60,7 @@ export const post: BlogPost = {
   category: "Interview answers",
   keywords: ["what are your salary expectations answer", "salary expectations interview", "expected ctc answer", "how to answer salary expectations"],
   published: "2026-11-29",
-  updated: "2026-11-29",
+  updated: "2026-12-25",
   readingMinutes: 5,
   summary: "Research the market range for the role and city before the interview, then give a range whose lower end is a little above your minimum. In India, say whether you mean CTC or fixed pay, answer honestly about your current CTC, and base your number on the new role, not just a fixed hike.",
   faq: [

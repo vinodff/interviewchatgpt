@@ -42,6 +42,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       <HomeHeroIntro platform={platform} />
       <div className="home-product-scroll" data-scroll-layer="hero"><div className="home-product-stage" data-reveal data-reveal-delay="100"><ProductPreview /></div></div>
     </section>
+    <div className="landing-container practice-entry">
+      <div><h2>Try a free practice tool</h2><p>Check a resume, practise a mock interview or build a STAR answer. No sign-up needed.</p></div>
+      <Link className="button button-primary" href="/tools">Explore free tools <ArrowRight size={17} /></Link>
+    </div>
     <SessionDirectory />
     <DemoReels />
     <HomeFeatureTour />

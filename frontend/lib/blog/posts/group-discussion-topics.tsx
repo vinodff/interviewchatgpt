@@ -55,6 +55,7 @@ const topics = [
 
 function Body() {
   return <>
+    <p>Practise a single skill per round. Choose an <Link href="/blog/how-to-start-a-group-discussion">opening line</Link>, then let a partner challenge you. Try <Link href="/blog/how-to-disagree-in-a-group-discussion">disagreeing without interrupting</Link> and finish with a <Link href="/blog/group-discussion-summary">balanced summary</Link>.</p>
     <h2>How to start a group discussion in a placement round</h2>
     <p>Pick one decision the group can make. For the first topic, that decision could be what help a teacher should allow. State your view, explain one consequence and invite a different perspective. Leave the next person a question they can actually answer.</p>
     <Callout title="A six-minute practice round">
@@ -94,7 +95,7 @@ export const post: BlogPost = {
   category: "Interview tips",
   keywords: ["group discussion topics", "GD topics with answers", "campus placement GD", "how to start a group discussion"],
   published: "2026-12-24",
-  updated: "2026-12-24",
+  updated: "2026-12-25",
   readingMinutes: 6,
   summary: "Start a group discussion with a clear opinion and a concrete example. Then listen for a point you can build on or question. Each practice topic below includes an opening, an objection and a possible reply so you can rehearse with a partner.",
   faq: [

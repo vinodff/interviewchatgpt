@@ -1,0 +1,538 @@
+[
+  {
+    "slug": "sql-joins-interview-questions",
+    "title": "SQL joins interview questions with a missing-customer puzzle",
+    "seoTitle": "SQL Joins Interview Questions With Worked Examples",
+    "description": "Trace a left join by hand, count orders correctly and explain why a filter can hide customers in this worked SQL interview exercise.",
+    "keyword": "SQL joins interview questions",
+    "summary": "A left join keeps every row from the left table. To count paid orders for every customer, join only the matching paid orders and count a non-null order ID. Trace a customer with zero orders before you write the query.",
+    "sections": [
+      {
+        "heading": "Predict the rows before writing SQL",
+        "paragraphs": [
+          "You have a customer table with Asha, Ben and Chen. Their IDs are 1, 2 and 3. Asha placed two paid orders, Ben placed one cancelled order and Chen has never placed an order. The interviewer wants the number of paid orders per customer, including zeroes.",
+          "Start with the output. You need three rows, one per customer ID. If two customers share a name, grouping by name alone could combine them. Ask whether order IDs are unique and whether the orders table stores one row per order or one row per item."
+        ],
+        "example": "“I expect Asha to have two, Ben zero and Chen zero. Ben is the interesting case because he has an order, just none that qualify.”"
+      },
+      {
+        "heading": "Put the paid condition where matches are chosen",
+        "paragraphs": [
+          "Start from customers and left join orders. Include both the customer ID match and the paid condition in the join. Each customer with no qualifying order gets a row with empty order columns. Group those rows by customer ID."
+        ],
+        "example": "SELECT c.id, COUNT(o.id) AS paid_orders FROM customers c LEFT JOIN orders o ON o.customer_id = c.id AND o.status = 'paid' GROUP BY c.id",
+        "steps": [
+          "Draw the four joined rows. Two contain Asha’s actual order IDs. Ben and Chen each have a null order ID.",
+          "COUNT(o.id) skips both nulls. COUNT(*) would give Ben and Chen one each.",
+          "Move the paid condition to WHERE and trace the same input. Both zero-count customers disappear."
+        ]
+      },
+      {
+        "heading": "Handle the interviewer’s extra table",
+        "paragraphs": [
+          "Suppose the interviewer now asks for total items as well. Asha bought three different items in one order and one in the other. Each item occupies its own row. Joining item rows directly could turn two paid orders into four rows.",
+          "One option is to aggregate quantities by order ID first, then attach a single item total to each paid order. Discuss whether a paid order can exist before item details arrive. Keep that order in the count if the business rule requires it."
+        ],
+        "example": "“I’d check the order count before and after adding item totals. Asha’s count should stay at two even when I add another line to her first order.”"
+      }
+    ],
+    "faq": [
+      {
+        "question": "When would an inner join be enough?",
+        "answer": "Use it when customers without matching paid orders should be omitted. In this example only Asha would appear."
+      },
+      {
+        "question": "Can I add OR o.id IS NULL to the WHERE condition?",
+        "answer": "That restores Chen, but Ben matched a cancelled order and has a real order ID. He would still disappear."
+      },
+      {
+        "question": "How would I return just customers with zero paid orders?",
+        "answer": "Keep the left join restricted to paid orders and add HAVING COUNT(o.id) = 0 after grouping. A NOT EXISTS check is another option."
+      }
+    ],
+    "tool": "/tools/mock-interview"
+  },
+  {
+    "slug": "python-debugging-interview-questions",
+    "title": "A Python debugging interview exercise about a list that remembers",
+    "seoTitle": "Python Debugging Interview Questions About Shared State",
+    "description": "Debug a Python function that leaks items between calls. Practise explaining mutable defaults, ownership, regression tests and the smallest safe fix.",
+    "keyword": "Python debugging interview questions",
+    "summary": "When a Python function returns an item from an earlier call, reproduce it with two calls in one process. Check whether both calls share the same list, then decide who should own that list.",
+    "sections": [
+      {
+        "heading": "Recreate a two-call failure",
+        "paragraphs": [
+          "Imagine a function named add_tag. It receives a tag and an optional list called tags. The function appends the tag, then returns that list. The author set the default for tags to an empty list.",
+          "A test for a single tag passes in isolation. When the full test suite runs, a second test receives two tags. Before speculating about test order, ask for two successive calls with no explicit list."
+        ],
+        "steps": [
+          "Call add_tag with 'blue' and save the result as first. Inspect it immediately.",
+          "Call add_tag with 'green' and save the result as second. Inspect both variables again.",
+          "Check whether first is second. Identity answers a different question from equality here."
+        ],
+        "example": "“I expect first to contain just blue. If it gains green after I make the second call, I’ll check whether both names point to one mutable object.”"
+      },
+      {
+        "heading": "Explain why the default survives",
+        "paragraphs": [
+          "Python evaluates the default expression when it defines the function. The empty list exists before the first call. Each call that omits tags receives that same list, and append changes it in place.",
+          "Use None as the default when it can signal that the caller omitted a list. Inside the function, create a new empty list only when tags is None. The caller can still pass a list deliberately to collect several results."
+        ],
+        "example": "“I’d avoid using tags or an empty list here. An explicitly supplied empty list is false in a condition, so that shortcut would replace a list the caller expects me to update.”"
+      },
+      {
+        "heading": "Test both sides of the contract",
+        "paragraphs": [
+          "A good regression test checks the first result again after making the second call. It should still contain only blue. Also verify that the second result contains only green. Run both calls in the same test so the failure does not depend on which other tests ran earlier.",
+          "Change the requirement. The caller now wants its original list left untouched. Ask what copying should mean if a tag can itself be a mutable object. For simple string tags, a shallow copy before appending is enough."
+        ],
+        "steps": [
+          "Pass a named empty list and assert whether the returned list should be that same object.",
+          "Repeat with a list containing an older tag. Check its contents after the function returns."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "question": "Why does restarting the program appear to help?",
+        "answer": "Defining the function again creates a fresh default list. Subsequent calls can still share that new list."
+      },
+      {
+        "question": "Would a tuple default solve this example?",
+        "answer": "A tuple has no append method. You could build a fresh list from it if the agreed result is a new list."
+      },
+      {
+        "question": "What if None is a meaningful value?",
+        "answer": "Choose a separate sentinel object to represent an omitted argument. Check its identity before creating a fresh list."
+      }
+    ],
+    "tool": "/tools/resume-questions"
+  },
+  {
+    "slug": "java-collections-interview-questions",
+    "title": "Java collections interview questions on the order of a ticket queue",
+    "seoTitle": "Java Collections Interview Questions With a Queue Exercise",
+    "description": "Choose between a list, set, map and deque for a Java help desk queue. Work through duplicate tickets, updated details and ordering rules.",
+    "keyword": "Java collections interview questions",
+    "summary": "Choose the Java collection after deciding what makes an item unique, what order matters and which operation happens most often. A help desk queue illustrates why a change in one requirement can change the design.",
+    "sections": [
+      {
+        "heading": "Start with three ticket arrivals",
+        "paragraphs": [
+          "A support desk receives tickets T7, T2 and T7 in that order. The second T7 is a retry. Staff want to see each open ticket once, ordered by its first arrival. Ask the interviewer whether the display should read T7 then T2, or T2 then T7.",
+          "An ArrayList can keep arrival order, but adding everything records the retry twice. A HashSet can suppress duplicate IDs but offers no guarantee about iteration order. A TreeSet with natural string ordering would sort these IDs, moving T2 ahead of T7."
+        ],
+        "example": "“If the view only needs ticket IDs, I’d try a LinkedHashSet of strings. It preserves insertion order. Adding T7 again leaves its original place in the queue.”"
+      },
+      {
+        "heading": "Add a requirement for updated details",
+        "paragraphs": [
+          "Now each arrival contains a ticket ID and a description. On a retry, keep the more recent description without moving the ticket. Ask whether recent means the latest arrival or the greatest version number. An older message can arrive late.",
+          "For latest arrival, an insertion-ordered LinkedHashMap keyed by ID can replace the value for an existing key while keeping its position. That makes the expected behaviour easy to demonstrate. An access-ordered map would change the ordering rules."
+        ],
+        "steps": [
+          "Insert T7 with “printer offline” and T2 with “cannot sign in”.",
+          "Replace T7’s value with “printer online, jobs stuck”.",
+          "Read T7, then iterate the entries. Check that the updated T7 still appears first."
+        ]
+      },
+      {
+        "heading": "Separate the waiting line from the history",
+        "paragraphs": [
+          "After staff close T7, a new report with the same ID arrives. Should it reopen the original ticket or join the end of the waiting line? If it belongs at the end, removing the old key before inserting the new entry gives T2 followed by T7.",
+          "For a queue that simply delivers every arrival, an ArrayDeque with addLast and pollFirst may be enough. If you also keep a set of pending IDs, talk through what happens when an ID leaves the deque. Two structures introduce a consistency obligation."
+        ],
+        "example": "“I’m assuming one thread handles these events. If two workers claim the same ticket concurrently, I’d define how the claim is made atomic before choosing a shared implementation.”"
+      }
+    ],
+    "faq": [
+      {
+        "question": "Why use a string ID as the map key?",
+        "answer": "It gives each ticket a stable identity even if staff edit the description. Confirm that IDs are unique across the relevant queues."
+      },
+      {
+        "question": "What if two ticket objects have the same ID?",
+        "answer": "A set of objects uses their equality rules. If ID defines equality in a hash-based set, implement compatible equals and hashCode methods using stable fields."
+      },
+      {
+        "question": "How should I discuss lookup costs?",
+        "answer": "A list scan can check every ticket. A hash-based lookup usually needs far fewer comparisons with well-distributed hashes. Also consider the cost of retaining insertion order."
+      }
+    ],
+    "tool": "/tools/mock-interview"
+  },
+  {
+    "slug": "react-state-interview-questions",
+    "title": "React state interview questions about a counter that skips clicks",
+    "seoTitle": "React State Interview Questions on Queued Updates",
+    "description": "Predict what happens when a React click handler sets state three times, then explain updater functions, stale values and a delayed cart action.",
+    "keyword": "React state interview questions",
+    "summary": "State read inside a React event handler belongs to the render that created the handler. When several updates depend on earlier ones, pass updater functions so React can apply them in sequence.",
+    "sections": [
+      {
+        "heading": "Predict the first click",
+        "paragraphs": [
+          "A quantity picker displays 2. Its “Add three” button calls setCount(count + 1) three times in the same handler. The interviewer asks for two predictions. What will a log of count at the end of the handler show? What will the customer see after the update?",
+          "Write out the value of each argument before describing React. The handler read 2 from its render, so all three calls request 3. Logging count inside that handler still shows 2. Once those updates have been applied, the display shows 3."
+        ],
+        "example": "“Each call is asking for the same replacement value. For a fixed increase of three, I can express the whole operation as one update using the previous value plus three.”"
+      },
+      {
+        "heading": "Trace a mixed update queue",
+        "paragraphs": [
+          "Now the interviewer replaces the three calls with instructions to add one, set the count to ten, then double it. The first and third instructions use updater functions. Start from 2 and explain the value that each function receives."
+        ],
+        "steps": [
+          "The first updater takes 2 and returns 3.",
+          "The replacement sets the pending value to 10.",
+          "The last updater receives 10 and returns 20. The next display should read 20."
+        ],
+        "example": "“If I move the replacement to the end, it wins and the next display reads ten. I’d keep side effects such as sending an order out of these updater functions.”"
+      },
+      {
+        "heading": "Apply the idea to a delayed cart action",
+        "paragraphs": [
+          "A shopper has two apples. They schedule an extra apple to be added in a few seconds, then immediately change the quantity to five. Should the delayed action produce three or six? This is a question about what the button promised.",
+          "If it promised one more apple at execution time, use a functional update against the latest pending quantity. If it promised to restore a saved selection, storing the original quantity may be exactly right. Ask what should happen if the shopper deletes the item while the timer runs."
+        ],
+        "steps": [
+          "Write a test that schedules the addition, changes the quantity and advances the timer.",
+          "Repeat with the item removed. Confirm the product rule before allowing an old callback to recreate it."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "question": "Does every setCount call require an updater?",
+        "answer": "A replacement is fine when you already know the desired value, such as resetting a counter to zero."
+      },
+      {
+        "question": "Can I read the updated count by awaiting the setter?",
+        "answer": "A useState setter does not return a promise for the next render. Check the resulting UI or calculate the value you need in the handler."
+      },
+      {
+        "question": "Why might a delayed callback use an older value?",
+        "answer": "A callback can retain the values in scope when it was created. Decide which inputs should stay fixed and which should use the latest state."
+      }
+    ],
+    "tool": "/tools/mock-interview"
+  },
+  {
+    "slug": "caching-system-design-interview",
+    "title": "Design a cache for a ticket event page without overselling seats",
+    "seoTitle": "Caching System Design Interview With a Ticket Sale",
+    "description": "Work through a ticket sale design with cache keys, expiry, simultaneous misses and a checkout that verifies seat availability before booking.",
+    "keyword": "caching system design interview",
+    "summary": "Start a caching discussion by naming the decision each read supports. A venue description can be briefly stale. A seat reservation needs an authoritative check and a way to prevent two buyers from claiming the same seat.",
+    "sections": [
+      {
+        "heading": "Decide which reads may be stale",
+        "paragraphs": [
+          "A concert goes on sale at noon. The event page shows a poster, venue details, the number of available seats and a button to reserve a seat. Ask how quickly a venue change must be visible and whether the seat count may be approximate.",
+          "For this exercise, the organiser accepts a minute of delay for venue details and a few seconds for a labelled availability estimate. The checkout must never confirm the same seat twice. Treat those as three separate contracts."
+        ],
+        "example": "“I’d cache the public description by event ID and language, adding a performance ID when show times differ. A buyer’s personal hold status should stay out of that shared response.”"
+      },
+      {
+        "heading": "Estimate the traffic reaching storage",
+        "paragraphs": [
+          "Suppose the public description receives 8,000 reads per second and a cache hit serves the entire description. At a 95% hit rate, 5% of reads still miss. That is 400 misses per second, assuming a steady distribution. Ask whether the database can handle those reads alongside bookings.",
+          "An average hides the moment a popular key expires. Hundreds of readers can miss together and all try to fetch the same description. Let one request refresh that key while other requests wait briefly or receive a permitted older copy. Bound the wait in case the refresh fails."
+        ],
+        "steps": [
+          "Recalculate at an 80% hit rate. The storage path now faces 1,600 misses each second.",
+          "Explain why spreading expiry times across many keys helps a batch expiry but leaves a single popular key vulnerable."
+        ]
+      },
+      {
+        "heading": "Walk two buyers through the last seat",
+        "paragraphs": [
+          "Both browsers see one available seat. Each sends a reservation request. The booking store performs a conditional change from available to held, checking the result as part of the transaction. Only the successful buyer receives the hold. The other sees an updated message.",
+          "After the write commits, refresh or invalidate the availability estimate. Consider a slow refresh that began earlier and could overwrite a newer value. A version check can reject older snapshots. The booking decision must remain safe even when that cache update fails."
+        ],
+        "example": "“I’d test two simultaneous requests, then repeat with the cache unavailable. I want to see exactly one successful hold and a clear explanation for the second customer.”"
+      }
+    ],
+    "faq": [
+      {
+        "question": "What would you monitor during a sale?",
+        "answer": "Track origin reads, misses for the hottest keys, refresh duration, response latency and conflicts at reservation time. Compare the peak with normal traffic."
+      },
+      {
+        "question": "What if the description service goes down?",
+        "answer": "Serve an older public description only within an agreed freshness window. If the event may be cancelled, explain how that change reaches buyers."
+      },
+      {
+        "question": "Why use separate keys for different languages?",
+        "answer": "A shared key could send one visitor another language’s description. Include any dimension that changes the public response."
+      }
+    ],
+    "tool": "/tools/resume-questions"
+  },
+  {
+    "slug": "rest-api-design-interview",
+    "title": "REST API design interview practice with a duplicate booking",
+    "seoTitle": "REST API Design Interview on Retries and Bookings",
+    "description": "Design a workshop booking endpoint, handle a lost response and explain what the client sees when two people request the final seat at once.",
+    "keyword": "REST API design interview",
+    "summary": "A booking endpoint needs an explicit retry contract. Give one booking attempt a stable request key, keep the outcome with the booking and protect seat capacity with a separate atomic check.",
+    "sections": [
+      {
+        "heading": "Write the first round trip",
+        "paragraphs": [
+          "A user books a seat in a workshop from a phone. The app sends the request, the server saves the booking and the network drops before the response arrives. The phone displays a retry button. What should happen when the user taps it?",
+          "Start with the successful interaction. The client sends a POST to /workshops/42/bookings. The server identifies the signed-in user, checks access and validates the request. A new booking returns 201 Created, a booking ID and a Location header pointing to the booking resource."
+        ],
+        "example": "“I’d like the customer to see one booking after a timeout. I need to distinguish a retry of the first request from a new request the customer deliberately started.”"
+      },
+      {
+        "heading": "Define what counts as the same request",
+        "paragraphs": [
+          "Have the client generate one idempotency key for this attempt and reuse it across retries. Scope the key to the user and operation. Keep a record of the relevant request inputs and the outcome so the service can tell a genuine repeat from a different request.",
+          "A lookup followed by an unprotected insert is vulnerable to two simultaneous retries. In this exercise the service can use a unique constraint and one database transaction to store the key, seat change and booking. A second request should wait for a bounded time or receive a documented in-progress response."
+        ],
+        "steps": [
+          "Retry the same key with identical details after success. Return the original booking ID.",
+          "Reuse that key for a different seat count. Report a conflict and leave the first booking alone.",
+          "Ask how long a client may retry. Document the retention window and what happens after it expires."
+        ]
+      },
+      {
+        "heading": "Change the problem to two customers",
+        "paragraphs": [
+          "The interviewer gives two customers different keys. Both ask for the last place. The retry contract lets both requests proceed because they are independent attempts.",
+          "A conditional update can decrement the remaining count only when the requested quantity is available. Check the affected row count and commit the booking with the decrement. If no places remain, return a documented conflict, such as HTTP 409, and invite the client to refresh availability."
+        ],
+        "example": "“My integration test sends both requests at once. I’d inspect the responses and then query storage. There should be one booking and zero places remaining.”"
+      }
+    ],
+    "faq": [
+      {
+        "question": "Does POST guarantee safe retries?",
+        "answer": "POST alone provides no such promise. Describe the behaviour the service implements and how clients supply a stable key."
+      },
+      {
+        "question": "What if each person can register only once?",
+        "answer": "Add a business rule enforcing uniqueness for that workshop and attendee. A second attempt with a fresh key must still obey it."
+      },
+      {
+        "question": "How should the client handle a timeout?",
+        "answer": "Keep the original request key, use a bounded retry policy and show a way to look up the booking before the customer starts another attempt."
+      }
+    ],
+    "tool": "/tools/mock-interview"
+  },
+  {
+    "slug": "qa-testing-interview-questions",
+    "title": "QA testing interview questions about a coupon that works twice",
+    "seoTitle": "QA Testing Interview Questions With Coupon Test Cases",
+    "description": "Turn a one-use coupon rule into boundary tests, a concurrency check and a reproducible bug report for a practical QA interview.",
+    "keyword": "QA testing interview questions",
+    "summary": "Start with a written example of when a coupon should work. Then change one condition at a time, including the amount, account, expiry and order status. Verify the final amount the customer actually pays.",
+    "sections": [
+      {
+        "heading": "Make a vague rule testable",
+        "paragraphs": [
+          "The interviewer asks how you would test a coupon worth ₹100 on orders of at least ₹500, usable once per customer. Ask what counts towards the threshold, how a customer is identified and when a coupon becomes used.",
+          "For this exercise the minimum is the item subtotal before delivery fees. The customer is a signed-in account. The coupon becomes used when the order is confirmed, and it expires at midnight in the shop’s local time. Orders use whole rupees. Repeat those assumptions before listing cases."
+        ],
+        "example": "“If the basket holds ₹490 of items and ₹20 of delivery, I’d expect the coupon to fail. The overall amount is ₹510 but the qualifying subtotal is still ₹490.”"
+      },
+      {
+        "heading": "Build a short list of revealing tests",
+        "paragraphs": [
+          "Use a fresh account for each independent success case. Otherwise the one-use rule can make a valid boundary test fail for the wrong reason. For each case, check the order summary and the saved order total as well as the message on the screen."
+        ],
+        "steps": [
+          "With free delivery, try ₹499, ₹500 and ₹501. Expect final amounts of ₹499, ₹400 and ₹401.",
+          "Apply the coupon at ₹600, then remove an item worth ₹150. The discount should disappear when the subtotal drops to ₹450.",
+          "Cancel before confirmation and try again. After a successful order, try a second order on the same account.",
+          "Test immediately before midnight and exactly at midnight using a controlled clock. Record the shop’s time zone."
+        ]
+      },
+      {
+        "heading": "Report a failure another tester can reproduce",
+        "paragraphs": [
+          "Open two baskets for the same test account on separate devices. Prepare both orders before confirming either. Then submit both close together in a test environment. The key outcome is how many confirmed orders received the discount.",
+          "If both orders are discounted, capture the build, order IDs, timestamps and test data. Say how often the issue occurred in repeated runs. Avoid guessing which service caused it."
+        ],
+        "example": "“Two confirmed orders on one account received the same single-use discount. I expected one discount across both orders. I’ll include both order records and the submission times so the developer can replay the sequence.”"
+      }
+    ],
+    "faq": [
+      {
+        "question": "What if prices include paise?",
+        "answer": "Test the smallest supported step around the limit, for example ₹499.99, ₹500.00 and ₹500.01. Agree on rounding rules for the subtotal."
+      },
+      {
+        "question": "Where would you start with only five minutes?",
+        "answer": "Check a basket at the minimum, a basket just below it and the same account trying to redeem again. These cases cover eligibility and the core cost risk."
+      },
+      {
+        "question": "Should a refund restore the coupon?",
+        "answer": "The stated rule does not settle that. Ask the product owner and add separate cases for full and partial refunds."
+      }
+    ],
+    "tool": "/tools/resume-questions"
+  },
+  {
+    "slug": "data-analyst-interview-conversion-rate",
+    "title": "Data analyst interview practice when conversion falls but orders rise",
+    "seoTitle": "Data Analyst Interview on Conversion Rate and Traffic Mix",
+    "description": "Calculate conversion rates for two channels, uncover a shift in traffic mix and explain a falling overall rate in a data analyst interview.",
+    "keyword": "data analyst interview conversion rate",
+    "summary": "A conversion rate can fall while more people buy. Calculate the rate within each channel, check how much traffic each channel contributes and compare both weeks using the same channel weights.",
+    "sections": [
+      {
+        "heading": "Define a conversion before dividing",
+        "paragraphs": [
+          "A manager says the store’s conversion rate fell this week even though order volume increased. They ask whether the new checkout caused a problem. Agree on a denominator and time period before drawing a conclusion.",
+          "In this exercise, count unique visitors who completed at least one purchase in the same week. Divide by all unique visitors in that week. Each visitor belongs to exactly one channel, based on their first visit that week. Each buyer places one order in this small example."
+        ],
+        "example": "“I’ll count people consistently. If someone places two orders next week, they’ll still count as one converted visitor. Order volume can change independently.”"
+      },
+      {
+        "heading": "Work the numbers on paper",
+        "paragraphs": [
+          "In week one, search sends 800 visitors and 80 buyers. Social sends 200 visitors and 4 buyers. In week two, search sends 400 visitors and 44 buyers. Social sends 1,600 visitors and 48 buyers.",
+          "Give yourself a minute to calculate both the channel rates and the total rates before reading the answer. Explain each division aloud as though you were presenting to the manager."
+        ],
+        "steps": [
+          "Week one has 84 buyers among 1,000 visitors. Overall conversion is 8.4%. Search converts at 10% and social at 2%.",
+          "Week two has 92 buyers among 2,000 visitors. Overall conversion falls to 4.6%. Search rises to 11% and social rises to 3%.",
+          "Social’s share of visitors grew from 20% to 80%. Its lower conversion rate now carries more weight in the combined result."
+        ]
+      },
+      {
+        "heading": "Give the manager a decision they can act on",
+        "paragraphs": [
+          "Hold the first week’s traffic mix constant and use week two’s rates. Eighty percent of 11% plus twenty percent of 3% gives 9.4%. That hypothetical comparison shows how much the mix matters.",
+          "The effect of checkout design is still uncertain. Check whether tracking changed, whether buyers had enough time to convert and how comparable the visitors were. Ask for experiment results if the design was randomly assigned."
+        ],
+        "example": "“We gained eight buyers. Both channels converted a larger share of their visitors, but most traffic shifted to social. Before rolling back checkout, I’d compare payment failures and completion rates within each channel.”"
+      }
+    ],
+    "faq": [
+      {
+        "question": "Why not average the two channel percentages?",
+        "answer": "An equal average gives both channels the same weight. Here their visitor counts differ, so divide total buyers by total visitors."
+      },
+      {
+        "question": "How large was the overall drop?",
+        "answer": "The change from 8.4% to 4.6% is a drop of 3.8 percentage points, or about 45.2% relative to the first week."
+      },
+      {
+        "question": "Should the business cut social spending?",
+        "answer": "You need acquisition costs, margin and incremental sales to make that decision. A lower conversion rate alone cannot tell you whether the channel is worthwhile."
+      }
+    ],
+    "tool": "/tools/mock-interview"
+  },
+  {
+    "slug": "git-merge-conflict-interview",
+    "title": "How to resolve a Git merge conflict and explain your decision",
+    "seoTitle": "Git Merge Conflict Interview Practice With Two Branches",
+    "description": "Resolve a Git merge conflict where two branches change the same report setting. Explain how to preserve both requirements and verify the result.",
+    "keyword": "Git merge conflict interview",
+    "summary": "A Git merge conflict tells you the edits need a decision. Read both feature requirements, compare them with the common starting point and test the combined behaviour before completing the merge.",
+    "sections": [
+      {
+        "heading": "Explain why both developers changed one line",
+        "paragraphs": [
+          "The original report page shows 20 rows and asks the server for 20 records at a time. One branch changes the shared page-size setting to 50 because support staff need to scan more rows. Another changes it to 10 because a new server endpoint allows only ten records per request.",
+          "The interviewer asks which number to keep. Choosing either value leaves one requirement unmet. First clarify whether the endpoint supports pagination, whether row ordering is stable and whether the page must show all 50 records immediately."
+        ],
+        "example": "“I see two separate limits hiding behind the same setting. I’d confirm that the server caps each request at ten and the support team wants fifty rows on screen. Then I’d separate the display size from the request size.”"
+      },
+      {
+        "heading": "Describe a careful merge",
+        "paragraphs": [
+          "Assume a normal merge into the branch with the new display requirement. Use a clean working tree so unrelated changes are easy to distinguish. In this merge the current branch carries the 50-row change and the incoming branch carries the server limit."
+        ],
+        "steps": [
+          "Read git status to identify unmerged files and inspect the conflict with git diff.",
+          "Look at both edits and the earlier shared value. Read the callers that use the setting, including tests.",
+          "Resolve the block, remove conflict markers and stage only the resolved files with git add followed by their paths.",
+          "Review git diff --cached and git status. Run the relevant tests before completing the merge with git merge --continue."
+        ]
+      },
+      {
+        "heading": "Test a report with 53 rows",
+        "paragraphs": [
+          "With ten rows per request, the first display page needs five full requests. The second needs only three more rows from the next request. Check that the last record on page one does not reappear on page two.",
+          "Now suppose request four fails. A partial list labelled as complete could mislead support staff. Discuss whether to show a retry state or mark the results as incomplete. If the combined change needs design work, coordinate a small integration change with both authors before merging."
+        ],
+        "example": "“I’d check the network requests as well as the screen. A test that only counts rendered rows could miss a request that exceeds the server limit.”"
+      }
+    ],
+    "faq": [
+      {
+        "question": "Can a merge succeed and still break the report?",
+        "answer": "Yes. If the branches edit different files Git may combine them automatically even when the resulting behaviour violates an assumption."
+      },
+      {
+        "question": "How would you pause an uncertain resolution?",
+        "answer": "Ask the feature owners to confirm the requirements. For a merge begun with a clean working tree, git merge --abort can return you to the pre-merge state."
+      },
+      {
+        "question": "What if the conflict happens during a rebase?",
+        "answer": "Identify the commit being replayed and the branch it is being applied to. Resolve the files, stage them and use the continuation command for that rebase."
+      }
+    ],
+    "tool": "/tools/star-answer-builder"
+  },
+  {
+    "slug": "frontend-accessibility-interview",
+    "title": "Frontend accessibility interview practice with a keyboard-only checkout",
+    "seoTitle": "Frontend Accessibility Interview Questions on Form Errors",
+    "description": "Walk through a checkout with keyboard and screen reader users in mind. Practise form labels, error messages, focus order and a realistic retest.",
+    "keyword": "frontend accessibility interview questions",
+    "summary": "Try to finish the checkout using only the keyboard. Then submit an invalid address and check whether someone can find the problem, understand the fix and return to the correct field without losing their work.",
+    "sections": [
+      {
+        "heading": "Start with the action a customer wants to take",
+        "paragraphs": [
+          "A checkout has a delivery address, a postcode field and a green box labelled “Continue”. The placeholder vanishes as soon as someone types. If the postcode is invalid, its border turns red and the page stays where it is. The interviewer asks what you would tackle first.",
+          "Ask whether a keyboard user can reach and activate Continue. If it is a clickable generic container, the user may have no way to submit the form. Prefer a native submit button in a form so the browser supplies familiar keyboard behaviour."
+        ],
+        "example": "“I’d try to complete one purchase using Tab, Shift+Tab, Enter and Space. I’d watch where focus lands and whether the sticky order summary covers the focused control.”"
+      },
+      {
+        "heading": "Design an error someone can correct",
+        "paragraphs": [
+          "For this exercise the selected delivery country requires a six-digit postal code. Someone types five digits and submits. Give the field a persistent visible label associated with its input, keep their value and explain exactly what is missing.",
+          "A short form can move focus to the first invalid field after submission. For a longer checkout with several errors, a focused error summary with links to the fields can help people choose what to fix first. Avoid moving focus every time a user types."
+        ],
+        "steps": [
+          "Show a message such as “Enter all six digits of the postal code.” Keep it beside the input.",
+          "Associate the message with the field using aria-describedby and mark the invalid state with aria-invalid.",
+          "When the value passes validation, clear the outdated message and invalid state. Keep any useful format hint associated with the field."
+        ]
+      },
+      {
+        "heading": "Describe how you would retest the change",
+        "paragraphs": [
+          "Repeat the same task with a keyboard. Then use a screen reader to check what is announced when the invalid input receives focus. Verify the field name, invalid state and correction instructions. Check whether the same message is announced repeatedly.",
+          "Increase the browser zoom and try the form on a narrow screen. The field and its message should stay readable together. Finally, simulate a server-side rejection so the test also covers an error that appears after the network response."
+        ],
+        "example": "“I’d consider this fixed when I can find the error, correct one digit and proceed without retyping the rest of the address.”"
+      }
+    ],
+    "faq": [
+      {
+        "question": "Why keep a label when there is a placeholder?",
+        "answer": "A visible label remains available while someone reviews an entered value. A placeholder can be a useful example but disappears once the field contains text."
+      },
+      {
+        "question": "Should every error use an alert?",
+        "answer": "Consider how the user will encounter the message. Combining an alert with focus movement and a field description can cause repetitive announcements. Test the chosen approach."
+      },
+      {
+        "question": "What can an automated accessibility check miss?",
+        "answer": "It may detect missing names while overlooking an unhelpful instruction, a confusing focus sequence or a checkout task that leaves a customer stuck."
+      }
+    ],
+    "tool": "/tools/resume-questions"
+  }
+]

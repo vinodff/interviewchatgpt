@@ -15,8 +15,12 @@ export default function BlogIndex() {
     <JsonLd data={breadcrumbJsonLd([{ name: "Home", path: "/" }, { name: "Blog", path: BLOG_PATH }])} />
     <PageIntro eyebrow="THE INTERVIEWWIN BLOG" title="Interview guides that get to the point." description="Sample answers you can adapt, set-up checklists for online interviews, and straight comparisons of AI interview assistants." />
     <div className="landing-container blog-index">
-      {groups.map(group => <section key={group.category} aria-labelledby={`cat-${group.category}`}>
-        <h2 id={`cat-${group.category}`} className="blog-index-heading">{group.category}</h2>
+      <nav className="practice-topics" aria-label="Guide topics">
+        <Link href="/tools">Free practice tools</Link>
+        {groups.map((group,i)=><a key={group.category} href={"#topic-"+i}>{group.category}</a>)}
+      </nav>
+      {groups.map((group,i) => <section key={group.category} aria-labelledby={"topic-"+i}>
+        <h2 id={"topic-"+i} className="blog-index-heading">{group.category}</h2>
         <div className="blog-cards">
           {group.posts.map(post => <article key={post.slug} className="blog-card">
             <p className="blog-card-meta"><time dateTime={post.updated}>{formatPostDate(post.updated)}</time><span aria-hidden="true">·</span><span><Clock3 size={13} aria-hidden="true" /> {post.readingMinutes} min read</span></p>

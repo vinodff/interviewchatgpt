@@ -1,3 +1,4 @@
+import { practiceTools, toolPath } from "@/lib/practice";
 import { postPath, posts } from "@/lib/blog";
 import { FREE_MONTHLY_MINUTES, PAID_PLANS } from "@/lib/plans";
 import { absoluteUrl } from "@/lib/seo";
@@ -30,6 +31,10 @@ export function GET() {
     link("Pricing", "/plans", "one-time INR minute packs"),
     link("Desktop app", "/download", "Windows and Mac download"),
     link("Help center", "/help", "setup, audio, desktop app, data and billing"),
+    "",
+    "## Free practice tools",
+    link("All free tools", "/tools"),
+    ...practiceTools.map(tool=>link(tool.name,toolPath(tool),tool.intro)),
     "",
     "## Guides",
     "",
