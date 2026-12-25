@@ -218,6 +218,11 @@ button.hhi-secondary { font: inherit; font-size: 16px; font-weight: 600; cursor:
    button a phone can't use, so it is left out to bring the features one long scroll closer. */
 @media (max-width: 760px) {
   .home-hero .home-product-scroll { display: none; }
+  /* Paint the headline and actions immediately on phones without animating large blur layers. */
+  .hhi-glow i { display: none; }
+  .hhi-line { text-wrap: balance; }
+  .hhi .hhi-word { opacity: 1; transform: none; filter: none; animation: none; }
+  .home-hero .hhi-intro, .home-hero .hhi-actions, .home-hero .hhi-free, .hhi-fineprint, .hhv { animation: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .hhi *, .hhi { animation: none !important; }

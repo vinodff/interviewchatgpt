@@ -207,7 +207,9 @@ describe("the home demo video", () => {
     const { renderToStaticMarkup } = await import("react-dom/server");
     const { HomeHeroVideo } = await import("@/components/home-hero-video");
     const markup = renderToStaticMarkup(createElement(HomeHeroVideo));
-    expect(markup).toContain('aria-label="Play Meet InterviewWin Full demo · 1:41"');
+    expect(markup).toContain("Play video");
+    expect(markup).toContain("Meet InterviewWin");
+    expect(markup).toContain("Full demo · 1:41");
     expect(markup).toContain("demo-video-poster.webp");
     expect(markup).not.toContain("<iframe");
     expect(markup).not.toContain("youtube");

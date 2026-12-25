@@ -44,7 +44,7 @@ export function SiteHeader() {
 
   return <header className={headerClass}>
     <div className="landing-container site-header-inner">
-      <Link href="/" className="landing-brand" aria-label="InterviewWin Live Interviews home" onClick={closeMenu}><Brand /></Link>
+      <Link href="/" className="landing-brand" onClick={closeMenu}><Brand /><span className="sr-only"> Home</span></Link>
       <nav className="site-desktop-nav" aria-label="Main navigation">{navigation.map(item => <Link key={item.href} href={item.href} className={item.wideOnly ? "site-nav-wide" : undefined} aria-current={pathname === item.href ? "page" : undefined}>{item.label}</Link>)}</nav>
       <a className="site-header-whatsapp" href={WHATSAPP_CHANNEL_URL} target="_blank" rel="noopener noreferrer" aria-label="Join our WhatsApp channel" title="Join our WhatsApp channel"><WhatsAppIcon size={19} /></a>
       <Link className="site-signin" href="/interview">Sign in</Link>

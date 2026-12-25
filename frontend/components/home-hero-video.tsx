@@ -37,11 +37,12 @@ export function HomeHeroVideo() {
             allowFullScreen
           />
         ) : (
-          <button type="button" className="hhv-poster" onClick={() => setPlaying(true)} aria-label={`Play Meet InterviewWin Full demo · ${DEMO_VIDEO.duration}`}>
+          <button type="button" className="hhv-poster" onClick={() => setPlaying(true)}>
+            <span className="sr-only">Play video </span>
             <Image src={DEMO_VIDEO.poster} alt="" fill priority sizes="(min-width: 1100px) 820px, 100vw" />
             <span className="hhv-top">
               <span className="hhv-logo"><AudioLines size={22} strokeWidth={2.2} aria-hidden="true" /></span>
-              <span className="hhv-heading"><b>Meet InterviewWin</b><small>Full demo · {DEMO_VIDEO.duration}</small></span>
+              <span className="hhv-heading"><b>Meet InterviewWin </b><small>Full demo · {DEMO_VIDEO.duration}</small></span>
             </span>
             <span className="hhv-play" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30"><path d="M8 5.5v13l11-6.5z" fill="#fff" /></svg></span>
           </button>
