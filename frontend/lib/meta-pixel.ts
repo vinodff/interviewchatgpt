@@ -27,6 +27,9 @@ const guides = new Map<string, string>([
   ...practiceTools.map(tool => [toolPath(tool), tool.name] as const),
   ["/blog/mock-interview-questions", "Mock interview scorecard"],
   ["/blog/self-introduction-generator", "Introduction builder"],
+  ["/practice", "Video practice"],
+  ["/blog/how-to-disagree-in-a-group-discussion", "Discussion practice"],
+  ["/blog/telugu-to-english-interview-practice", "Telugu practice"],
   ["/blog/cluely-vs-lockedin-ai", "Cluely comparison"],
   ["/blog/parakeet-ai-alternatives", "Parakeet comparison"],
   ["/blog/final-round-ai-alternatives", "Final Round comparison"],
@@ -84,7 +87,7 @@ export function trackPractice(slug: Tool["slug"]) {
   try {
     const f = fbq();
     if (f && once("practice_" + slug)) {
-      f("trackCustom", "PracticeCompleted", {content_name:tool.name});
+      f("trackCustom", "PracticeCompleted", {content_name:tool.name, ...guideAttribution()});
     }
   } catch {
     // A blocked analytics script must never interrupt a practice session.

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { buildStory, checkResume, feedback, followUp, keywordMatch, projectQuestions, sampleResume, starSample } from "@/lib/practice-engine";
 import { practiceTools, toolPath } from "@/lib/practice";
-import { trackPractice, trackLiveCompletion } from "@/lib/meta-pixel";
+import { rememberGuideClick, trackPractice, trackLiveCompletion } from "@/lib/meta-pixel";
 import { practiceGuides } from "@/lib/blog/practice-guides";
 import { getPost } from "@/lib/blog";
 import sitemap from "@/app/sitemap";
@@ -37,12 +37,27 @@ describe("public practice tools", () => {
   it("links all five tools and 30 exercises to the public catalogue",()=>{
     const paths = sitemap().map(entry=>new URL(entry.url).pathname);
     expect(practiceTools).toHaveLength(5);
+    expect(paths.filter(path => path === "/practice")).toHaveLength(1);
     expect(practiceGuides).toHaveLength(30);
     for(const tool of practiceTools) {
       expect(paths).toContain(toolPath(tool));
       expect(getPost(tool.guide)).toBeDefined();
     }
     for(const post of practiceGuides) expect(paths).toContain("/blog/"+post.slug);
+  });
+  it.each([
+    ["/practice","Video practice"],
+    ["/blog/how-to-disagree-in-a-group-discussion","Discussion practice"],
+    ["/blog/telugu-to-english-interview-practice","Telugu practice"],
+  ])("attributes a practice completion from %s without query data", (pathname, label) => {
+    const storage = new Map<string,string>();
+    const fbq = vi.fn();
+    vi.stubGlobal("window", {fbq, location:{pathname, search:"?private=example"}, sessionStorage:{
+      getItem:(k:string)=>storage.get(k),setItem:(k:string,v:string)=>storage.set(k,v),
+    }});
+    rememberGuideClick();
+    trackPractice("resume-checker");
+    expect(fbq.mock.calls).toEqual([["trackCustom","PracticeCompleted",{content_name:"Resume checker", content_category:label}]]);
   });
   it("only emits a fixed label once per tool per tab",()=>{
     const fbq=vi.fn();

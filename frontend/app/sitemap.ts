@@ -21,6 +21,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   }));
   return [
     { url: absoluteUrl("/"), lastModified: PRICING_UPDATED, changeFrequency: "weekly", priority: 1 },
+    { url: absoluteUrl("/practice"), lastModified: practiceDate, changeFrequency: "monthly", priority: 0.8 },
     { url: absoluteUrl("/download"), lastModified: MODES_UPDATED, changeFrequency: "monthly", priority: 0.8 },
     ...pages,
     ...["/tools", ...practiceTools.map(toolPath)].map(path => ({url:absoluteUrl(path),lastModified:practiceDate})),

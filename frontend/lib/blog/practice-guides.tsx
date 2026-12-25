@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { GuideLink } from "@/components/blog/guide-link";
 import { SampleAnswer } from "@/components/blog/prose";
 import { practiceDate, practiceTools, toolPath } from "@/lib/practice";
 import career from "./career-guides.json";
@@ -29,7 +29,7 @@ function publish(drafts: Draft[], category: BlogCategory): BlogPost[] {
             {example && <SampleAnswer label="Worked example"><p>{example}</p></SampleAnswer>}
           </section>)}
           <aside className="blog-product"><div><strong>Practise with your own example</strong><p>No account or live minutes required.</p></div>
-            <Link className="button button-primary" href={tool}>{destination.name}</Link>
+            <GuideLink className="button button-primary" href={tool}>{destination.name}</GuideLink>
           </aside>
           <p><small>Prepared by the InterviewWin team with AI assistance. The scenarios are illustrative. Use examples you can explain from your own work.</small></p>
         </>;

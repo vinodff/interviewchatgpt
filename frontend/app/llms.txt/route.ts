@@ -34,6 +34,7 @@ export function GET() {
     "",
     "## Free practice tools",
     link("All free tools", "/tools"),
+    link("Short interview practice videos", "/practice", "Excel introduction, Telugu to English, group discussion and timed practice"),
     ...practiceTools.map(tool=>link(tool.name,toolPath(tool),tool.intro)),
     "",
     "## Guides",

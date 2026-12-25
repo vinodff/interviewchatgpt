@@ -25,6 +25,7 @@ export default function PracticeIndex() {
     })}
       <Link className="pt-card pt-more" href="/blog/self-introduction-generator"><PenLine size={26}/><h2>Self-introduction builder</h2><p>Draft a short introduction, edit it and time yourself before a call.</p><span>Build an introduction <ArrowUpRight size={18}/></span></Link>
     </div>
+    <p className="pt-note">Prefer a spoken exercise? <Link href="/practice">Try three short practice videos</Link> with a timer, including Telugu to English and group discussion.</p>
     <p className="pt-note">Practising with friends? <Link href="/blog/mock-interview-questions#rubric">Use the peer scorecard</Link> or <Link href="/blog">browse the full guide library</Link>.</p>
   </div>;
 }
