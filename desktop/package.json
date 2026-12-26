@@ -1,7 +1,7 @@
 {
   "name": "interviewwin-desktop",
   "productName": "InterviewWin",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "InterviewWin desktop — a floating live interview assistant with system audio, Glance and screen Analyze.",
   "private": true,
   "main": "src/main.js",
@@ -37,6 +37,11 @@
       "icon": "build/icon.ico"
     },
     "mac": {
+      "files": [
+        "!**/node_modules/koffi/**",
+        "!**/node_modules/@koromix/koffi-*/**"
+      ],
+      "x64ArchFiles": "**/@koromix/koffi-darwin-*/**/koffi.node",
       "target": [
         {
           "target": "dmg",
