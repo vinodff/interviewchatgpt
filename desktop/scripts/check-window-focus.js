@@ -6,6 +6,7 @@ const { app, BrowserWindow, ipcMain } = require("electron");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { setTimeout: wait } = require("node:timers/promises");
+const { activateWindow, watchKeyboardExit } = require("../src/window-activation");
 
 const fixture = `<!doctype html><meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'">
@@ -32,7 +33,13 @@ const fixture = `<!doctype html><meta charset="utf-8">
     <div class="iwd-answer-body" tabindex="0"><span id="text">Answer</span> <a id="link" href="#source">Source</a></div>
     <span id="resize" class="iwd-resize">Resize</span>
     <button class="iwd-mode-toggle" id="view">Full answer</button>
-    <input id="question">
+    <div class="iwd-chat" hidden>
+      <input id="question">
+      <button id="pad">On-screen keyboard</button>
+      <button id="letter">A</button>
+      <label for="question" id="type">Type</label>
+      <button id="send">Send</button>
+    </div>
   </div>
   <div class="iwd" data-mode="card">
     <label id="label" for="email">Email</label><input id="email">
@@ -52,7 +59,7 @@ const fixture = `<!doctype html><meta charset="utf-8">
 async function check() {
   assert.equal(process.platform, "win32", "Run this check on Windows");
   const win = new BrowserWindow({
-    show: false, focusable: false, width: 720, height: 400,
+    show: false, focusable: false, width: 720, height: 400, frame: false, skipTaskbar: true, type: "toolbar", alwaysOnTop: true,
     webPreferences: {
       partition: "focus-test", sandbox: true, contextIsolation: true,
       preload: path.resolve(__dirname, "../src/preload.js"),
@@ -60,13 +67,23 @@ async function check() {
   });
   const page = win.webContents;
   let requests = 0;
-  ipcMain.on("win:activate-control", () => { requests++; });
+  let testActivation = false;
+  ipcMain.on("win:activate-control", () => {
+    requests++;
+    if (testActivation) activateWindow(win, { control: true });
+  });
+  watchKeyboardExit(win, () => true);
   // This in-memory session serves only the fixture. No network or credentials.
   page.session.protocol.handle("https", () => new Response(fixture, { headers: { "Content-Type": "text/html" } }));
   const painted = new Promise(resolve => win.once("ready-to-show", resolve));
   await win.loadURL("https://fixture.invalid/desktop");
   await painted;
   win.showInactive();
+  await page.executeJavaScript(`(() => {
+    const el = id => document.getElementById(id);
+    el('chat').onclick = () => { document.querySelector('.iwd-chat').hidden = false; };
+    el('letter').onclick = () => { el('question').value += "a"; };
+  })()`);
 
   async function press(id, expected) {
     const before = requests;
@@ -84,6 +101,37 @@ async function check() {
     assert.equal(await page.executeJavaScript("window.pressed"), "ok", "Missed " + id);
     assert.equal(requests - before, expected, "Activation requests for " + id);
   }
+  // Use a separate, empty foreground window. No test account or live speech.
+  const other = new BrowserWindow({ show: false, width: 360, height: 220, title: "Focus check" });
+  await other.loadURL("about:blank");
+  other.show();
+  other.focus();
+  for (let i = 0; i < 50 && !other.isFocused(); i++) await wait(20);
+  assert.ok(other.isFocused(), "Second window must start active");
+  let blurs = 0;
+  other.on("blur", () => { blurs++; });
+  testActivation = true;
+  for (const id of ["chat", "pad", "letter", "send"]) {
+    await press(id, 0);
+    assert.ok(other.isFocused() && !win.isFocused(), id + " moved focus");
+    assert.equal(blurs, 0, id + " briefly blurred the other window");
+  }
+  assert.equal(await page.executeJavaScript("document.getElementById('question').value"), "a");
+  await press("type", 1);
+  for (let i = 0; i < 50 && !win.isFocused(); i++) await wait(20);
+  assert.ok(win.isFocused(), "Physical typing needs explicit activation");
+  assert.equal(await page.executeJavaScript("document.activeElement.id"), "question");
+  await page.insertText("b");
+  assert.equal(await page.executeJavaScript("document.getElementById('question').value"), "ab");
+  other.focus();
+  for (let i = 0; i < 125 && (!other.isFocused() || win.isFocusable()); i++) await wait(20);
+  await wait(200);
+  assert.deepEqual({ other: other.isFocused(), overlay: win.isFocused(), focusable: win.isFocusable() },
+    { other: true, overlay: false, focusable: false }, "Returning to the other window restores inactive clicks");
+  await press("letter", 0);
+  assert.ok(other.isFocused() && blurs === 1, "Only Type should blur the other window");
+  testActivation = false;
+  console.log("PASS Chat, on-screen input and Send kept the other window focused. Type activated the input.");
   for (const id of [
     "size", "opacity", "resize", "collapse", "text", "transcript", "log", "previous", "next", "hold", "view",
     "chat", "icon", "analyze", "attach", "menu", "item", "end", "clear", "setup", "submit", "inputButton", "custom", "check", "portal",

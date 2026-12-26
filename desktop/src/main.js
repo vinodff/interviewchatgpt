@@ -20,13 +20,17 @@ const { pathToFileURL } = require("node:url");
 const { APP_URL, DESKTOP_URL, SUPABASE_URL, SUPABASE_ANON_KEY } = require("./config");
 const { createUrlPolicy, hostOf, safeExternalUrl } = require("./url-policy");
 const { fitBounds, movedBounds, sanitizeLayout, sanitizeMove } = require("./window-layout");
-const { captureScreen } = require("./screen-capture");
+const { captureScreen, encodeCapture } = require("./screen-capture");
+const { pageWindows } = require("./page-windows");
+const pageTargets = pageWindows(thumbnailSize => desktopCapturer.getSources({ types: ["window"], thumbnailSize }), encodeCapture);
+const { windowsWheel, pageScroll } = require("./page-scroll");
+let scroller;
 const { startExternalGoogleLogin } = require("./auth");
 const { APP_SHORTCUTS, isWindowShortcut, registerShortcuts, sanitizeLiveOptions } = require("./shortcuts");
 const { loadWindowState, restorePosition, saveWindowState, withPosition } = require("./window-state");
 const { keepOnTop } = require("./stay-on-top");
 const { trackWindowActivity } = require("./window-activity");
-const { initialDisplay, activateWindow, syncFocusability } = require("./window-activation");
+const { initialDisplay, activateWindow, syncFocusability, watchKeyboardExit } = require("./window-activation");
 const { readRepo } = require("./repo-reader");
 const { createPracticeTestController } = require("./practice-test-window");
 
@@ -264,14 +268,7 @@ function createWindow() {
   }
   win.on("moved", rememberPosition);
   const overlay = win;
-  const endKeyboardEntry = () => {
-    if (!overlay.isDestroyed() && !overlay.webContents.isDestroyed()) {
-      syncFocusability(overlay, isDesktopPage(overlay.webContents.getURL()), { lostFocus: true });
-    }
-  };
-  overlay.on("blur", endKeyboardEntry);
-  overlay.on("hide", endKeyboardEntry);
-  overlay.on("minimize", endKeyboardEntry);
+  watchKeyboardExit(overlay, () => !overlay.webContents.isDestroyed() && isDesktopPage(overlay.webContents.getURL()));
   activityTracker = trackWindowActivity(win);
   win.on("closed", () => {
     stopProbe();
@@ -308,6 +305,7 @@ const shortcutStatus = () => {
  * @returns the shortcut status the page shows in its help panel, or null when not live.
  */
 function setLive(on, options = { shortcuts: true }) {
+  if (!on) { scroller?.stop(); pageTargets.reset(); }
   if (on === live) return shortcutStatus();
   live = on;
   if (on) {
@@ -419,7 +417,35 @@ function registerIpc() {
   ipcMain.handle("live:set", (event, on, options) => fromDesktopPage(event) ? setLive(on === true, sanitizeLiveOptions(options)) : null);
   ipcMain.handle("win:click-through", (event, on) => fromDesktopPage(event) ? setClickThrough(on === true) : false);
   ipcMain.handle("win:activity", (event) => fromApp(event) && activityTracker ? activityTracker.getSnapshot() : null);
-  ipcMain.handle("screen:capture", async (event) => fromApp(event) ? captureScreen(win).catch(() => null) : null);
+  ipcMain.handle("screen:capture", async (event, continuous) => fromApp(event) ? captureScreen(win, continuous === true).catch(() => null) : null);
+  const canCapturePage = event => fromDesktopPage(event) && live && win?.isVisible() && !win.isMinimized() && !clickThrough;
+  ipcMain.handle("screen:page-windows", event => {
+    if (!canCapturePage(event)) return [];
+    scroller?.stop();
+    return pageTargets.windows(win.getMediaSourceId()).catch(() => []);
+  });
+  ipcMain.handle("screen:page-frame", (event, key) => canCapturePage(event) ? pageTargets.capture(key).catch(() => null) : null);
+  ipcMain.handle("screen:page-release", event => {
+    if (fromDesktopPage(event)) { scroller?.stop(); pageTargets.reset(); }
+  });
+  ipcMain.handle("screen:page-scroll", (event, action) => {
+    if (process.platform !== "win32" || !fromDesktopPage(event) || !live) return false;
+    if (action === "stop" || !win?.isVisible() || win.isMinimized() || clickThrough) {
+      scroller?.stop();
+      return false;
+    }
+    try {
+      scroller ??= pageScroll(windowsWheel());
+      const display = screen.getDisplayMatching(win.getBounds());
+      if (action !== "arm" && (win.isFocused() || screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).id !== display.id)) {
+        return scroller.stop();
+      }
+      return scroller.run(action, display.id, pageTargets.selectedId());
+    } catch {
+      scroller?.stop();
+      return false;
+    }
+  });
   ipcMain.handle("repo:open", (event) => fromDesktopPage(event) ? openRepo() : null);
   ipcMain.handle("practice-test:open", (event) => { if (fromDesktopPage(event)) practiceTest.open(); });
   ipcMain.handle("auth:google", (event) => fromApp(event) ? beginGoogleLogin() : { ok: false, message: "Sign-in is only available in InterviewWin." });

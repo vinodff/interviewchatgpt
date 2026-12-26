@@ -32,4 +32,24 @@ function activateWindow(win, { control = false, platform = process.platform } = 
   else if (!win.isFocused()) win.focus();
 }
 
-module.exports = { initialDisplay, activateWindow, syncFocusability };
+// On Windows, setFocusable(false) during a native activation transition can
+// blur the destination window too. Let it settle and honor any new focus.
+function watchKeyboardExit(win, onDesktop, platform = process.platform) {
+  if (platform !== "win32") return;
+  let pending;
+  const cancel = () => clearTimeout(pending);
+  const reset = (lostFocus) => {
+    cancel();
+    if (!win.isDestroyed()) syncFocusability(win, onDesktop(), { platform, lostFocus });
+  };
+  win.on("blur", () => {
+    cancel();
+    pending = setTimeout(() => reset(false), 120);
+  });
+  win.on("focus", cancel);
+  win.on("closed", cancel);
+  win.on("hide", () => reset(true));
+  win.on("minimize", () => reset(true));
+}
+
+module.exports = { initialDisplay, activateWindow, syncFocusability, watchKeyboardExit };

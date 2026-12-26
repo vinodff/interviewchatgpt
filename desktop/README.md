@@ -12,14 +12,14 @@ browser. Same account, same minutes, same sessions as the website.
 ### Windows focus behavior
 
 The desktop window opens without taking keyboard focus. Buttons, toggles and sliders
-work while another app keeps the keyboard. To type in Chat, click the question field.
+work while another app keeps the keyboard. In Chat, click the question field to
+use on-screen keys with the mouse. Click **Type** to bring keyboard focus to Chat
+for physical typing. Until you do, your physical keyboard stays with the active app.
 When you switch back to the other app, button clicks again leave keyboard focus there.
 Opening a file picker, a sign-in page or another window can still change focus.
 
-Run `npm run test:focus` from `desktop` on Windows to check which controls request
-activation. This test uses an isolated Electron page. It checks the renderer requests
-only. To verify Windows behavior, use a separate browser window with a focus log and
-check that each button responds while the browser stays active.
+Run `npm run test:focus` from `desktop` on Windows to check activation requests
+and focus changes between the isolated Electron fixture and a second blank window.
 
 ## The flow
 
@@ -36,8 +36,7 @@ check that each button responds while the browser stays active.
      outcome you want, e.g. "Sales call with a US client about my website service, plans from
      $499/month. Goal: close the deal today."), plus who it is with and your role. Suggestions
      answer what the other side says, including concerns and objections, not only questions, and
-     steer toward your goal. Prices or promises you did not give show as placeholders like
-     `[your price]`.
+     steer toward your goal. When a price or commitment is missing, the reply asks for clarification.
    - **MCQ test**: no microphone and no timer. Each screenshot you analyze uses 1 minute, charged
      only when an answer comes back.
 
@@ -92,13 +91,18 @@ check that each button responds while the browser stays active.
 
 ## Answers that fit the question
 
-- **Question types.** Each question is sorted locally (no extra AI call) as coding, system design,
-  behavioral, concept or general. Behavioral answers take a STAR shape, system design answers a
-  Requirements → Components → Data → Scale → Trade-offs outline ending with a question to ask back,
-  and full code ends with an edge-cases line after a self-check.
-- **STAR stories.** Write your real stories once (Situation, Task, Action, Result, tags). A
-  behavioral question uses the best match; with no match, the answer gives the STAR structure with
-  `[placeholders]` instead of inventing anything. Stories stay on this computer.
+- **Natural speech** is the default for new setups. Your saved format stays selected. To switch,
+  choose **More options → Answer format → Natural**. Short, Medium and Detailed adjust how much
+  explanation to give. A complete answer can be a single sentence at any length setting.
+- **Question types.** The app uses the wording of the question to choose an answer style.
+  Introductions focus on relevant work. Comparisons explain what changes the choice. System
+  design answers follow a request through the system and discuss the decisions along the way.
+  Coding questions follow your choice of Hints, Approach or Full code.
+- **STAR stories.** Save situations, tasks, actions and results in your own words. Answers use
+  the relevant facts to tell a story without speaking the labels. If an essential personal detail
+  is missing, a **For you** card asks for it. This card stays out of the saved answers and debrief.
+- **Follow-ups.** Shorter, More detail, Example and the other follow-ups use the answer on
+  the card you selected, even when a newer answer has arrived.
 - **Profiles.** Save the company, role, files and answer settings for a kind of interview and load
   them next time. Kept on this computer; the microphone choice stays per machine.
 - **Repo mode.** *Open folder* reads a project from disk (take-home, your own project) and builds a
@@ -111,7 +115,21 @@ check that each button responds while the browser stays active.
 
 ## Debrief and privacy
 
-- **MCQ tests.** Only **Analyze** and **Add screen** show. Each answer covers every question on the
+- **Full page.** Start at the top of the document on the same display as InterviewWin. Select
+  **Full page** in the toolbar or **Capture full page** under Session options. Choose the document
+  window and check its title. Changing the selected window title or closing it can interrupt the
+  capture. Drag on the preview
+  to select the scrolling content. On Windows, click **Auto-scroll** and move the pointer over
+  the active document within three seconds. Keep the pointer still. Moving it away stops the
+  scroll. For unsupported viewers, use **Scroll myself**, scroll slowly with overlapping views,
+  then select **Finish**. The page stays where the capture ended. Verify the first and last
+  lines in the preview. A matching error ends the capture at the last reliable overlap.
+  **Save image** exports a single JPEG. **Analyze page** sends the ordered sections together.
+  Interview and Meeting also offer **Attach to Chat**. The preview is local. Auto-scroll stops
+  after at most 48 views or three minutes. Manual capture has the same limits. Each capture
+  is limited to eight image sections. Continue very long documents with another capture.
+- **MCQ tests.** **Analyze**, **Full page** and **Add screen** are available. Each image section
+  costs one minute if answered. Full page shows the charge before submission. Each answer covers every question on the
   screenshots: the number, the correct option and a one-line reason (all options for "select all
   that apply"). The toolbar shows minutes left instead of a timer, and an MCQ test is not saved to
   Past Sessions.

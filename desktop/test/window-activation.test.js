@@ -2,7 +2,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { EventEmitter } = require("node:events");
-const { initialDisplay, activateWindow, syncFocusability } = require("../src/window-activation");
+const { initialDisplay, activateWindow, syncFocusability, watchKeyboardExit } = require("../src/window-activation");
 
 function windowStub(overrides = {}) {
   return Object.assign(new EventEmitter(), {
@@ -37,6 +37,31 @@ for (const first of ["layout", "ready-to-show", "explicit open"]) {
 }
 
 const control = { platform: "win32", control: true };
+test("after blur, wait for Windows to settle and cancel stale resets on focus or close", async () => {
+  const win = windowStub();
+  const seen = [];
+  watchKeyboardExit(win, () => { seen.push(true); return true; }, "win32");
+  win.emit("blur");
+  win.emit("focus");
+  win.emit("blur");
+  assert.equal(win.focusable, true);
+  await new Promise(resolve => setTimeout(resolve, 180));
+  assert.deepEqual(win.calls, ["disable"]);
+  assert.equal(seen.length, 1);
+  win.emit("blur");
+  win.emit("closed");
+  await new Promise(resolve => setTimeout(resolve, 180));
+  assert.equal(seen.length, 1);
+});
+
+test("hiding the overlay still leaves keyboard mode immediately", () => {
+  const win = windowStub({ focused: true });
+  watchKeyboardExit(win, () => true, "win32");
+  win.emit("blur");
+  win.emit("hide");
+  assert.deepEqual(win.calls, ["disable"]);
+});
+
 test("first text field press activates normally, repeated presses do not refocus", () => {
   const win = windowStub({ visible: true, focusable: false });
   activateWindow(win, control);

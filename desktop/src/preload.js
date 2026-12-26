@@ -5,7 +5,14 @@
 // checks that every call comes from InterviewWin's own pages before acting on it.
 const { contextBridge, ipcRenderer } = require("electron");
 
+let scrollClick = false;
 if (process.platform === "win32" && process.isMainFrame) {
+  window.addEventListener("click", event => {
+    if (event.isTrusted && event.target instanceof Element && event.target.closest("button[data-iw-scroll-start]")) {
+      scrollClick = true;
+      setTimeout(() => { scrollClick = false; }, 0);
+    }
+  }, true);
   // Resolve the actual control, including clicks on its icon or label. A button
   // opening an editor and a click inside that editor are separate interactions.
   const controls = [
@@ -52,7 +59,15 @@ contextBridge.exposeInMainWorld("iwDesktop", {
   onWindowState: (listener) => subscribe("window:state", listener),
   getWindowActivity: () => ipcRenderer.invoke("win:activity"),
   onWindowActivity: (listener) => subscribe("window:activity", listener),
-  captureScreen: () => ipcRenderer.invoke("screen:capture"),
+  captureScreen: (continuous) => ipcRenderer.invoke("screen:capture", continuous === true),
+  pageWindows: () => ipcRenderer.invoke("screen:page-windows"),
+  pageFrame: key => ipcRenderer.invoke("screen:page-frame", key),
+  releasePage: () => ipcRenderer.invoke("screen:page-release"),
+  ...(process.platform === "win32" ? { pageScroll(action) {
+    if (action === "arm" && !scrollClick) return Promise.resolve(false);
+    scrollClick = false;
+    return ipcRenderer.invoke("screen:page-scroll", action);
+  } } : {}),
   /** Repo mode: pick a code folder; resolves to its text files, null when cancelled, or { error }. */
   openRepo: () => ipcRenderer.invoke("repo:open"),
   /** Opens the proctored practice test in its own window (taskbar entry, no click-through, DevTools off). */
