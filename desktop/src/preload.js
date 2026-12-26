@@ -6,8 +6,13 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 let scrollClick = false;
+let fullPageClick = false;
 if (process.platform === "win32" && process.isMainFrame) {
   window.addEventListener("click", event => {
+    if (event.isTrusted && event.target instanceof Element && event.target.closest("button[data-iw-active-page]")) {
+      fullPageClick = true;
+      setTimeout(() => { fullPageClick = false; }, 0);
+    }
     if (event.isTrusted && event.target instanceof Element && event.target.closest("button[data-iw-scroll-start]")) {
       scrollClick = true;
       setTimeout(() => { scrollClick = false; }, 0);
@@ -46,6 +51,59 @@ function subscribe(channel, listener) {
   return () => ipcRenderer.removeListener(channel, handler);
 }
 
+// Capture just the locked window. Keep the video and the native source ID in
+// the isolated preload world, and release the stream on every exit path.
+let pageVideo;
+function endPage() {
+  const session = pageVideo;
+  pageVideo = null;
+  if (session) {
+    clearTimeout(session.timer);
+    session.stream?.getTracks().forEach(track => track.stop());
+    session.video.srcObject = null;
+    void ipcRenderer.invoke("screen:active-page", "stop").catch(() => {});
+  }
+}
+window.addEventListener("pagehide", endPage);
+async function startPage() {
+  if (!fullPageClick || pageVideo) return false;
+  fullPageClick = false;
+  const session = { video: document.createElement("video"), timer: setTimeout(endPage, 90000) };
+  pageVideo = session;
+  try {
+    const id = await ipcRenderer.invoke("screen:active-page", "begin");
+    if (!id || session !== pageVideo) throw new Error();
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: false, video: { mandatory: { chromeMediaSource: "desktop", chromeMediaSourceId: id, maxFrameRate: 12 } },
+    });
+    if (session !== pageVideo) { stream.getTracks().forEach(track => track.stop()); return false; }
+    session.stream = stream;
+    session.video.muted = true;
+    session.video.srcObject = stream;
+    await session.video.play();
+    return pageVideo === session;
+  } catch {
+    if (session === pageVideo) endPage();
+    return false;
+  }
+}
+async function activeFrame() {
+  const session = pageVideo;
+  if (!session?.stream || session.stream.getVideoTracks()[0]?.readyState !== "live") return null;
+  if (!await ipcRenderer.invoke("screen:active-page", "check") || session !== pageVideo) return null;
+  const video = session.video;
+  if (video.readyState < 2 || !video.videoWidth) return null;
+  const canvas = document.createElement("canvas");
+  const scale = Math.min(1, 1600 / video.videoWidth, 1920 / video.videoHeight);
+  canvas.width = Math.round(video.videoWidth * scale);
+  canvas.height = Math.round(video.videoHeight * scale);
+  canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+  const image = canvas.toDataURL("image/jpeg", 0.91).split(",")[1];
+  canvas.width = 0;
+  if (!await ipcRenderer.invoke("screen:active-page", "check") || session !== pageVideo) return null;
+  return { image, mime: "image/jpeg" };
+}
+
 contextBridge.exposeInMainWorld("iwDesktop", {
   layout: (layout) => ipcRenderer.invoke("win:layout", layout),
   minimize: () => ipcRenderer.invoke("win:minimize"),
@@ -60,6 +118,13 @@ contextBridge.exposeInMainWorld("iwDesktop", {
   getWindowActivity: () => ipcRenderer.invoke("win:activity"),
   onWindowActivity: (listener) => subscribe("window:activity", listener),
   captureScreen: (continuous) => ipcRenderer.invoke("screen:capture", continuous === true),
+  ...(process.platform === "win32" ? {
+    startPage,
+    activeFrame,
+    pageStep: action => pageVideo && ["up", "down", "check"].includes(action)
+      ? ipcRenderer.invoke("screen:active-page", action) : Promise.resolve(false),
+    endPage,
+  } : {}),
   pageWindows: () => ipcRenderer.invoke("screen:page-windows"),
   pageFrame: key => ipcRenderer.invoke("screen:page-frame", key),
   releasePage: () => ipcRenderer.invoke("screen:page-release"),

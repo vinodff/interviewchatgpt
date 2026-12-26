@@ -1,7 +1,40 @@
 "use strict";
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { pageScroll } = require("../src/page-scroll");
+const { pageScroll, activePage } = require("../src/page-scroll");
+
+function oneClick() {
+  let now = 0;
+  const active = { root: 17, name: "Demo" };
+  const events = [];
+  const page = activePage({
+    active: () => active,
+    documentPoint: root => ({ root, handle: 91, x: 200, y: 350 }),
+    down: (target, delta) => { events.push([target.root, delta]); return true; },
+  }, () => now += 300);
+  return { page, events, active };
+}
+test("one click binds the stream to the foreground window and rewinds before scrolling", () => {
+  const {page, events} = oneClick();
+  assert.equal(page.begin("17", () => true), null);
+  assert.equal(page.begin("75", () => false), null);
+  assert.equal(page.begin("75", () => true), "window:17:0");
+  assert.ok(page.run("up") && page.run("check") && page.run("down"));
+  assert.deepEqual(events, [[17,2400],[17,-360]]);
+  page.stop();
+  assert.equal(page.run("down"), false);
+});
+for (const change of [{ root: 23 }, { name: "Another tab" }]) {
+  test("one click discards capture on " + Object.keys(change)[0] + " change", () => {
+    const {page, active, events} = oneClick();
+    page.begin("75", () => true);
+    Object.assign(active, change);
+    assert.equal(page.run("check"), false);
+    Object.assign(active, {root:17, name:"Demo"});
+    assert.equal(page.run("down"), false);
+    assert.deepEqual(events, []);
+  });
+}
 
 function setup() {
   let now = 0, count = 0;

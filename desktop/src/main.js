@@ -23,8 +23,8 @@ const { fitBounds, movedBounds, sanitizeLayout, sanitizeMove } = require("./wind
 const { captureScreen, encodeCapture } = require("./screen-capture");
 const { pageWindows } = require("./page-windows");
 const pageTargets = pageWindows(thumbnailSize => desktopCapturer.getSources({ types: ["window"], thumbnailSize }), encodeCapture);
-const { windowsWheel, pageScroll } = require("./page-scroll");
-let scroller;
+const { windowsWheel, pageScroll, activePage } = require("./page-scroll");
+let scroller, automaticPage;
 const { startExternalGoogleLogin } = require("./auth");
 const { APP_SHORTCUTS, isWindowShortcut, registerShortcuts, sanitizeLiveOptions } = require("./shortcuts");
 const { loadWindowState, restorePosition, saveWindowState, withPosition } = require("./window-state");
@@ -305,7 +305,7 @@ const shortcutStatus = () => {
  * @returns the shortcut status the page shows in its help panel, or null when not live.
  */
 function setLive(on, options = { shortcuts: true }) {
-  if (!on) { scroller?.stop(); pageTargets.reset(); }
+  if (!on) { scroller?.stop(); automaticPage?.stop(); pageTargets.reset(); }
   if (on === live) return shortcutStatus();
   live = on;
   if (on) {
@@ -419,6 +419,27 @@ function registerIpc() {
   ipcMain.handle("win:activity", (event) => fromApp(event) && activityTracker ? activityTracker.getSnapshot() : null);
   ipcMain.handle("screen:capture", async (event, continuous) => fromApp(event) ? captureScreen(win, continuous === true).catch(() => null) : null);
   const canCapturePage = event => fromDesktopPage(event) && live && win?.isVisible() && !win.isMinimized() && !clickThrough;
+  ipcMain.handle("screen:active-page", (event, action) => {
+    if (process.platform !== "win32" || !fromDesktopPage(event)) return false;
+    if (action === "stop" || !canCapturePage(event) || win.isFocused()) {
+      automaticPage?.stop();
+      return false;
+    }
+    try {
+      if (action === "begin") {
+        scroller?.stop();
+        pageTargets.reset();
+        automaticPage ??= activePage(windowsWheel());
+        const display = screen.getDisplayMatching(win.getBounds());
+        return automaticPage.begin(win.getMediaSourceId().split(":")[1], ({x, y}) =>
+          screen.getDisplayNearestPoint(screen.screenToDipPoint({x, y})).id === display.id);
+      }
+      return automaticPage?.run(action) ?? false;
+    } catch {
+      automaticPage?.stop();
+      return false;
+    }
+  });
   ipcMain.handle("screen:page-windows", event => {
     if (!canCapturePage(event)) return [];
     scroller?.stop();

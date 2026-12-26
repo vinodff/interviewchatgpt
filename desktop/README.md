@@ -115,21 +115,17 @@ and focus changes between the isolated Electron fixture and a second blank windo
 
 ## Debrief and privacy
 
-- **Full page.** Start at the top of the document on the same display as InterviewWin. Select
-  **Full page** in the toolbar or **Capture full page** under Session options. Choose the document
-  window and check its title. Changing the selected window title or closing it can interrupt the
-  capture. Drag on the preview
-  to select the scrolling content. On Windows, click **Auto-scroll** and move the pointer over
-  the active document within three seconds. Keep the pointer still. Moving it away stops the
-  scroll. For unsupported viewers, use **Scroll myself**, scroll slowly with overlapping views,
-  then select **Finish**. The page stays where the capture ended. Verify the first and last
-  lines in the preview. A matching error ends the capture at the last reliable overlap.
-  **Save image** exports a single JPEG. **Analyze page** sends the ordered sections together.
-  Interview and Meeting also offer **Attach to Chat**. The preview is local. Auto-scroll stops
-  after at most 48 views or three minutes. Manual capture has the same limits. Each capture
-  is limited to eight image sections. Continue very long documents with another capture.
+- **Full page on Windows.** Bring the document to the front on the same display as InterviewWin.
+  Click **Full page** once. The app scrolls to the top, captures overlapping views of that
+  window and automatically sends the combined page for analysis. The document stays where
+  scrolling ends. Use **Cancel** during capture to discard it. Switching windows or changing
+  the window title also stops the capture. For very long pages or viewers that ignore wheel
+  scrolling, use **Add screen** to capture the sections you need.
+- **Full page on macOS and older versions.** Choose the document window, select the scrolling
+  area and follow the controls to capture overlapping views. Check the preview before choosing
+  **Analyze page**. Interview and Meeting also offer **Attach to Chat**.
 - **MCQ tests.** **Analyze**, **Full page** and **Add screen** are available. Each image section
-  costs one minute if answered. Full page shows the charge before submission. Each answer covers every question on the
+  costs one minute if answered. A full page can use up to eight minutes. Each answer covers every question on the
   screenshots: the number, the correct option and a one-line reason (all options for "select all
   that apply"). The toolbar shows minutes left instead of a timer, and an MCQ test is not saved to
   Past Sessions.
